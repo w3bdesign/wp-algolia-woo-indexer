@@ -36,5 +36,6 @@ notes and must not contradict it.
 - Algolia client is instantiated fresh each time. No connection pooling or
   reuse
 - Product data transformation happens in loops without caching, and
-  `saveObjects()` is called once with every record and no chunking. This is
-  the main scaling bottleneck
+  `saveObjects()` is called once with every record. The v4 client splits the
+  HTTP requests into batches of 1000, but all records are built in memory in
+  one PHP request. This is the main scaling bottleneck

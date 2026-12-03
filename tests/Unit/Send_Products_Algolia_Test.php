@@ -8,15 +8,15 @@
 namespace Algowoo\Tests\Unit;
 
 use Algolia\AlgoliaSearch\Exceptions\AlgoliaException;
-use Algolia\AlgoliaSearch\Response\NullResponse;
+use Algolia\AlgoliaSearch\Exceptions\DeserializationException;
 use Algowoo\Algolia_Send_Products;
 use Algowoo\Tests\Support\Test_Case;
 use Brain\Monkey\Functions;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
-use stdClass;
 
 /**
  * Covers record building and the outcomes of saveObjects().
@@ -37,11 +37,23 @@ use stdClass;
 final class Send_Products_Algolia_Test extends Test_Case {
 
 	/**
-	 * Mocked Algolia index.
+	 * A saveObjects() result for one batch that Algolia accepted.
+	 *
+	 * @var array<int, array<string, mixed>>
+	 */
+	private const ACKNOWLEDGED = array(
+		array(
+			'taskID'    => 1,
+			'objectIDs' => array( '1' ),
+		),
+	);
+
+	/**
+	 * Mocked Algolia client.
 	 *
 	 * @var MockInterface
 	 */
-	private $index;
+	private $client;
 
 	/**
 	 * Number of wp_reset_postdata() calls.
@@ -65,15 +77,9 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->index = mock();
-		$client      = mock();
-		$client->shouldReceive( 'initIndex' )->andReturnUsing(
-			function ( $index_name ) {
-				$this->client_args[] = $index_name;
-				return $this->index;
-			}
-		);
-		mock( 'alias:Algolia\AlgoliaSearch\SearchClient' )
+		$this->client = mock();
+		$client       = $this->client;
+		mock( 'alias:Algolia\AlgoliaSearch\Api\SearchClient' )
 			->shouldReceive( 'create' )
 			->andReturnUsing(
 				function ( $app_id, $api_key ) use ( $client ) {
@@ -145,9 +151,10 @@ final class Send_Products_Algolia_Test extends Test_Case {
 					$this->product( 12, 'variable', '' ),
 				)
 			);
-		$this->index->shouldReceive( 'saveObjects' )
+		$this->client->shouldReceive( 'saveObjects' )
 			->once()
 			->with(
+				'products',
 				array(
 					array(
 						'objectID'          => 11,
@@ -169,13 +176,13 @@ final class Send_Products_Algolia_Test extends Test_Case {
 					),
 				)
 			)
-			->andReturn( new stdClass() );
+			->andReturn( self::ACKNOWLEDGED );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
 
 		self::assertSame( 1, $this->postdata_resets );
-		self::assertSame( array( 'APP', 'write-key', 'products' ), $this->client_args );
+		self::assertSame( array( 'APP', 'write-key' ), $this->client_args );
 		self::assertSame(
 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
 			$this->render_notices( $notices )
@@ -198,7 +205,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 				)
 			)
 			->andReturn( array( $this->product( 42, 'grouped', '' ) ) );
-		$this->index->shouldReceive( 'saveObjects' )->once()->andReturn( new stdClass() );
+		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( self::ACKNOWLEDGED );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia( 42 );
@@ -241,7 +248,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 
 		Algolia_Send_Products::send_products_to_algolia();
 
-		self::assertSame( array( 'change me', 'change me', 'change me' ), $this->client_args );
+		self::assertSame( array( 'change me', 'change me' ), $this->client_args );
 	}
 
 	/**
@@ -251,7 +258,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	 */
 	public function test_no_products_sends_nothing() {
 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
-		$this->index->shouldReceive( 'saveObjects' )->never();
+		$this->client->shouldReceive( 'saveObjects' )->never();
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
@@ -267,7 +274,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	 */
 	public function test_algolia_error_queues_error_notice() {
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-		$this->index->shouldReceive( 'saveObjects' )->once()->andThrow( new AlgoliaException( 'Forbidden' ) );
+		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new AlgoliaException( 'Forbidden' ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
@@ -280,13 +287,37 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	}
 
 	/**
-	 * A NullResponse from the client is reported instead of a success message.
+	 * Unacknowledged results are reported instead of a success message.
 	 *
+	 * An empty body decodes to null, and a client that sent no batch returns an
+	 * empty array. Neither carries a taskID.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function unacknowledged_results() {
+		return array(
+			'empty body'          => array( array( null ) ),
+			'no batches'          => array( array() ),
+			'missing taskID'      => array( array( array( 'objectIDs' => array( '1' ) ) ) ),
+			'one batch not acked' => array(
+				array(
+					array( 'taskID' => 1 ),
+					null,
+				),
+			),
+		);
+	}
+
+	/**
+	 * A response without a taskID is reported instead of a success message.
+	 *
+	 * @param mixed $result Value returned by saveObjects().
 	 * @return void
 	 */
-	public function test_null_response_queues_notice() {
+	#[DataProvider( 'unacknowledged_results' )]
+	public function test_unacknowledged_queues_notice( $result ) {
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-		$this->index->shouldReceive( 'saveObjects' )->once()->andReturn( new NullResponse() );
+		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( $result );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
@@ -295,5 +326,22 @@ final class Send_Products_Algolia_Test extends Test_Case {
 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
 			$this->render_notices( $notices )
 		);
+	}
+
+	/**
+	 * A malformed response body is caught like any other client error.
+	 *
+	 * @return void
+	 */
+	public function test_bad_json_queues_error_notice() {
+		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
+		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new DeserializationException( 'Syntax error' ) );
+		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+
+		Algolia_Send_Products::send_products_to_algolia();
+
+		$rendered = $this->render_notices( $notices );
+		self::assertCount( 1, $rendered );
+		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
 	}
 }

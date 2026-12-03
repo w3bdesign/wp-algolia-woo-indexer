@@ -152,8 +152,10 @@ repository.
 ## Two different Algolia keys
 
 - Write API Key (`_admin_api_key`) is used by `Send_Products` via the
-  Algolia PHP client (`SearchClient::create()` then `saveObjects()`). It is
-  created fresh on every send. Docs say it should have only `addObject`
+  Algolia PHP client v4 (`\Algolia\AlgoliaSearch\Api\SearchClient::create()`
+  then `$client->saveObjects( $index_name, $records )`). There is no
+  `initIndex()` or `SearchIndex` in v4. The client is created fresh on every
+  send. Docs say it should have only `addObject`
   permission
 - Search API Key (`_search_api_key`) is used only by
   `AlgoliaConnectionStatus`, which makes one `wp_remote_post()` to
@@ -168,8 +170,10 @@ repository.
   check returns `bool` and queues its own notice
 - It then fetches published products with `wc_get_products()`, using
   `limit => -1` for all products or `include => [ $id ]` for one, builds all
-  records, and sends them in one `saveObjects()` call. There is no chunking,
-  which is the main scaling limitation
+  records in memory, and passes them to one `saveObjects()` call. The v4
+  client splits that into `batch` requests of 1000 records, but every product
+  is still loaded and built in a single PHP request, which is the main
+  scaling limitation
 - Record fields: `objectID`, `product_name`, `product_image`,
   `short_description`, `regular_price`, `sale_price`, `on_sale`
 - Image URL is extracted with a regex on `$product->get_image()`:
@@ -179,8 +183,10 @@ repository.
   regular price getters) and `variable` (min sale, max regular variation
   prices). Other product types get `0`
 - Outcomes are all reported through `admin_notices`: an `AlgoliaException`
-  from `saveObjects()`, a `NullResponse` result, and the plural-aware `_n()`
-  success message
+  or `DeserializationException` from `saveObjects()` (the latter extends
+  `\InvalidArgumentException`, not `AlgoliaException`, so it is caught
+  explicitly), a result that `is_acknowledged()` rejects because a batch
+  response has no `taskID`, and the plural-aware `_n()` success message
 
 ## Known quirks (do not "fix" unasked)
 
