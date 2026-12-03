@@ -2409,21 +2409,6 @@ uninstall.php
 480: /build/
 ```
 
-## File: phpstan.neon.dist
-```
- 1: parameters:
- 2: 	level: 5
- 3: 	phpVersion: 80500
- 4: 	paths:
- 5: 		- classes
- 6: 		- algolia-woo-indexer.php
- 7: 		- uninstall.php
- 8: 	scanFiles:
- 9: 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
-10: 	scanDirectories:
-11: 		- vendor/algolia/algoliasearch-client-php/src
-```
-
 ## File: phpunit.xml.dist
 ```
  1: <?xml version="1.0" encoding="UTF-8"?>
@@ -2534,50 +2519,6 @@ uninstall.php
 63:           fi
 ```
 
-## File: .roo/rules-architect/AGENTS.md
-```markdown
- 1: # Project Architecture Rules (Non-Obvious Only)
- 2: 
- 3: The root `AGENTS.md` is the authority. This file only adds architecture
- 4: notes and must not contradict it.
- 5: 
- 6: - Plugin follows WordPress plugin architecture, not MVC. All classes are
- 7:   utility/service classes
- 8: - **There is no AJAX anywhere in this plugin.** Both the settings form and
- 9:   the "Send products" form are plain POSTs to
-10:   `options-general.php?page=algolia-woo-indexer-settings`, handled on
-11:   `admin_init`
-12: - Singleton on the main class exists so the activation/deactivation hooks
-13:   can be bound to one instance, and so `init()` registers its hooks only
-14:   once. Not because of AJAX
-15: - Mostly static methods, but not "no dependency injection":
-16:   `Algolia_Woo_Indexer` takes `AlgoliaConnectionStatus` as an optional
-17:   injected constructor dependency. New collaborators should follow that
-18:   pattern rather than adding more static coupling
-19: - Static access is deliberate and is suppressed per-callback with
-20:   `@SuppressWarnings(PHPMD.StaticAccess)`, because Codacy runs PHPMD and
-21:   blocks merges. Do not refactor to DI just to silence it
-22: - Plugin settings stored as individual prefixed options, not a single
-23:   serialized array
-24: - Activation/deactivation hooks in the main file, but the actual logic is
-25:   delegated to class methods
-26: - No autoloader. Classes are included manually via `require_once` in the
-27:   main file
-28: - WordPress hooks are the integration points, not observer patterns or
-29:   events
-30: - The `save_post` auto-index hook is registered outside `is_admin()` on
-31:   purpose so REST, WP-CLI and scheduled publishes are indexed. Do not move
-32:   it inside
-33: - All admin output is deferred to `admin_notices`, usually through
-34:   `Algolia_Check_Requirements::queue_admin_notice()`. Never echo from
-35:   `admin_init` or at file scope
-36: - Algolia client is instantiated fresh each time. No connection pooling or
-37:   reuse
-38: - Product data transformation happens in loops without caching, and
-39:   `saveObjects()` is called once with every record and no chunking. This is
-40:   the main scaling bottleneck
-```
-
 ## File: .roo/rules-ask/AGENTS.md
 ```markdown
  1: # Project Documentation Rules (Non-Obvious Only)
@@ -2618,58 +2559,6 @@ uninstall.php
 36: - `README.md` claims products without a category are skipped. **No code in
 37:   `classes/` filters on categories.** Treat that README line as unverified
 38:   and do not repeat it as fact
-```
-
-## File: .roo/rules-debug/AGENTS.md
-```markdown
- 1: # Project Debug Rules (Non-Obvious Only)
- 2: 
- 3: The root `AGENTS.md` is the authority. This file only adds debugging notes
- 4: and must not contradict it.
- 5: 
- 6: - **There is no AJAX in this plugin.** There is no network tab to check and
- 7:   no JSON error response. Every failure surfaces as a WordPress admin
- 8:   notice on the settings page, or not at all
- 9: - Admin notices are queued, not echoed. If a message is missing, check that
-10:   the code path called
-11:   `Algolia_Check_Requirements::queue_admin_notice()` before `admin_notices`
-12:   fires. Anything echoed from `admin_init` or file scope is a bug
-13: - The WordPress debug log is the only log output. The plugin writes no log
-14:   files of its own
-15: - `Algolia_Check_Requirements::check_unmet_requirements()` queues notices
-16:   for missing `mbstring`, `mb_ereg_replace` or `curl`, but it does **not**
-17:   block activation. A version mismatch likewise only queues a notice
-18: - `Algolia_Send_Products::send_products_to_algolia()` has three silent
-19:   early returns. Check them in order:
-20:   1. `vendor/autoload.php` missing, guarded by `file_exists()`
-21:   2. `Algolia_Check_Requirements::check_algolia_input_values()` returning
-22:      `false` because a credential or the index name is empty
-23:   3. `wc_get_products()` returning nothing
-24: - A failed send surfaces as a caught `AlgoliaException` from
-25:   `saveObjects()`, or as a `NullResponse`. Detect the latter with
-26:   `'Algolia\AlgoliaSearch\Response\NullResponse' === get_class( $result )`
-27: - The connection check is a single `wp_remote_post()` from
-28:   `AlgoliaConnectionStatus` to
-29:   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty
-30:   query, using the **Search** API key. It is not `listApiKeys()`. Results
-31:   are cached per request, and `sanitize_connection_diagnostic()` redacts
-32:   both keys, so a diagnostic string will never show you the real key
-33: - A send that works manually but not automatically means the auto-send
-34:   option is not `'1'`. `init()` only registers `save_post` when it is, and
-35:   `send_new_product_to_algolia()` additionally ignores anything that is not
-36:   a published post of type `product`
-37: - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
-38:   expired nonce or a user without `manage_options`. Both verifiers check
-39:   both
-40: - There is no chunking. A timeout or memory exhaustion on a large catalogue
-41:   is the expected failure mode of the single `saveObjects()` call
-42: - `uninstall.php` only runs when `WP_UNINSTALL_PLUGIN` is defined, and it
-43:   deletes options by literal suffix. An option added without a matching
-44:   `delete_option()` line will be orphaned
-45: - Unit tests (`composer test`) cover the plugin logic with WordPress and
-46:   Algolia mocked; see "Unit tests" in the root `AGENTS.md`. Integration
-47:   behaviour, such as real hooks, the database or Algolia itself, still has to
-48:   be reproduced inside a real WordPress plus WooCommerce install
 ```
 
 ## File: classes/class-check-requirements.php
@@ -3590,6 +3479,21 @@ uninstall.php
 40: </ruleset>
 ```
 
+## File: phpstan.neon.dist
+```
+ 1: parameters:
+ 2: 	level: 5
+ 3: 	phpVersion: 80500
+ 4: 	paths:
+ 5: 		- classes
+ 6: 		- algolia-woo-indexer.php
+ 7: 		- uninstall.php
+ 8: 	scanFiles:
+ 9: 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+10: 	scanDirectories:
+11: 		- vendor/algolia/algoliasearch-client-php/lib
+```
+
 ## File: readme.txt
 ```
  1: === Algolia Woo Indexer ===
@@ -3756,90 +3660,103 @@ uninstall.php
 73:           if-no-files-found: ignore
 ```
 
-## File: .github/workflows/repomix.yml
-```yaml
- 1: name: Repository Documentation
- 2: on:
- 3:   push:
- 4:     branches:
- 5:       - master
- 6:   workflow_dispatch: # allows manual triggering
- 7: permissions:
- 8:   contents: write
- 9:   pull-requests: write
-10: jobs:
-11:   analyze:
-12:     runs-on: ubuntu-latest
-13:     steps:
-14:       - name: Checkout repository
-15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-16:         with:
-17:           fetch-depth: 0 # fetch all history for better context
-18:       - name: Wait for other checks
-19:         run: |
-20:           echo "Waiting for 5 minutes to allow other checks to complete..."
-21:           sleep 300
-22:       - name: Setup Node.js
-23:         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-24:         with:
-25:           node-version: "26"
-26:       - name: Install Repomix
-27:         run: npm install -g --ignore-scripts repomix@1.18.1
-28:       - name: Generate Repository Documentation
-29:         run: |
-30:           echo "Creating DOCS directory..."
-31:           mkdir -p DOCS
-32:           echo "Running Repomix..."
-33:           if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
-34:             echo "Error: Repomix command failed"
-35:             # Print directory contents for debugging
-36:             echo "DOCS directory contents:"
-37:             ls -la DOCS/
-38:             exit 1
-39:           fi
-40:           echo "Verifying output file..."
-41:           if [ ! -f "DOCS/repository_context.txt" ]; then
-42:             echo "Error: repository_context.txt was not created"
-43:             # Print directory contents for debugging
-44:             echo "DOCS directory contents:"
-45:             ls -la DOCS/
-46:             exit 1
-47:           fi
-48:           if [ ! -s "DOCS/repository_context.txt" ]; then
-49:             echo "Error: repository_context.txt is empty"
-50:             exit 1
-51:           fi
-52:           echo "Repository context file generated successfully"
-53:           echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
-54:           echo "First few lines of the file:"
-55:           head -n 5 "DOCS/repository_context.txt"
-56:       # Update Documentation
-57:       - name: Commit and Push Changes
-58:         run: |
-59:           echo "Configuring git..."
-60:           git config --local user.email "github-actions[bot]@users.noreply.github.com"
-61:           git config --local user.name "github-actions[bot]"
-62:           echo "Checking for changes..."
-63:           if [[ -n "$(git status --porcelain)" ]]; then
-64:             echo "Changes detected, committing..."
-65:             # Stage only repository_context.txt to avoid unintended changes
-66:             if ! git add DOCS/repository_context.txt; then
-67:               echo "Error: Failed to stage repository_context.txt"
-68:               exit 1
-69:             fi
-70:             if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
-71:               echo "Error: Failed to create commit"
-72:               exit 1
-73:             fi
-74:             echo "Pushing to master branch..."
-75:             if ! git push; then
-76:               echo "Error: Failed to push changes"
-77:               exit 1
-78:             fi
-79:             echo "Successfully updated repository context"
-80:           else
-81:             echo "No changes detected in repository_context.txt"
-82:           fi
+## File: .roo/rules-architect/AGENTS.md
+```markdown
+ 1: # Project Architecture Rules (Non-Obvious Only)
+ 2: 
+ 3: The root `AGENTS.md` is the authority. This file only adds architecture
+ 4: notes and must not contradict it.
+ 5: 
+ 6: - Plugin follows WordPress plugin architecture, not MVC. All classes are
+ 7:   utility/service classes
+ 8: - **There is no AJAX anywhere in this plugin.** Both the settings form and
+ 9:   the "Send products" form are plain POSTs to
+10:   `options-general.php?page=algolia-woo-indexer-settings`, handled on
+11:   `admin_init`
+12: - Singleton on the main class exists so the activation/deactivation hooks
+13:   can be bound to one instance, and so `init()` registers its hooks only
+14:   once. Not because of AJAX
+15: - Mostly static methods, but not "no dependency injection":
+16:   `Algolia_Woo_Indexer` takes `AlgoliaConnectionStatus` as an optional
+17:   injected constructor dependency. New collaborators should follow that
+18:   pattern rather than adding more static coupling
+19: - Static access is deliberate and is suppressed per-callback with
+20:   `@SuppressWarnings(PHPMD.StaticAccess)`, because Codacy runs PHPMD and
+21:   blocks merges. Do not refactor to DI just to silence it
+22: - Plugin settings stored as individual prefixed options, not a single
+23:   serialized array
+24: - Activation/deactivation hooks in the main file, but the actual logic is
+25:   delegated to class methods
+26: - No autoloader. Classes are included manually via `require_once` in the
+27:   main file
+28: - WordPress hooks are the integration points, not observer patterns or
+29:   events
+30: - The `save_post` auto-index hook is registered outside `is_admin()` on
+31:   purpose so REST, WP-CLI and scheduled publishes are indexed. Do not move
+32:   it inside
+33: - All admin output is deferred to `admin_notices`, usually through
+34:   `Algolia_Check_Requirements::queue_admin_notice()`. Never echo from
+35:   `admin_init` or at file scope
+36: - Algolia client is instantiated fresh each time. No connection pooling or
+37:   reuse
+38: - Product data transformation happens in loops without caching, and
+39:   `saveObjects()` is called once with every record. The v4 client splits the
+40:   HTTP requests into batches of 1000, but all records are built in memory in
+41:   one PHP request. This is the main scaling bottleneck
+```
+
+## File: .roo/rules-debug/AGENTS.md
+```markdown
+ 1: # Project Debug Rules (Non-Obvious Only)
+ 2: 
+ 3: The root `AGENTS.md` is the authority. This file only adds debugging notes
+ 4: and must not contradict it.
+ 5: 
+ 6: - **There is no AJAX in this plugin.** There is no network tab to check and
+ 7:   no JSON error response. Every failure surfaces as a WordPress admin
+ 8:   notice on the settings page, or not at all
+ 9: - Admin notices are queued, not echoed. If a message is missing, check that
+10:   the code path called
+11:   `Algolia_Check_Requirements::queue_admin_notice()` before `admin_notices`
+12:   fires. Anything echoed from `admin_init` or file scope is a bug
+13: - The WordPress debug log is the only log output. The plugin writes no log
+14:   files of its own
+15: - `Algolia_Check_Requirements::check_unmet_requirements()` queues notices
+16:   for missing `mbstring`, `mb_ereg_replace` or `curl`, but it does **not**
+17:   block activation. A version mismatch likewise only queues a notice
+18: - `Algolia_Send_Products::send_products_to_algolia()` has three silent
+19:   early returns. Check them in order:
+20:   1. `vendor/autoload.php` missing, guarded by `file_exists()`
+21:   2. `Algolia_Check_Requirements::check_algolia_input_values()` returning
+22:      `false` because a credential or the index name is empty
+23:   3. `wc_get_products()` returning nothing
+24: - A failed send surfaces as a caught `AlgoliaException` or
+25:   `DeserializationException` from `saveObjects()`, or as a result without a
+26:   `taskID` in every batch response, which `is_acknowledged()` rejects. The v4
+27:   client has no `NullResponse`; an empty body decodes to `null`
+28: - The connection check is a single `wp_remote_post()` from
+29:   `AlgoliaConnectionStatus` to
+30:   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty
+31:   query, using the **Search** API key. It is not `listApiKeys()`. Results
+32:   are cached per request, and `sanitize_connection_diagnostic()` redacts
+33:   both keys, so a diagnostic string will never show you the real key
+34: - A send that works manually but not automatically means the auto-send
+35:   option is not `'1'`. `init()` only registers `save_post` when it is, and
+36:   `send_new_product_to_algolia()` additionally ignores anything that is not
+37:   a published post of type `product`
+38: - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
+39:   expired nonce or a user without `manage_options`. Both verifiers check
+40:   both
+41: - The v4 client sends `batch` requests of 1000 records, but all products are
+42:   loaded and built in one PHP request. A timeout or memory exhaustion on a
+43:   large catalogue is the expected failure mode
+44: - `uninstall.php` only runs when `WP_UNINSTALL_PLUGIN` is defined, and it
+45:   deletes options by literal suffix. An option added without a matching
+46:   `delete_option()` line will be orphaned
+47: - Unit tests (`composer test`) cover the plugin logic with WordPress and
+48:   Algolia mocked; see "Unit tests" in the root `AGENTS.md`. Integration
+49:   behaviour, such as real hooks, the database or Algolia itself, still has to
+50:   be reproduced inside a real WordPress plus WooCommerce install
 ```
 
 ## File: assets/css/admin.css
@@ -3859,6 +3776,224 @@ uninstall.php
 13: .algowoo-settings .algowoo-settings-field .description {
 14:   overflow-wrap: anywhere;
 15: }
+```
+
+## File: classes/class-algolia-connection-status.php
+```php
+  1: <?php
+  2: /**
+  3:  * Algolia connection checking and settings-page status notices.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit;
+ 10: }
+ 11: /**
+ 12:  * Check Algolia search access and render safe connection diagnostics.
+ 13:  */
+ 14: final class AlgoliaConnectionStatus {
+ 15: 	/**
+ 16: 	 * Connection status cached only for the current settings-page request.
+ 17: 	 *
+ 18: 	 * @var array|null
+ 19: 	 */
+ 20: 	private $connection_status = null;
+ 21: 	/**
+ 22: 	 * Remove the secret key from diagnostic text before it can be displayed.
+ 23: 	 *
+ 24: 	 * @param string   $message  Diagnostic text from WordPress or Algolia.
+ 25: 	 * @param string[] $api_keys Configured API keys to redact.
+ 26: 	 * @return string Plain text with the secret redacted and a bounded length.
+ 27: 	 */
+ 28: 	private function sanitize_connection_diagnostic( $message, $api_keys ) {
+ 29: 		foreach ( $api_keys as $api_key ) {
+ 30: 			$message = str_replace( array( $api_key, rawurlencode( $api_key ) ), '[redacted]', $message );
+ 31: 		}
+ 32: 		return wp_html_excerpt( sanitize_text_field( $message ), 500, '…' );
+ 33: 	}
+ 34: 	/**
+ 35: 	 * Check authenticated index access once per request, without changing records.
+ 36: 	 *
+ 37: 	 * An empty search requires search permission and returns no product records.
+ 38: 	 * This uses the Search API Key, never the separate Write API Key.
+ 39: 	 *
+ 40: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
+ 41: 	 * @return array Notice type, emoji, title, and explanatory message.
+ 42: 	 */
+ 43: 	public function get_algolia_connection_status( $settings ) {
+ 44: 		if ( null !== $this->connection_status ) {
+ 45: 			return $this->connection_status;
+ 46: 		}
+ 47: 		$status = array(
+ 48: 			'type'    => 'warning',
+ 49: 			'emoji'   => '⚙️',
+ 50: 			'title'   => __( 'Algolia connection not checked', 'algolia-woo-indexer' ),
+ 51: 			'message' => __( 'Save your Application ID, Search API Key, Write API Key, and index name to check the connection automatically when this page opens.', 'algolia-woo-indexer' ),
+ 52: 		);
+ 53: 		// Do not allow this public method to expose connection details to other users.
+ 54: 		if ( ! current_user_can( 'manage_options' ) ) {
+ 55: 			return $status;
+ 56: 		}
+ 57: 		$settings                = $this->normalize_algolia_connection_settings( $settings );
+ 58: 		$this->connection_status = $status;
+ 59: 		if ( null !== $settings ) {
+ 60: 			$this->connection_status = $this->check_algolia_connection( $settings );
+ 61: 		}
+ 62: 		return $this->connection_status;
+ 63: 	}
+ 64: 	/**
+ 65: 	 * Normalize complete settings, rejecting missing values and placeholders.
+ 66: 	 *
+ 67: 	 * @param array $settings Saved connection settings.
+ 68: 	 * @return array|null Trimmed settings, or null when configuration is incomplete.
+ 69: 	 */
+ 70: 	private function normalize_algolia_connection_settings( $settings ) {
+ 71: 		foreach ( $settings as $name => $value ) {
+ 72: 			if ( ! is_string( $value ) || '' === trim( $value ) || 0 === strcasecmp( trim( $value ), CHANGE_ME ) ) {
+ 73: 				return null;
+ 74: 			}
+ 75: 			$settings[ $name ] = trim( $value );
+ 76: 		}
+ 77: 		return $settings;
+ 78: 	}
+ 79: 	/**
+ 80: 	 * Make one connection-check request using normalized settings.
+ 81: 	 *
+ 82: 	 * @param array $settings Complete, trimmed connection settings.
+ 83: 	 * @return array Connection notice, including diagnostics when needed.
+ 84: 	 */
+ 85: 	private function check_algolia_connection( $settings ) {
+ 86: 		$status = array(
+ 87: 			'type'    => 'error',
+ 88: 			'emoji'   => '❌',
+ 89: 			'title'   => __( 'Not connected to Algolia', 'algolia-woo-indexer' ),
+ 90: 			'message' => __( 'The connection check failed. Check your Application ID, Search API Key, index name, and server connectivity, then reload this page.', 'algolia-woo-indexer' ),
+ 91: 		);
+ 92: 		// Constrain the hostname to an Algolia application, never an arbitrary URL.
+ 93: 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $settings['application_id'] ) ) {
+ 94: 			$status['message'] = __( 'The Application ID must contain only letters and numbers. Correct it, save the settings, and reload this page.', 'algolia-woo-indexer' );
+ 95: 			return $status;
+ 96: 		}
+ 97: 		$url = 'https://' . $settings['application_id'] . '.algolia.net/1/indexes/' . rawurlencode( $settings['index_name'] ) . '/query';
+ 98: 		// One bounded request, with no redirects that could forward the secret key.
+ 99: 		$response = wp_remote_post(
+100: 			$url,
+101: 			array(
+102: 				'timeout'             => 5,
+103: 				'redirection'         => 0,
+104: 				'limit_response_size' => 65536,
+105: 				'headers'             => array(
+106: 					'X-Algolia-Application-Id' => $settings['application_id'],
+107: 					'X-Algolia-API-Key'        => $settings['search_api_key'],
+108: 					'Content-Type'             => 'application/json',
+109: 				),
+110: 				'body'                => wp_json_encode(
+111: 					array(
+112: 						'query'       => '',
+113: 						'hitsPerPage' => 0,
+114: 						'analytics'   => false,
+115: 					)
+116: 				),
+117: 			)
+118: 		);
+119: 		return $this->get_algolia_response_status( $response, $settings, $status );
+120: 	}
+121: 	/**
+122: 	 * Translate an HTTP or transport response into a connection notice.
+123: 	 *
+124: 	 * @param array|\WP_Error $response WordPress HTTP response or transport error.
+125: 	 * @param array           $settings Connection settings containing the keys to redact.
+126: 	 * @param array           $status   Default error notice.
+127: 	 * @return array Connection notice with redacted diagnostic details on failure.
+128: 	 */
+129: 	private function get_algolia_response_status( $response, $settings, $status ) {
+130: 		if ( is_wp_error( $response ) ) {
+131: 			$status['message'] = __( 'Your server could not reach Algolia within the connection check. Check DNS, HTTPS access, and firewall settings, then reload this page.', 'algolia-woo-indexer' );
+132: 			$status['details'] = $this->sanitize_connection_diagnostic(
+133: 				sprintf(
+134: 					/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
+135: 					__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
+136: 					$response->get_error_code(),
+137: 					$response->get_error_message()
+138: 				),
+139: 				array( $settings['api_key'], $settings['search_api_key'] )
+140: 			);
+141: 			return $status;
+142: 		}
+143: 		$code              = wp_remote_retrieve_response_code( $response );
+144: 		$body              = json_decode( wp_remote_retrieve_body( $response ), true );
+145: 		$status['details'] = $this->sanitize_connection_diagnostic(
+146: 			sprintf(
+147: 				/* translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic. */
+148: 				__( 'HTTP %1$d (%2$s): %3$s', 'algolia-woo-indexer' ),
+149: 				$code,
+150: 				wp_remote_retrieve_response_message( $response ),
+151: 				$this->get_algolia_response_reason( $body, $code )
+152: 			),
+153: 			array( $settings['api_key'], $settings['search_api_key'] )
+154: 		);
+155: 		if ( 200 === $code && is_array( $body ) && isset( $body['hits'] ) && is_array( $body['hits'] ) ) {
+156: 			$status = array(
+157: 				'type'    => 'success',
+158: 				'emoji'   => '✅',
+159: 				'title'   => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
+160: 				'message' => __( 'Your Algolia search connection is working.', 'algolia-woo-indexer' ),
+161: 			);
+162: 		} elseif ( 400 === $code ) {
+163: 			$status['message'] = __( 'Algolia rejected the connection-check request as invalid. See the diagnostic below for the exact reason. Check the saved Application ID and index name.', 'algolia-woo-indexer' );
+164: 		} elseif ( 401 === $code || 403 === $code ) {
+165: 			$status['message'] = __( 'Algolia rejected the Search API Key or search access. Use the Search API Key from the same Algolia application and check that it can search the configured index. See the diagnostic below for any additional key restrictions.', 'algolia-woo-indexer' );
+166: 		} elseif ( 404 === $code ) {
+167: 			$status['type']    = 'warning';
+168: 			$status['emoji']   = '⚠️';
+169: 			$status['title']   = __( 'Algolia connection not verified', 'algolia-woo-indexer' );
+170: 			$status['message'] = __( 'Algolia responded, but the configured index was not found. Check the index name. If the index is new, send products to create it, then reload this page.', 'algolia-woo-indexer' );
+171: 		} elseif ( 429 === $code ) {
+172: 			$status['message'] = __( 'Algolia rate-limited the connection check. Wait a moment, then reload this page to try again.', 'algolia-woo-indexer' );
+173: 		} elseif ( $code >= 500 ) {
+174: 			$status['message'] = __( 'Algolia or an upstream service returned a server error. See the diagnostic below and try again shortly.', 'algolia-woo-indexer' );
+175: 		}
+176: 		return $status;
+177: 	}
+178: 	/**
+179: 	 * Describe the API error or unexpected response without exposing raw HTML.
+180: 	 *
+181: 	 * @param mixed $body Decoded JSON response body.
+182: 	 * @param int   $code HTTP response code.
+183: 	 * @return string Diagnostic explanation before secret redaction.
+184: 	 */
+185: 	private function get_algolia_response_reason( $body, $code ) {
+186: 		$reason = __( 'The response did not include an Algolia error message.', 'algolia-woo-indexer' );
+187: 		if ( is_array( $body ) && isset( $body['message'] ) && is_string( $body['message'] ) ) {
+188: 			$reason = $body['message'];
+189: 		} elseif ( ! is_array( $body ) ) {
+190: 			$reason = __( 'The response was not valid JSON. A proxy, firewall, or upstream service may have returned it instead of Algolia.', 'algolia-woo-indexer' );
+191: 		} elseif ( 200 === $code ) {
+192: 			$reason = __( 'Algolia returned an unexpected search response, so index access could not be verified.', 'algolia-woo-indexer' );
+193: 		}
+194: 		return $reason;
+195: 	}
+196: 	/**
+197: 	 * Display the connection status before the settings forms.
+198: 	 *
+199: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
+200: 	 * @return void
+201: 	 */
+202: 	public function display_algolia_connection_status( $settings ) {
+203: 		$status = $this->get_algolia_connection_status( $settings );
+204: 		?>
+205: 		<div class="notice notice-<?php echo esc_attr( $status['type'] ); ?> inline">
+206: 			<p><strong><?php echo esc_html( $status['title'] ); ?></strong></p>
+207: 			<p><?php echo esc_html( $status['message'] ); ?></p>
+208: 			<?php if ( ! empty( $status['details'] ) ) : ?>
+209: 				<p><strong><?php echo esc_html__( 'Diagnostic details:', 'algolia-woo-indexer' ); ?></strong> <?php echo esc_html( $status['details'] ); ?></p>
+210: 			<?php endif; ?>
+211: 		</div>
+212: 		<?php
+213: 	}
+214: }
 ```
 
 ## File: classes/class-algolia-settings-fields.php
@@ -4711,59 +4846,90 @@ uninstall.php
 116: }
 ```
 
-## File: composer.json
-```json
- 1: {
- 2:   "name": "daniel/algolia-woo-indexer",
- 3:   "type": "wordpress-plugin",
- 4:   "license": "AGPL-3.0-or-later",
- 5:   "authors": [
- 6:     {
- 7:       "name": "w3bdesign",
- 8:       "email": "45217974+w3bd3sign@users.noreply.github.com"
- 9:     }
-10:   ],
-11:   "require": {
-12:     "php": ">=8.5",
-13:     "algolia/algoliasearch-client-php": "^2.6"
-14:   },
-15:   "config": {
-16:     "allow-plugins": {
-17:       "dealerdirect/phpcodesniffer-composer-installer": true,
-18:       "phpcompatibility/phpcs-compatinfo": true,
-19:       "phpstan/extension-installer": true
-20:     },
-21:     "platform": {
-22:       "php": "8.5.0"
-23:     }
-24:   },
-25:   "require-dev": {
-26:     "squizlabs/php_codesniffer": "*",
-27:     "wp-coding-standards/wpcs": "*",
-28:     "phpcompatibility/phpcompatibility-wp": "*",
-29:     "phpunit/phpunit": "^13.4",
-30:     "brain/monkey": "^2.7",
-31:     "mockery/mockery": "^1.6",
-32:     "phpmd/phpmd": "^3.0",
-33:     "phpstan/phpstan": "^2.3",
-34:     "phpstan/extension-installer": "^1.4",
-35:     "szepeviktor/phpstan-wordpress": "^2.0",
-36:     "php-stubs/woocommerce-stubs": "^11.3"
-37:   },
-38:   "autoload-dev": {
-39:     "psr-4": {
-40:       "Algowoo\\Tests\\": "tests/"
-41:     }
-42:   },
-43:   "scripts": {
-44:     "test": "phpunit",
-45:     "test:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text --coverage-clover=build/coverage/clover.xml",
-46:     "phpcs": "phpcs .",
-47:     "phpcbf": "phpcbf .",
-48:     "phpmd": "phpmd analyze classes tests algolia-woo-indexer.php uninstall.php --ruleset phpmd.xml --no-progress",
-49:     "phpstan": "phpstan analyse --no-progress --memory-limit=1G"
-50:   }
-51: }
+## File: .github/workflows/repomix.yml
+```yaml
+ 1: name: Repository Documentation
+ 2: on:
+ 3:   push:
+ 4:     branches:
+ 5:       - master
+ 6:   workflow_dispatch: # allows manual triggering
+ 7: permissions:
+ 8:   contents: write
+ 9:   pull-requests: write
+10: jobs:
+11:   analyze:
+12:     runs-on: ubuntu-latest
+13:     steps:
+14:       - name: Checkout repository
+15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+16:         with:
+17:           fetch-depth: 0 # fetch all history for better context
+18:       - name: Wait for other checks
+19:         run: |
+20:           echo "Waiting for 5 minutes to allow other checks to complete..."
+21:           sleep 300
+22:       - name: Setup Node.js
+23:         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+24:         with:
+25:           node-version: "26"
+26:       - name: Install Repomix
+27:         run: npm install -g --ignore-scripts repomix@1.18.1
+28:       - name: Generate Repository Documentation
+29:         run: |
+30:           echo "Creating DOCS directory..."
+31:           mkdir -p DOCS
+32:           echo "Running Repomix..."
+33:           if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
+34:             echo "Error: Repomix command failed"
+35:             # Print directory contents for debugging
+36:             echo "DOCS directory contents:"
+37:             ls -la DOCS/
+38:             exit 1
+39:           fi
+40:           echo "Verifying output file..."
+41:           if [ ! -f "DOCS/repository_context.txt" ]; then
+42:             echo "Error: repository_context.txt was not created"
+43:             # Print directory contents for debugging
+44:             echo "DOCS directory contents:"
+45:             ls -la DOCS/
+46:             exit 1
+47:           fi
+48:           if [ ! -s "DOCS/repository_context.txt" ]; then
+49:             echo "Error: repository_context.txt is empty"
+50:             exit 1
+51:           fi
+52:           echo "Repository context file generated successfully"
+53:           echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
+54:           echo "First few lines of the file:"
+55:           head -n 5 "DOCS/repository_context.txt"
+56:       # Update Documentation
+57:       - name: Commit and Push Changes
+58:         run: |
+59:           echo "Configuring git..."
+60:           git config --local user.email "github-actions[bot]@users.noreply.github.com"
+61:           git config --local user.name "github-actions[bot]"
+62:           echo "Checking for changes..."
+63:           if [[ -n "$(git status --porcelain)" ]]; then
+64:             echo "Changes detected, committing..."
+65:             # Stage only repository_context.txt to avoid unintended changes
+66:             if ! git add DOCS/repository_context.txt; then
+67:               echo "Error: Failed to stage repository_context.txt"
+68:               exit 1
+69:             fi
+70:             if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
+71:               echo "Error: Failed to create commit"
+72:               exit 1
+73:             fi
+74:             echo "Pushing to master branch..."
+75:             if ! git push; then
+76:               echo "Error: Failed to push changes"
+77:               exit 1
+78:             fi
+79:             echo "Successfully updated repository context"
+80:           else
+81:             echo "No changes detected in repository_context.txt"
+82:           fi
 ```
 
 ## File: tests/Support/Test_Case.php
@@ -5119,277 +5285,6 @@ uninstall.php
 104: }
 ```
 
-## File: tests/Unit/Send_Products_Algolia_Test.php
-```php
-  1: <?php
-  2: /**
-  3:  * Tests for Algolia_Send_Products that reach the Algolia client.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algolia\AlgoliaSearch\Exceptions\AlgoliaException;
-  9: use Algolia\AlgoliaSearch\Response\NullResponse;
- 10: use Algowoo\Algolia_Send_Products;
- 11: use Algowoo\Tests\Support\Test_Case;
- 12: use Brain\Monkey\Functions;
- 13: use Mockery\MockInterface;
- 14: use PHPUnit\Framework\Attributes\CoversClass;
- 15: use PHPUnit\Framework\Attributes\PreserveGlobalState;
- 16: use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
- 17: use stdClass;
- 18: /**
- 19:  * Covers record building and the outcomes of saveObjects().
- 20:  *
- 21:  * The plugin calls the static SearchClient::create(), so each test replaces
- 22:  * that class with a Mockery alias. An alias can only be declared before the
- 23:  * real class is autoloaded, and it lasts for the whole process, so every test
- 24:  * here runs in its own process.
- 25:  *
- 26:  * PHPMD suppression: the plugin's API is static, so it has to be called
- 27:  * statically until the production code is refactored.
- 28:  *
- 29:  * @SuppressWarnings("PHPMD.StaticAccess")
- 30:  */
- 31: #[CoversClass( Algolia_Send_Products::class )]
- 32: #[RunTestsInSeparateProcesses]
- 33: #[PreserveGlobalState( false )]
- 34: final class Send_Products_Algolia_Test extends Test_Case {
- 35: 	/**
- 36: 	 * Mocked Algolia index.
- 37: 	 *
- 38: 	 * @var MockInterface
- 39: 	 */
- 40: 	private $index;
- 41: 	/**
- 42: 	 * Number of wp_reset_postdata() calls.
- 43: 	 *
- 44: 	 * @var int
- 45: 	 */
- 46: 	private $postdata_resets = 0;
- 47: 	/**
- 48: 	 * Arguments SearchClient::create() was called with.
- 49: 	 *
- 50: 	 * @var array
- 51: 	 */
- 52: 	private $client_args = array();
- 53: 	/**
- 54: 	 * Replace the Algolia client and stub complete settings.
- 55: 	 *
- 56: 	 * @return void
- 57: 	 */
- 58: 	protected function setUp(): void {
- 59: 		parent::setUp();
- 60: 		$this->index = mock();
- 61: 		$client      = mock();
- 62: 		$client->shouldReceive( 'initIndex' )->andReturnUsing(
- 63: 			function ( $index_name ) {
- 64: 				$this->client_args[] = $index_name;
- 65: 				return $this->index;
- 66: 			}
- 67: 		);
- 68: 		mock( 'alias:Algolia\AlgoliaSearch\SearchClient' )
- 69: 			->shouldReceive( 'create' )
- 70: 			->andReturnUsing(
- 71: 				function ( $app_id, $api_key ) use ( $client ) {
- 72: 					$this->client_args = array( $app_id, $api_key );
- 73: 					return $client;
- 74: 				}
- 75: 			);
- 76: 		$this->stub_options(
- 77: 			array(
- 78: 				'_algolia_woo_indexer_application_id' => 'APP',
- 79: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
- 80: 				'_algolia_woo_indexer_index_name'     => 'products',
- 81: 			)
- 82: 		);
- 83: 		Functions\when( 'wp_reset_postdata' )->alias(
- 84: 			function () {
- 85: 				++$this->postdata_resets;
- 86: 			}
- 87: 		);
- 88: 	}
- 89: 	/**
- 90: 	 * Build a mock WooCommerce product.
- 91: 	 *
- 92: 	 * @param int    $product_id Product ID.
- 93: 	 * @param string $type       Product type.
- 94: 	 * @param string $image      HTML returned by get_image().
- 95: 	 * @return MockInterface
- 96: 	 */
- 97: 	private function product( $product_id, $type, $image ) {
- 98: 		$product = mock();
- 99: 		$product->shouldReceive( 'is_type' )->andReturnUsing(
-100: 			static function ( $checked_type ) use ( $type ) {
-101: 				return $checked_type === $type;
-102: 			}
-103: 		);
-104: 		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
-105: 		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
-106: 		$product->shouldReceive( 'get_variation_sale_price' )->andReturn( '4' );
-107: 		$product->shouldReceive( 'get_variation_regular_price' )->andReturn( '12' );
-108: 		$product->shouldReceive( 'get_image' )->andReturn( $image );
-109: 		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
-110: 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
-111: 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
-112: 		$product->shouldReceive( 'is_on_sale' )->andReturn( 'variable' === $type );
-113: 		return $product;
-114: 	}
-115: 	/**
-116: 	 * Sending everything fetches all published products and saves one record per product.
-117: 	 *
-118: 	 * @return void
-119: 	 */
-120: 	public function test_sends_all_products() {
-121: 		Functions\expect( 'wc_get_products' )
-122: 			->once()
-123: 			->with(
-124: 				array(
-125: 					'status'   => 'publish',
-126: 					'limit'    => -1,
-127: 					'paginate' => false,
-128: 				)
-129: 			)
-130: 			->andReturn(
-131: 				array(
-132: 					$this->product( 11, 'simple', '<img width="300" src="https://shop.test/a.jpg" class="wp-post-image" />' ),
-133: 					$this->product( 12, 'variable', '' ),
-134: 				)
-135: 			);
-136: 		$this->index->shouldReceive( 'saveObjects' )
-137: 			->once()
-138: 			->with(
-139: 				array(
-140: 					array(
-141: 						'objectID'          => 11,
-142: 						'product_name'      => 'Product 11',
-143: 						'product_image'     => 'https://shop.test/a.jpg',
-144: 						'short_description' => 'Short 11',
-145: 						'regular_price'     => '10',
-146: 						'sale_price'        => '8',
-147: 						'on_sale'           => false,
-148: 					),
-149: 					array(
-150: 						'objectID'          => 12,
-151: 						'product_name'      => 'Product 12',
-152: 						'product_image'     => null,
-153: 						'short_description' => 'Short 12',
-154: 						'regular_price'     => '12',
-155: 						'sale_price'        => '4',
-156: 						'on_sale'           => true,
-157: 					),
-158: 				)
-159: 			)
-160: 			->andReturn( new stdClass() );
-161: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-162: 		Algolia_Send_Products::send_products_to_algolia();
-163: 		self::assertSame( 1, $this->postdata_resets );
-164: 		self::assertSame( array( 'APP', 'write-key', 'products' ), $this->client_args );
-165: 		self::assertSame(
-166: 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
-167: 			$this->render_notices( $notices )
-168: 		);
-169: 	}
-170: 	/**
-171: 	 * Sending one product fetches it by ID and uses the singular notice.
-172: 	 *
-173: 	 * @return void
-174: 	 */
-175: 	public function test_sends_single_product() {
-176: 		Functions\expect( 'wc_get_products' )
-177: 			->once()
-178: 			->with(
-179: 				array(
-180: 					'status'   => 'publish',
-181: 					'include'  => array( 42 ),
-182: 					'paginate' => false,
-183: 				)
-184: 			)
-185: 			->andReturn( array( $this->product( 42, 'grouped', '' ) ) );
-186: 		$this->index->shouldReceive( 'saveObjects' )->once()->andReturn( new stdClass() );
-187: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-188: 		Algolia_Send_Products::send_products_to_algolia( 42 );
-189: 		self::assertStringContainsString( '1 product sent to Algolia index', $this->render_notices( $notices )[0] );
-190: 	}
-191: 	/**
-192: 	 * A null ID is treated like no ID and fetches every published product.
-193: 	 *
-194: 	 * @return void
-195: 	 */
-196: 	public function test_null_id_sends_all_products() {
-197: 		$queries = $this->record_calls( 'wc_get_products', array() );
-198: 		Algolia_Send_Products::send_products_to_algolia( null );
-199: 		self::assertSame(
-200: 			array(
-201: 				array(
-202: 					array(
-203: 						'status'   => 'publish',
-204: 						'limit'    => -1,
-205: 						'paginate' => false,
-206: 					),
-207: 				),
-208: 			),
-209: 			$queries->getArrayCopy()
-210: 		);
-211: 	}
-212: 	/**
-213: 	 * Non-string options fall back to the placeholder, which still passes the empty check.
-214: 	 *
-215: 	 * @return void
-216: 	 */
-217: 	public function test_non_string_options_use_placeholder() {
-218: 		$this->stub_options( array() );
-219: 		Functions\when( 'wc_get_products' )->justReturn( array() );
-220: 		Algolia_Send_Products::send_products_to_algolia();
-221: 		self::assertSame( array( 'change me', 'change me', 'change me' ), $this->client_args );
-222: 	}
-223: 	/**
-224: 	 * With no published products nothing is sent and no notice is queued.
-225: 	 *
-226: 	 * @return void
-227: 	 */
-228: 	public function test_no_products_sends_nothing() {
-229: 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
-230: 		$this->index->shouldReceive( 'saveObjects' )->never();
-231: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-232: 		Algolia_Send_Products::send_products_to_algolia();
-233: 		self::assertSame( 0, $this->postdata_resets );
-234: 		self::assertCount( 0, $notices );
-235: 	}
-236: 	/**
-237: 	 * An Algolia error is caught and reported as a notice about the Write API Key.
-238: 	 *
-239: 	 * @return void
-240: 	 */
-241: 	public function test_algolia_error_queues_error_notice() {
-242: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-243: 		$this->index->shouldReceive( 'saveObjects' )->once()->andThrow( new AlgoliaException( 'Forbidden' ) );
-244: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-245: 		Algolia_Send_Products::send_products_to_algolia();
-246: 		$rendered = $this->render_notices( $notices );
-247: 		self::assertCount( 1, $rendered );
-248: 		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
-249: 		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
-250: 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
-251: 	}
-252: 	/**
-253: 	 * A NullResponse from the client is reported instead of a success message.
-254: 	 *
-255: 	 * @return void
-256: 	 */
-257: 	public function test_null_response_queues_notice() {
-258: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-259: 		$this->index->shouldReceive( 'saveObjects' )->once()->andReturn( new NullResponse() );
-260: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-261: 		Algolia_Send_Products::send_products_to_algolia();
-262: 		self::assertSame(
-263: 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
-264: 			$this->render_notices( $notices )
-265: 		);
-266: 	}
-267: }
-```
-
 ## File: tests/Unit/Verify_Nonces_Test.php
 ```php
   1: <?php
@@ -5569,222 +5464,373 @@ uninstall.php
 175: }
 ```
 
-## File: classes/class-algolia-connection-status.php
+## File: composer.json
+```json
+ 1: {
+ 2:   "name": "daniel/algolia-woo-indexer",
+ 3:   "type": "wordpress-plugin",
+ 4:   "license": "AGPL-3.0-or-later",
+ 5:   "authors": [
+ 6:     {
+ 7:       "name": "w3bdesign",
+ 8:       "email": "45217974+w3bd3sign@users.noreply.github.com"
+ 9:     }
+10:   ],
+11:   "require": {
+12:     "php": ">=8.5",
+13:     "algolia/algoliasearch-client-php": "^4.55"
+14:   },
+15:   "config": {
+16:     "allow-plugins": {
+17:       "dealerdirect/phpcodesniffer-composer-installer": true,
+18:       "phpcompatibility/phpcs-compatinfo": true,
+19:       "phpstan/extension-installer": true
+20:     },
+21:     "platform": {
+22:       "php": "8.5.0"
+23:     }
+24:   },
+25:   "require-dev": {
+26:     "squizlabs/php_codesniffer": "*",
+27:     "wp-coding-standards/wpcs": "*",
+28:     "phpcompatibility/phpcompatibility-wp": "*",
+29:     "phpunit/phpunit": "^13.4",
+30:     "brain/monkey": "^2.7",
+31:     "mockery/mockery": "^1.6",
+32:     "phpmd/phpmd": "^3.0",
+33:     "phpstan/phpstan": "^2.3",
+34:     "phpstan/extension-installer": "^1.4",
+35:     "szepeviktor/phpstan-wordpress": "^2.0",
+36:     "php-stubs/woocommerce-stubs": "^11.3"
+37:   },
+38:   "autoload-dev": {
+39:     "psr-4": {
+40:       "Algowoo\\Tests\\": "tests/"
+41:     }
+42:   },
+43:   "scripts": {
+44:     "test": "phpunit",
+45:     "test:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text --coverage-clover=build/coverage/clover.xml",
+46:     "phpcs": "phpcs .",
+47:     "phpcbf": "phpcbf .",
+48:     "phpmd": "phpmd analyze classes tests algolia-woo-indexer.php uninstall.php --ruleset phpmd.xml --no-progress",
+49:     "phpstan": "phpstan analyse --no-progress --memory-limit=1G"
+50:   }
+51: }
+```
+
+## File: tests/Unit/Send_Products_Algolia_Test.php
 ```php
   1: <?php
   2: /**
-  3:  * Algolia connection checking and settings-page status notices.
+  3:  * Tests for Algolia_Send_Products that reach the Algolia client.
   4:  *
   5:  * @package algolia-woo-indexer
   6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit;
- 10: }
- 11: /**
- 12:  * Check Algolia search access and render safe connection diagnostics.
- 13:  */
- 14: final class AlgoliaConnectionStatus {
- 15: 	/**
- 16: 	 * Connection status cached only for the current settings-page request.
- 17: 	 *
- 18: 	 * @var array|null
- 19: 	 */
- 20: 	private $connection_status = null;
- 21: 	/**
- 22: 	 * Remove the secret key from diagnostic text before it can be displayed.
- 23: 	 *
- 24: 	 * @param string   $message  Diagnostic text from WordPress or Algolia.
- 25: 	 * @param string[] $api_keys Configured API keys to redact.
- 26: 	 * @return string Plain text with the secret redacted and a bounded length.
- 27: 	 */
- 28: 	private function sanitize_connection_diagnostic( $message, $api_keys ) {
- 29: 		foreach ( $api_keys as $api_key ) {
- 30: 			$message = str_replace( array( $api_key, rawurlencode( $api_key ) ), '[redacted]', $message );
- 31: 		}
- 32: 		return wp_html_excerpt( sanitize_text_field( $message ), 500, '…' );
- 33: 	}
- 34: 	/**
- 35: 	 * Check authenticated index access once per request, without changing records.
- 36: 	 *
- 37: 	 * An empty search requires search permission and returns no product records.
- 38: 	 * This uses the Search API Key, never the separate Write API Key.
- 39: 	 *
- 40: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
- 41: 	 * @return array Notice type, emoji, title, and explanatory message.
- 42: 	 */
- 43: 	public function get_algolia_connection_status( $settings ) {
- 44: 		if ( null !== $this->connection_status ) {
- 45: 			return $this->connection_status;
- 46: 		}
- 47: 		$status = array(
- 48: 			'type'    => 'warning',
- 49: 			'emoji'   => '⚙️',
- 50: 			'title'   => __( 'Algolia connection not checked', 'algolia-woo-indexer' ),
- 51: 			'message' => __( 'Save your Application ID, Search API Key, Write API Key, and index name to check the connection automatically when this page opens.', 'algolia-woo-indexer' ),
- 52: 		);
- 53: 		// Do not allow this public method to expose connection details to other users.
- 54: 		if ( ! current_user_can( 'manage_options' ) ) {
- 55: 			return $status;
- 56: 		}
- 57: 		$settings                = $this->normalize_algolia_connection_settings( $settings );
- 58: 		$this->connection_status = $status;
- 59: 		if ( null !== $settings ) {
- 60: 			$this->connection_status = $this->check_algolia_connection( $settings );
- 61: 		}
- 62: 		return $this->connection_status;
- 63: 	}
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algolia\AlgoliaSearch\Exceptions\AlgoliaException;
+  9: use Algolia\AlgoliaSearch\Exceptions\DeserializationException;
+ 10: use Algowoo\Algolia_Send_Products;
+ 11: use Algowoo\Tests\Support\Test_Case;
+ 12: use Brain\Monkey\Functions;
+ 13: use Mockery\MockInterface;
+ 14: use PHPUnit\Framework\Attributes\CoversClass;
+ 15: use PHPUnit\Framework\Attributes\DataProvider;
+ 16: use PHPUnit\Framework\Attributes\PreserveGlobalState;
+ 17: use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 18: /**
+ 19:  * Covers record building and the outcomes of saveObjects().
+ 20:  *
+ 21:  * The plugin calls the static SearchClient::create(), so each test replaces
+ 22:  * that class with a Mockery alias. An alias can only be declared before the
+ 23:  * real class is autoloaded, and it lasts for the whole process, so every test
+ 24:  * here runs in its own process.
+ 25:  *
+ 26:  * PHPMD suppression: the plugin's API is static, so it has to be called
+ 27:  * statically until the production code is refactored.
+ 28:  *
+ 29:  * @SuppressWarnings("PHPMD.StaticAccess")
+ 30:  */
+ 31: #[CoversClass( Algolia_Send_Products::class )]
+ 32: #[RunTestsInSeparateProcesses]
+ 33: #[PreserveGlobalState( false )]
+ 34: final class Send_Products_Algolia_Test extends Test_Case {
+ 35: 	/**
+ 36: 	 * A saveObjects() result for one batch that Algolia accepted.
+ 37: 	 *
+ 38: 	 * @var array<int, array<string, mixed>>
+ 39: 	 */
+ 40: 	private const ACKNOWLEDGED = array(
+ 41: 		array(
+ 42: 			'taskID'    => 1,
+ 43: 			'objectIDs' => array( '1' ),
+ 44: 		),
+ 45: 	);
+ 46: 	/**
+ 47: 	 * Mocked Algolia client.
+ 48: 	 *
+ 49: 	 * @var MockInterface
+ 50: 	 */
+ 51: 	private $client;
+ 52: 	/**
+ 53: 	 * Number of wp_reset_postdata() calls.
+ 54: 	 *
+ 55: 	 * @var int
+ 56: 	 */
+ 57: 	private $postdata_resets = 0;
+ 58: 	/**
+ 59: 	 * Arguments SearchClient::create() was called with.
+ 60: 	 *
+ 61: 	 * @var array
+ 62: 	 */
+ 63: 	private $client_args = array();
  64: 	/**
- 65: 	 * Normalize complete settings, rejecting missing values and placeholders.
+ 65: 	 * Replace the Algolia client and stub complete settings.
  66: 	 *
- 67: 	 * @param array $settings Saved connection settings.
- 68: 	 * @return array|null Trimmed settings, or null when configuration is incomplete.
- 69: 	 */
- 70: 	private function normalize_algolia_connection_settings( $settings ) {
- 71: 		foreach ( $settings as $name => $value ) {
- 72: 			if ( ! is_string( $value ) || '' === trim( $value ) || 0 === strcasecmp( trim( $value ), CHANGE_ME ) ) {
- 73: 				return null;
- 74: 			}
- 75: 			$settings[ $name ] = trim( $value );
- 76: 		}
- 77: 		return $settings;
- 78: 	}
- 79: 	/**
- 80: 	 * Make one connection-check request using normalized settings.
- 81: 	 *
- 82: 	 * @param array $settings Complete, trimmed connection settings.
- 83: 	 * @return array Connection notice, including diagnostics when needed.
- 84: 	 */
- 85: 	private function check_algolia_connection( $settings ) {
- 86: 		$status = array(
- 87: 			'type'    => 'error',
- 88: 			'emoji'   => '❌',
- 89: 			'title'   => __( 'Not connected to Algolia', 'algolia-woo-indexer' ),
- 90: 			'message' => __( 'The connection check failed. Check your Application ID, Search API Key, index name, and server connectivity, then reload this page.', 'algolia-woo-indexer' ),
- 91: 		);
- 92: 		// Constrain the hostname to an Algolia application, never an arbitrary URL.
- 93: 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $settings['application_id'] ) ) {
- 94: 			$status['message'] = __( 'The Application ID must contain only letters and numbers. Correct it, save the settings, and reload this page.', 'algolia-woo-indexer' );
- 95: 			return $status;
- 96: 		}
- 97: 		$url = 'https://' . $settings['application_id'] . '.algolia.net/1/indexes/' . rawurlencode( $settings['index_name'] ) . '/query';
- 98: 		// One bounded request, with no redirects that could forward the secret key.
- 99: 		$response = wp_remote_post(
-100: 			$url,
-101: 			array(
-102: 				'timeout'             => 5,
-103: 				'redirection'         => 0,
-104: 				'limit_response_size' => 65536,
-105: 				'headers'             => array(
-106: 					'X-Algolia-Application-Id' => $settings['application_id'],
-107: 					'X-Algolia-API-Key'        => $settings['search_api_key'],
-108: 					'Content-Type'             => 'application/json',
-109: 				),
-110: 				'body'                => wp_json_encode(
-111: 					array(
-112: 						'query'       => '',
-113: 						'hitsPerPage' => 0,
-114: 						'analytics'   => false,
-115: 					)
-116: 				),
-117: 			)
-118: 		);
-119: 		return $this->get_algolia_response_status( $response, $settings, $status );
-120: 	}
-121: 	/**
-122: 	 * Translate an HTTP or transport response into a connection notice.
-123: 	 *
-124: 	 * @param array|\WP_Error $response WordPress HTTP response or transport error.
-125: 	 * @param array           $settings Connection settings containing the keys to redact.
-126: 	 * @param array           $status   Default error notice.
-127: 	 * @return array Connection notice with redacted diagnostic details on failure.
-128: 	 */
-129: 	private function get_algolia_response_status( $response, $settings, $status ) {
-130: 		if ( is_wp_error( $response ) ) {
-131: 			$status['message'] = __( 'Your server could not reach Algolia within the connection check. Check DNS, HTTPS access, and firewall settings, then reload this page.', 'algolia-woo-indexer' );
-132: 			$status['details'] = $this->sanitize_connection_diagnostic(
-133: 				sprintf(
-134: 					/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
-135: 					__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
-136: 					$response->get_error_code(),
-137: 					$response->get_error_message()
-138: 				),
-139: 				array( $settings['api_key'], $settings['search_api_key'] )
+ 67: 	 * @return void
+ 68: 	 */
+ 69: 	protected function setUp(): void {
+ 70: 		parent::setUp();
+ 71: 		$this->client = mock();
+ 72: 		$client       = $this->client;
+ 73: 		mock( 'alias:Algolia\AlgoliaSearch\Api\SearchClient' )
+ 74: 			->shouldReceive( 'create' )
+ 75: 			->andReturnUsing(
+ 76: 				function ( $app_id, $api_key ) use ( $client ) {
+ 77: 					$this->client_args = array( $app_id, $api_key );
+ 78: 					return $client;
+ 79: 				}
+ 80: 			);
+ 81: 		$this->stub_options(
+ 82: 			array(
+ 83: 				'_algolia_woo_indexer_application_id' => 'APP',
+ 84: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
+ 85: 				'_algolia_woo_indexer_index_name'     => 'products',
+ 86: 			)
+ 87: 		);
+ 88: 		Functions\when( 'wp_reset_postdata' )->alias(
+ 89: 			function () {
+ 90: 				++$this->postdata_resets;
+ 91: 			}
+ 92: 		);
+ 93: 	}
+ 94: 	/**
+ 95: 	 * Build a mock WooCommerce product.
+ 96: 	 *
+ 97: 	 * @param int    $product_id Product ID.
+ 98: 	 * @param string $type       Product type.
+ 99: 	 * @param string $image      HTML returned by get_image().
+100: 	 * @return MockInterface
+101: 	 */
+102: 	private function product( $product_id, $type, $image ) {
+103: 		$product = mock();
+104: 		$product->shouldReceive( 'is_type' )->andReturnUsing(
+105: 			static function ( $checked_type ) use ( $type ) {
+106: 				return $checked_type === $type;
+107: 			}
+108: 		);
+109: 		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
+110: 		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
+111: 		$product->shouldReceive( 'get_variation_sale_price' )->andReturn( '4' );
+112: 		$product->shouldReceive( 'get_variation_regular_price' )->andReturn( '12' );
+113: 		$product->shouldReceive( 'get_image' )->andReturn( $image );
+114: 		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
+115: 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
+116: 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
+117: 		$product->shouldReceive( 'is_on_sale' )->andReturn( 'variable' === $type );
+118: 		return $product;
+119: 	}
+120: 	/**
+121: 	 * Sending everything fetches all published products and saves one record per product.
+122: 	 *
+123: 	 * @return void
+124: 	 */
+125: 	public function test_sends_all_products() {
+126: 		Functions\expect( 'wc_get_products' )
+127: 			->once()
+128: 			->with(
+129: 				array(
+130: 					'status'   => 'publish',
+131: 					'limit'    => -1,
+132: 					'paginate' => false,
+133: 				)
+134: 			)
+135: 			->andReturn(
+136: 				array(
+137: 					$this->product( 11, 'simple', '<img width="300" src="https://shop.test/a.jpg" class="wp-post-image" />' ),
+138: 					$this->product( 12, 'variable', '' ),
+139: 				)
 140: 			);
-141: 			return $status;
-142: 		}
-143: 		$code              = wp_remote_retrieve_response_code( $response );
-144: 		$body              = json_decode( wp_remote_retrieve_body( $response ), true );
-145: 		$status['details'] = $this->sanitize_connection_diagnostic(
-146: 			sprintf(
-147: 				/* translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic. */
-148: 				__( 'HTTP %1$d (%2$s): %3$s', 'algolia-woo-indexer' ),
-149: 				$code,
-150: 				wp_remote_retrieve_response_message( $response ),
-151: 				$this->get_algolia_response_reason( $body, $code )
-152: 			),
-153: 			array( $settings['api_key'], $settings['search_api_key'] )
-154: 		);
-155: 		if ( 200 === $code && is_array( $body ) && isset( $body['hits'] ) && is_array( $body['hits'] ) ) {
-156: 			$status = array(
-157: 				'type'    => 'success',
-158: 				'emoji'   => '✅',
-159: 				'title'   => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
-160: 				'message' => __( 'Your Algolia search connection is working.', 'algolia-woo-indexer' ),
-161: 			);
-162: 		} elseif ( 400 === $code ) {
-163: 			$status['message'] = __( 'Algolia rejected the connection-check request as invalid. See the diagnostic below for the exact reason. Check the saved Application ID and index name.', 'algolia-woo-indexer' );
-164: 		} elseif ( 401 === $code || 403 === $code ) {
-165: 			$status['message'] = __( 'Algolia rejected the Search API Key or search access. Use the Search API Key from the same Algolia application and check that it can search the configured index. See the diagnostic below for any additional key restrictions.', 'algolia-woo-indexer' );
-166: 		} elseif ( 404 === $code ) {
-167: 			$status['type']    = 'warning';
-168: 			$status['emoji']   = '⚠️';
-169: 			$status['title']   = __( 'Algolia connection not verified', 'algolia-woo-indexer' );
-170: 			$status['message'] = __( 'Algolia responded, but the configured index was not found. Check the index name. If the index is new, send products to create it, then reload this page.', 'algolia-woo-indexer' );
-171: 		} elseif ( 429 === $code ) {
-172: 			$status['message'] = __( 'Algolia rate-limited the connection check. Wait a moment, then reload this page to try again.', 'algolia-woo-indexer' );
-173: 		} elseif ( $code >= 500 ) {
-174: 			$status['message'] = __( 'Algolia or an upstream service returned a server error. See the diagnostic below and try again shortly.', 'algolia-woo-indexer' );
-175: 		}
-176: 		return $status;
-177: 	}
-178: 	/**
-179: 	 * Describe the API error or unexpected response without exposing raw HTML.
-180: 	 *
-181: 	 * @param mixed $body Decoded JSON response body.
-182: 	 * @param int   $code HTTP response code.
-183: 	 * @return string Diagnostic explanation before secret redaction.
-184: 	 */
-185: 	private function get_algolia_response_reason( $body, $code ) {
-186: 		$reason = __( 'The response did not include an Algolia error message.', 'algolia-woo-indexer' );
-187: 		if ( is_array( $body ) && isset( $body['message'] ) && is_string( $body['message'] ) ) {
-188: 			$reason = $body['message'];
-189: 		} elseif ( ! is_array( $body ) ) {
-190: 			$reason = __( 'The response was not valid JSON. A proxy, firewall, or upstream service may have returned it instead of Algolia.', 'algolia-woo-indexer' );
-191: 		} elseif ( 200 === $code ) {
-192: 			$reason = __( 'Algolia returned an unexpected search response, so index access could not be verified.', 'algolia-woo-indexer' );
-193: 		}
-194: 		return $reason;
-195: 	}
-196: 	/**
-197: 	 * Display the connection status before the settings forms.
-198: 	 *
-199: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
+141: 		$this->client->shouldReceive( 'saveObjects' )
+142: 			->once()
+143: 			->with(
+144: 				'products',
+145: 				array(
+146: 					array(
+147: 						'objectID'          => 11,
+148: 						'product_name'      => 'Product 11',
+149: 						'product_image'     => 'https://shop.test/a.jpg',
+150: 						'short_description' => 'Short 11',
+151: 						'regular_price'     => '10',
+152: 						'sale_price'        => '8',
+153: 						'on_sale'           => false,
+154: 					),
+155: 					array(
+156: 						'objectID'          => 12,
+157: 						'product_name'      => 'Product 12',
+158: 						'product_image'     => null,
+159: 						'short_description' => 'Short 12',
+160: 						'regular_price'     => '12',
+161: 						'sale_price'        => '4',
+162: 						'on_sale'           => true,
+163: 					),
+164: 				)
+165: 			)
+166: 			->andReturn( self::ACKNOWLEDGED );
+167: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+168: 		Algolia_Send_Products::send_products_to_algolia();
+169: 		self::assertSame( 1, $this->postdata_resets );
+170: 		self::assertSame( array( 'APP', 'write-key' ), $this->client_args );
+171: 		self::assertSame(
+172: 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
+173: 			$this->render_notices( $notices )
+174: 		);
+175: 	}
+176: 	/**
+177: 	 * Sending one product fetches it by ID and uses the singular notice.
+178: 	 *
+179: 	 * @return void
+180: 	 */
+181: 	public function test_sends_single_product() {
+182: 		Functions\expect( 'wc_get_products' )
+183: 			->once()
+184: 			->with(
+185: 				array(
+186: 					'status'   => 'publish',
+187: 					'include'  => array( 42 ),
+188: 					'paginate' => false,
+189: 				)
+190: 			)
+191: 			->andReturn( array( $this->product( 42, 'grouped', '' ) ) );
+192: 		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( self::ACKNOWLEDGED );
+193: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+194: 		Algolia_Send_Products::send_products_to_algolia( 42 );
+195: 		self::assertStringContainsString( '1 product sent to Algolia index', $this->render_notices( $notices )[0] );
+196: 	}
+197: 	/**
+198: 	 * A null ID is treated like no ID and fetches every published product.
+199: 	 *
 200: 	 * @return void
 201: 	 */
-202: 	public function display_algolia_connection_status( $settings ) {
-203: 		$status = $this->get_algolia_connection_status( $settings );
-204: 		?>
-205: 		<div class="notice notice-<?php echo esc_attr( $status['type'] ); ?> inline">
-206: 			<p><strong><?php echo esc_html( $status['title'] ); ?></strong></p>
-207: 			<p><?php echo esc_html( $status['message'] ); ?></p>
-208: 			<?php if ( ! empty( $status['details'] ) ) : ?>
-209: 				<p><strong><?php echo esc_html__( 'Diagnostic details:', 'algolia-woo-indexer' ); ?></strong> <?php echo esc_html( $status['details'] ); ?></p>
-210: 			<?php endif; ?>
-211: 		</div>
-212: 		<?php
-213: 	}
-214: }
+202: 	public function test_null_id_sends_all_products() {
+203: 		$queries = $this->record_calls( 'wc_get_products', array() );
+204: 		Algolia_Send_Products::send_products_to_algolia( null );
+205: 		self::assertSame(
+206: 			array(
+207: 				array(
+208: 					array(
+209: 						'status'   => 'publish',
+210: 						'limit'    => -1,
+211: 						'paginate' => false,
+212: 					),
+213: 				),
+214: 			),
+215: 			$queries->getArrayCopy()
+216: 		);
+217: 	}
+218: 	/**
+219: 	 * Non-string options fall back to the placeholder, which still passes the empty check.
+220: 	 *
+221: 	 * @return void
+222: 	 */
+223: 	public function test_non_string_options_use_placeholder() {
+224: 		$this->stub_options( array() );
+225: 		Functions\when( 'wc_get_products' )->justReturn( array() );
+226: 		Algolia_Send_Products::send_products_to_algolia();
+227: 		self::assertSame( array( 'change me', 'change me' ), $this->client_args );
+228: 	}
+229: 	/**
+230: 	 * With no published products nothing is sent and no notice is queued.
+231: 	 *
+232: 	 * @return void
+233: 	 */
+234: 	public function test_no_products_sends_nothing() {
+235: 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
+236: 		$this->client->shouldReceive( 'saveObjects' )->never();
+237: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+238: 		Algolia_Send_Products::send_products_to_algolia();
+239: 		self::assertSame( 0, $this->postdata_resets );
+240: 		self::assertCount( 0, $notices );
+241: 	}
+242: 	/**
+243: 	 * An Algolia error is caught and reported as a notice about the Write API Key.
+244: 	 *
+245: 	 * @return void
+246: 	 */
+247: 	public function test_algolia_error_queues_error_notice() {
+248: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
+249: 		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new AlgoliaException( 'Forbidden' ) );
+250: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+251: 		Algolia_Send_Products::send_products_to_algolia();
+252: 		$rendered = $this->render_notices( $notices );
+253: 		self::assertCount( 1, $rendered );
+254: 		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
+255: 		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
+256: 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
+257: 	}
+258: 	/**
+259: 	 * Unacknowledged results are reported instead of a success message.
+260: 	 *
+261: 	 * An empty body decodes to null, and a client that sent no batch returns an
+262: 	 * empty array. Neither carries a taskID.
+263: 	 *
+264: 	 * @return array<string, array{0: mixed}>
+265: 	 */
+266: 	public static function unacknowledged_results() {
+267: 		return array(
+268: 			'empty body'          => array( array( null ) ),
+269: 			'no batches'          => array( array() ),
+270: 			'missing taskID'      => array( array( array( 'objectIDs' => array( '1' ) ) ) ),
+271: 			'one batch not acked' => array(
+272: 				array(
+273: 					array( 'taskID' => 1 ),
+274: 					null,
+275: 				),
+276: 			),
+277: 		);
+278: 	}
+279: 	/**
+280: 	 * A response without a taskID is reported instead of a success message.
+281: 	 *
+282: 	 * @param mixed $result Value returned by saveObjects().
+283: 	 * @return void
+284: 	 */
+285: 	#[DataProvider( 'unacknowledged_results' )]
+286: 	public function test_unacknowledged_queues_notice( $result ) {
+287: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
+288: 		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( $result );
+289: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+290: 		Algolia_Send_Products::send_products_to_algolia();
+291: 		self::assertSame(
+292: 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
+293: 			$this->render_notices( $notices )
+294: 		);
+295: 	}
+296: 	/**
+297: 	 * A malformed response body is caught like any other client error.
+298: 	 *
+299: 	 * @return void
+300: 	 */
+301: 	public function test_bad_json_queues_error_notice() {
+302: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
+303: 		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new DeserializationException( 'Syntax error' ) );
+304: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+305: 		Algolia_Send_Products::send_products_to_algolia();
+306: 		$rendered = $this->render_notices( $notices );
+307: 		self::assertCount( 1, $rendered );
+308: 		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
+309: 	}
+310: }
 ```
 
 ## File: algolia-woo-indexer.php
@@ -5908,7 +5954,7 @@ uninstall.php
  49: 		/**
  50: 		 * The Algolia instance
  51: 		 *
- 52: 		 * @var \Algolia\AlgoliaSearch\SearchClient
+ 52: 		 * @var \Algolia\AlgoliaSearch\Api\SearchClient|null
  53: 		 */
  54: 		private static $algolia = null;
  55: 		/**
@@ -5957,134 +6003,134 @@ uninstall.php
  98: 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
  99: 				return;
 100: 			}
-101: 			self::$algolia = \Algolia\AlgoliaSearch\SearchClient::create( $algolia_application_id, $algolia_api_key );
-102: 			$index         = self::$algolia->initIndex( $algolia_index_name );
-103: 			/**
-104: 			 * Fetch the published products from WooCommerce
-105: 			 *
-106: 			 * @see https://docs.woocommerce.com/wc-apidocs/function-wc_get_products.html
-107: 			 */
-108: 			$products = wc_get_products( self::build_query_arguments( $id ) );
-109: 			if ( empty( $products ) ) {
-110: 				return;
-111: 			}
-112: 			$records = self::build_records( $products );
-113: 			wp_reset_postdata();
-114: 			$result = self::save_records( $index, $records );
-115: 			// save_records() has already queued an error notice.
-116: 			if ( null === $result ) {
-117: 				return;
-118: 			}
-119: 			if ( 'Algolia\AlgoliaSearch\Response\NullResponse' === get_class( $result ) ) {
-120: 				Algolia_Check_Requirements::queue_admin_notice(
-121: 					__( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' )
-122: 				);
-123: 				return;
-124: 			}
-125: 			self::queue_success_notice( count( $records ), $algolia_index_name );
-126: 		}
-127: 		/**
-128: 		 * Load the Composer autoloader that provides the Algolia client.
-129: 		 *
-130: 		 * @return bool True when the autoloader exists and was loaded.
-131: 		 */
-132: 		private static function load_composer_autoloader() {
-133: 			// Remove "classes" from the directory to get the plugin root.
-134: 			$base_plugin_directory = str_replace( 'classes', '', __DIR__ );
-135: 			$autoloader            = $base_plugin_directory . '/vendor/autoload.php';
-136: 			if ( ! file_exists( $autoloader ) ) {
-137: 				return false;
-138: 			}
-139: 			require_once $autoloader;
-140: 			return true;
-141: 		}
-142: 		/**
-143: 		 * Read a connection setting, falling back to the placeholder when it is not a string.
-144: 		 *
-145: 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
-146: 		 * @return string
-147: 		 */
-148: 		private static function get_setting( $suffix ) {
-149: 			$value = get_option( ALGOWOO_DB_OPTION . $suffix );
-150: 			return is_string( $value ) ? $value : CHANGE_ME;
-151: 		}
-152: 		/**
-153: 		 * Build the wc_get_products() arguments for one product or for all of them.
-154: 		 *
-155: 		 * Limit => -1 means every published product is fetched.
-156: 		 *
-157: 		 * @param int|string|null $product_id ID of a single product, or '' or null for all products.
-158: 		 * @return array<string, mixed>
-159: 		 */
-160: 		private static function build_query_arguments( $product_id ) {
-161: 			if ( isset( $product_id ) && '' !== $product_id ) {
-162: 				return array(
-163: 					'status'   => 'publish',
-164: 					'include'  => array( $product_id ),
-165: 					'paginate' => false,
-166: 				);
-167: 			}
-168: 			return array(
-169: 				'status'   => 'publish',
-170: 				'limit'    => -1,
-171: 				'paginate' => false,
-172: 			);
-173: 		}
-174: 		/**
-175: 		 * Extract the image URL from the product's image HTML.
-176: 		 *
-177: 		 * @param \WC_Product $product Product to read the image from.
-178: 		 * @return string|null The image URL, or null when no image tag matches.
-179: 		 */
-180: 		private static function get_product_image_url( $product ) {
-181: 			preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
-182: 			return array_pop( $result );
-183: 		}
-184: 		/**
-185: 		 * Build one Algolia record from a WooCommerce product.
-186: 		 *
-187: 		 * @param \WC_Product $product Product to convert.
-188: 		 * @return array<string, mixed>
-189: 		 */
-190: 		private static function build_record( $product ) {
-191: 			$product_type_price = self::get_product_type_price( $product );
-192: 			return array(
-193: 				'objectID'          => $product->get_id(),
-194: 				'product_name'      => $product->get_name(),
-195: 				'product_image'     => self::get_product_image_url( $product ),
-196: 				'short_description' => $product->get_short_description(),
-197: 				'regular_price'     => $product_type_price['regular_price'],
-198: 				'sale_price'        => $product_type_price['sale_price'],
-199: 				'on_sale'           => $product->is_on_sale(),
-200: 			);
-201: 		}
-202: 		/**
-203: 		 * Build the Algolia records for a list of WooCommerce products.
-204: 		 *
-205: 		 * @param array<int, \WC_Product> $products Products to convert.
-206: 		 * @return array<int, array<string, mixed>>
-207: 		 */
-208: 		private static function build_records( $products ) {
-209: 			$records = array();
-210: 			foreach ( $products as $product ) {
-211: 				$records[] = self::build_record( $product );
-212: 			}
-213: 			return $records;
-214: 		}
-215: 		/**
-216: 		 * Save the records to the index, queueing an error notice if Algolia rejects them.
-217: 		 *
-218: 		 * Access is validated through the write itself, so the key needs no key or
-219: 		 * index listing permissions.
-220: 		 *
-221: 		 * @param \Algolia\AlgoliaSearch\SearchIndex $index   Index to write to.
-222: 		 * @param array<int, array<string, mixed>>   $records Records to save.
-223: 		 * @return object|null The client response, or null when Algolia threw an exception.
+101: 			self::$algolia = \Algolia\AlgoliaSearch\Api\SearchClient::create( $algolia_application_id, $algolia_api_key );
+102: 			/**
+103: 			 * Fetch the published products from WooCommerce
+104: 			 *
+105: 			 * @see https://docs.woocommerce.com/wc-apidocs/function-wc_get_products.html
+106: 			 */
+107: 			$products = wc_get_products( self::build_query_arguments( $id ) );
+108: 			if ( empty( $products ) ) {
+109: 				return;
+110: 			}
+111: 			$records = self::build_records( $products );
+112: 			wp_reset_postdata();
+113: 			$result = self::save_records( self::$algolia, $algolia_index_name, $records );
+114: 			// save_records() has already queued an error notice.
+115: 			if ( null === $result ) {
+116: 				return;
+117: 			}
+118: 			if ( ! self::is_acknowledged( $result ) ) {
+119: 				Algolia_Check_Requirements::queue_admin_notice(
+120: 					__( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' )
+121: 				);
+122: 				return;
+123: 			}
+124: 			self::queue_success_notice( count( $records ), $algolia_index_name );
+125: 		}
+126: 		/**
+127: 		 * Load the Composer autoloader that provides the Algolia client.
+128: 		 *
+129: 		 * @return bool True when the autoloader exists and was loaded.
+130: 		 */
+131: 		private static function load_composer_autoloader() {
+132: 			// Remove "classes" from the directory to get the plugin root.
+133: 			$base_plugin_directory = str_replace( 'classes', '', __DIR__ );
+134: 			$autoloader            = $base_plugin_directory . '/vendor/autoload.php';
+135: 			if ( ! file_exists( $autoloader ) ) {
+136: 				return false;
+137: 			}
+138: 			require_once $autoloader;
+139: 			return true;
+140: 		}
+141: 		/**
+142: 		 * Read a connection setting, falling back to the placeholder when it is not a string.
+143: 		 *
+144: 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
+145: 		 * @return string
+146: 		 */
+147: 		private static function get_setting( $suffix ) {
+148: 			$value = get_option( ALGOWOO_DB_OPTION . $suffix );
+149: 			return is_string( $value ) ? $value : CHANGE_ME;
+150: 		}
+151: 		/**
+152: 		 * Build the wc_get_products() arguments for one product or for all of them.
+153: 		 *
+154: 		 * Limit => -1 means every published product is fetched.
+155: 		 *
+156: 		 * @param int|string|null $product_id ID of a single product, or '' or null for all products.
+157: 		 * @return array<string, mixed>
+158: 		 */
+159: 		private static function build_query_arguments( $product_id ) {
+160: 			if ( isset( $product_id ) && '' !== $product_id ) {
+161: 				return array(
+162: 					'status'   => 'publish',
+163: 					'include'  => array( $product_id ),
+164: 					'paginate' => false,
+165: 				);
+166: 			}
+167: 			return array(
+168: 				'status'   => 'publish',
+169: 				'limit'    => -1,
+170: 				'paginate' => false,
+171: 			);
+172: 		}
+173: 		/**
+174: 		 * Extract the image URL from the product's image HTML.
+175: 		 *
+176: 		 * @param \WC_Product $product Product to read the image from.
+177: 		 * @return string|null The image URL, or null when no image tag matches.
+178: 		 */
+179: 		private static function get_product_image_url( $product ) {
+180: 			preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
+181: 			return array_pop( $result );
+182: 		}
+183: 		/**
+184: 		 * Build one Algolia record from a WooCommerce product.
+185: 		 *
+186: 		 * @param \WC_Product $product Product to convert.
+187: 		 * @return array<string, mixed>
+188: 		 */
+189: 		private static function build_record( $product ) {
+190: 			$product_type_price = self::get_product_type_price( $product );
+191: 			return array(
+192: 				'objectID'          => $product->get_id(),
+193: 				'product_name'      => $product->get_name(),
+194: 				'product_image'     => self::get_product_image_url( $product ),
+195: 				'short_description' => $product->get_short_description(),
+196: 				'regular_price'     => $product_type_price['regular_price'],
+197: 				'sale_price'        => $product_type_price['sale_price'],
+198: 				'on_sale'           => $product->is_on_sale(),
+199: 			);
+200: 		}
+201: 		/**
+202: 		 * Build the Algolia records for a list of WooCommerce products.
+203: 		 *
+204: 		 * @param array<int, \WC_Product> $products Products to convert.
+205: 		 * @return array<int, array<string, mixed>>
+206: 		 */
+207: 		private static function build_records( $products ) {
+208: 			$records = array();
+209: 			foreach ( $products as $product ) {
+210: 				$records[] = self::build_record( $product );
+211: 			}
+212: 			return $records;
+213: 		}
+214: 		/**
+215: 		 * Save the records to the index, queueing an error notice if Algolia rejects them.
+216: 		 *
+217: 		 * Access is validated through the write itself, so the key needs no key or
+218: 		 * index listing permissions.
+219: 		 *
+220: 		 * @param \Algolia\AlgoliaSearch\Api\SearchClient $client     Client to write with.
+221: 		 * @param string                                  $index_name Index to write to.
+222: 		 * @param array<int, array<string, mixed>>        $records    Records to save.
+223: 		 * @return array<int, mixed>|null One response per batch, or null when the client threw an exception.
 224: 		 */
-225: 		private static function save_records( $index, $records ) {
+225: 		private static function save_records( $client, $index_name, $records ) {
 226: 			try {
-227: 				return $index->saveObjects( $records );
-228: 			} catch ( \Algolia\AlgoliaSearch\Exceptions\AlgoliaException $error ) {
+227: 				return $client->saveObjects( $index_name, $records );
+228: 			} catch ( \Algolia\AlgoliaSearch\Exceptions\AlgoliaException | \Algolia\AlgoliaSearch\Exceptions\DeserializationException $error ) {
 229: 				add_action(
 230: 					'admin_notices',
 231: 					function () {
@@ -6097,39 +6143,59 @@ uninstall.php
 238: 			}
 239: 		}
 240: 		/**
-241: 		 * Queue the success message for admin_notices.
+241: 		 * Check that Algolia acknowledged every batch with a task ID.
 242: 		 *
-243: 		 * The message is queued rather than echoed, because this runs from an
-244: 		 * admin_init callback.
+243: 		 * The v4 client returns one decoded response per batch, and an empty body
+244: 		 * decodes to null, so a missing taskID means the write was not confirmed.
 245: 		 *
-246: 		 * @param int    $product_count Number of products sent.
-247: 		 * @param string $index_name    Algolia index name.
-248: 		 * @return void
-249: 		 */
-250: 		private static function queue_success_notice( $product_count, $index_name ) {
-251: 			$message = sprintf(
-252: 				/* translators: 1: Number of products sent, 2: Algolia index name. */
-253: 				_n(
-254: 					'%1$s product sent to Algolia index "%2$s". Indexing may still be in progress.',
-255: 					'%1$s products sent to Algolia index "%2$s". Indexing may still be in progress.',
-256: 					$product_count,
-257: 					'algolia-woo-indexer'
-258: 				),
-259: 				number_format_i18n( $product_count ),
-260: 				$index_name
-261: 			);
-262: 			add_action(
-263: 				'admin_notices',
-264: 				function () use ( $message ) {
-265: 					printf(
-266: 						'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
-267: 						esc_html( $message )
-268: 					);
-269: 				}
-270: 			);
-271: 		}
-272: 	}
-273: }
+246: 		 * @param mixed $responses Return value of SearchClient::saveObjects().
+247: 		 * @return bool True when there is at least one batch and each has a taskID.
+248: 		 */
+249: 		private static function is_acknowledged( $responses ) {
+250: 			if ( ! is_array( $responses ) || array() === $responses ) {
+251: 				return false;
+252: 			}
+253: 			foreach ( $responses as $response ) {
+254: 				if ( ! is_array( $response ) || ! isset( $response['taskID'] ) ) {
+255: 					return false;
+256: 				}
+257: 			}
+258: 			return true;
+259: 		}
+260: 		/**
+261: 		 * Queue the success message for admin_notices.
+262: 		 *
+263: 		 * The message is queued rather than echoed, because this runs from an
+264: 		 * admin_init callback.
+265: 		 *
+266: 		 * @param int    $product_count Number of products sent.
+267: 		 * @param string $index_name    Algolia index name.
+268: 		 * @return void
+269: 		 */
+270: 		private static function queue_success_notice( $product_count, $index_name ) {
+271: 			$message = sprintf(
+272: 				/* translators: 1: Number of products sent, 2: Algolia index name. */
+273: 				_n(
+274: 					'%1$s product sent to Algolia index "%2$s". Indexing may still be in progress.',
+275: 					'%1$s products sent to Algolia index "%2$s". Indexing may still be in progress.',
+276: 					$product_count,
+277: 					'algolia-woo-indexer'
+278: 				),
+279: 				number_format_i18n( $product_count ),
+280: 				$index_name
+281: 			);
+282: 			add_action(
+283: 				'admin_notices',
+284: 				function () use ( $message ) {
+285: 					printf(
+286: 						'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+287: 						esc_html( $message )
+288: 					);
+289: 				}
+290: 			);
+291: 		}
+292: 	}
+293: }
 ```
 
 ## File: README.md
@@ -6843,182 +6909,188 @@ uninstall.php
 152: ## Two different Algolia keys
 153: 
 154: - Write API Key (`_admin_api_key`) is used by `Send_Products` via the
-155:   Algolia PHP client (`SearchClient::create()` then `saveObjects()`). It is
-156:   created fresh on every send. Docs say it should have only `addObject`
-157:   permission
-158: - Search API Key (`_search_api_key`) is used only by
-159:   `AlgoliaConnectionStatus`, which makes one `wp_remote_post()` to
-160:   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty query
-161:   on each settings-page load
-162: 
-163: ## Indexing details
+155:   Algolia PHP client v4 (`\Algolia\AlgoliaSearch\Api\SearchClient::create()`
+156:   then `$client->saveObjects( $index_name, $records )`). There is no
+157:   `initIndex()` or `SearchIndex` in v4. The client is created fresh on every
+158:   send. Docs say it should have only `addObject`
+159:   permission
+160: - Search API Key (`_search_api_key`) is used only by
+161:   `AlgoliaConnectionStatus`, which makes one `wp_remote_post()` to
+162:   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty query
+163:   on each settings-page load
 164: 
-165: - `send_products_to_algolia( $id = '' )` guards the Composer autoloader,
-166:   reads the settings, and **returns early unless
-167:   `Algolia_Check_Requirements::check_algolia_input_values()` passes**. That
-168:   check returns `bool` and queues its own notice
-169: - It then fetches published products with `wc_get_products()`, using
-170:   `limit => -1` for all products or `include => [ $id ]` for one, builds all
-171:   records, and sends them in one `saveObjects()` call. There is no chunking,
-172:   which is the main scaling limitation
-173: - Record fields: `objectID`, `product_name`, `product_image`,
-174:   `short_description`, `regular_price`, `sale_price`, `on_sale`
-175: - Image URL is extracted with a regex on `$product->get_image()`:
-176:   `preg_match('/<img(.*)src(.*)=(.*)"(.*)"/U', ...)` followed by
-177:   `array_pop()`
-178: - Price logic in `get_product_type_price()` handles only `simple` (sale and
-179:   regular price getters) and `variable` (min sale, max regular variation
-180:   prices). Other product types get `0`
-181: - Outcomes are all reported through `admin_notices`: an `AlgoliaException`
-182:   from `saveObjects()`, a `NullResponse` result, and the plural-aware `_n()`
-183:   success message
-184: 
-185: ## Known quirks (do not "fix" unasked)
-186: 
-187: - `class-algolia-woo-indexer.php` has a bare `// TODO Rename class ...` line
-188:   comment sitting between the class docblock and the `class` keyword. The
-189:   same shape in `class-send-products.php` tripped
-190:   `Squiz.Commenting.ClassComment.WrongStyle` and had to be moved into the
-191:   docblock as `@todo`. If the commenting sniff fires here, move it rather
-192:   than deleting it
-193: - Text domain is `algolia-woo-indexer` everywhere. Translation files are in
-194:   `languages/`, and `load_textdomain()` resolves that with
-195:   `basename( dirname( __DIR__ ) )` because the class file lives in
-196:   `classes/`
-197: - `DOCS/repository_context.txt` is generated by the Repomix GitHub workflow
-198:   on pushes to `main`. Do not edit it by hand
-199: - The four `.roo/rules-*/AGENTS.md` files have been reconciled with this
-200:   one. They each open by naming this file as the authority and must not
-201:   contradict it. Historically they described AJAX endpoints, AJAX-driven
-202:   singleton behaviour and a non-existent `prepare_product_data()` method.
-203:   If any of that reappears, delete it
-204: - `README.md` states the plugin will not submit products without a
-205:   category. The maintainer has confirmed this by testing, so keep the
-206:   claim. No code in `classes/` filters on categories, so the behaviour
-207:   comes from outside the plugin's own code. Do not implement category
-208:   filtering unasked
-209: - The legacy `_index_in_stock` option is only deleted by `uninstall.php`.
-210:   There is no in-stock setting, and `README.md` no longer claims one
-211: 
-212: ## Static analysis: four independent gates
-213: 
-214: A change has to satisfy all four. They use different rulesets, so passing
-215: one says nothing about the others.
-216: 
-217: 1. **PHPCS** via `.github/workflows/phpcs.yml` (rtCamp action, `WordPress`
-218:    standard). Local config is `phpcs.xml`: `WordPress` plus
-219:    `PHPCompatibility`, excluding
-220:    `WordPress.Files.FileName.NotHyphenatedLowercase` and
-221:    `WordPress.Files.FileName.InvalidClassFileName`, ignoring `vendor`,
-222:    `node_modules`, `dev-lib`, `.github` and `algoliasearch-client-php`.
-223:    `testVersion` is `8.5-`. `tests/` is checked too. The installed
-224:    PHPCompatibility 9.3.5 predates PHP 8, so it cannot flag 8.x issues; the
-225:    10.0 alpha passes cleanly on `classes/` and `tests/`
-226: 2. **Codacy, running PHPMD.** It **blocks merges** and uses its own
-227:    configuration, so it ignores the local `phpmd.xml`. Run
-228:    `composer phpmd` locally. `phpmd.xml` mirrors the Codacy rules seen so
-229:    far: `TooManyMethods` with a maximum of 10 that also counts `test_*`
-230:    methods, and `Superglobals`. PHPMD's own defaults are looser and hid both
-231:    from local runs. The only rule excluded is `LongVariable`.
-232:    `phpmd.baseline.xml` records the 9 pre-existing findings in `classes/` so
-233:    that only new violations fail. Do not grow the baseline to hide new
-234:    findings. If Codacy reports something `composer phpmd` did not, align
-235:    `phpmd.xml` with it rather than only fixing the instance.
-236:    Its `StaticAccess` rule fires on this codebase's deliberate static
-237:    style. The accepted workaround is a
-238:    `@SuppressWarnings("PHPMD.StaticAccess")` line in the docblock of the
-239:    static hook callback, not a refactor to dependency injection. It is
-240:    already applied to `maybe_send_products()`, `init()`,
-241:    `send_new_product_to_algolia()`, `update_settings_options()` and
-242:    `Algolia_Send_Products::send_products_to_algolia()`.
-243:    **Do not add suppressions to make a finding go away without asking the
-244:    maintainer first. Fix the finding instead.** The only suppressions in
-245:    `tests/` are:
-246:    - a class-level `@SuppressWarnings("PHPMD.StaticAccess")` on test classes
-247:      that call the plugin's static API, which cannot be avoided until that
-248:      API is refactored. Never use it to cover Mockery or helper statics: use
-249:      Mockery's global `mock()` function and the `Overrides_Built_Ins` trait
-250:    - `phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited` where a
-251:      test sets `$wp_version`, which production reads
-252:      Keep test method names at 40 characters or fewer (`LongMethodName`) and
-253:      test classes at 10 methods or fewer (`TooManyMethods`, data providers
-254:      count). Split a class around a shared abstract base in `tests/Support/`
-255:      rather than suppressing. Read globals with `global $wp_version;`, not
-256:      `$GLOBALS[...]`, which trips `Superglobals`
-257: 3. **A VIP-style PHPCS scanner** that reports `Squiz.Commenting.*` and
-258:    `Generic.Commenting.*` errors the local `phpcs.xml` does not. Recurring
-259:    ones: no blank line between `<?php` and the file docblock, `@param`
-260:    comments must end in a full stop, docblocks need a short description, and
-261:    class comments must use `/** */`
-262: 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
-263:    `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in
-264:    CI, not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5,
-265:    production code only (`classes/`, the main plugin file, `uninstall.php`),
-266:    with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is
-267:    no baseline; keep it at zero errors. Docblock types are trusted, so a
-268:    wrong `@param` or `@return` shows up as a real error: fix the docblock to
-269:    match what the code accepts rather than ignoring the error. Write
-270:    PHPMD tags as `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes.
-271:    PHPStan cannot parse the unquoted form, and PHPMD and Codacy accept both.
-272:    Level 6 currently reports missing array value types; raising the level
-273:    is the next step
-274: 
-275: ## Development Commands
-276: 
-277: - Install dependencies: `composer install`
-278: - Run the unit tests: `composer test`
-279: - Coverage report: `composer test:coverage` (needs the `pcov` extension)
-280: - Run PHP_CodeSniffer: `composer phpcs`. `phpcs.xml` lists no files, so a
-281:   bare `vendor/bin/phpcs` errors; pass a path (`vendor/bin/phpcs .`)
-282: - Fix coding standards: `composer phpcbf`. `phpcs-autofix.yml` also
-283:   applies automatic fixes in CI
-284: - Run PHPMD: `composer phpmd`
-285: - Run PHPStan: `composer phpstan`
-286: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
-287:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
-288:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
-289:   entry updates the SHA and the comment together. Pin new actions the same
-290:   way. Resolve a SHA with
-291:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
-292:   falling back to `refs/tags/<tag>` for lightweight tags
-293: 
-294: ## Unit tests
-295: 
-296: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
-297:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
-298:   shared base class and helpers. Class and file names use WordPress style
-299:   (`Send_Products_Test`) so PHPCS passes without exclusions
-300: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5, **fails
-301:   below 90% line coverage**, and runs PHP 8.6 as a non-blocking job. The
-302:   only uncovered lines are the `exit;` direct-access guards
-303: - `tests/bootstrap.php` defines `ABSPATH` to point at `tests/fixtures/wordpress/`,
-304:   whose `wp-admin/includes/plugin.php` is deliberately empty. `Test_Case`
-305:   loads the class files once per process, in the main plugin file's order.
-306:   The global `define()`s mean they can never be loaded twice
-307: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
-308:   The plugin calls `filter_input()`, `extension_loaded()`,
-309:   `function_exists()`, `file_exists()` and `version_compare()` unqualified
-310:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
-311:   versions that delegate to a `Built_In_Functions` instance held in the
-312:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
-313:   use `$this->override_built_in()` and `$this->set_post_data()` from the
-314:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
-315:   `filter_input()` never sees request data under the CLI. Shims must exist
-316:   before any plugin file loads, because PHP caches how an unqualified call
-317:   resolves. To fake another built-in, add a shim there
-318: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
-319:   in `setUp()`, a later `Functions\expect()` for that function in the test
-320:   is silently ignored, including `->never()`. Record calls in the `when()`
-321:   alias and assert on them instead, or don't stub it in `setUp()`
-322: - Anything that reaches `SearchClient::create()` lives in
-323:   `Send_Products_Algolia_Test`, which runs each test in a separate process
-324:   with a Mockery `alias:` mock created through the global `mock()` helper.
-325:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
-326:   error tests. `Uninstall_Test` also runs in a separate
-327:   process with `$load_plugin_classes = false`, because `uninstall.php`
-328:   defines `ALGOWOO_DB_OPTION` itself
-329: - The bundled Algolia client v2.8.0 raises deprecation notices on PHP 8.5
-330:   (implicitly nullable parameters, `ArrayAccess` return types,
-331:   `curl_close()`). `ignoreIndirectDeprecations` keeps them from failing the
-332:   suite, while deprecations in plugin code still fail it
+165: ## Indexing details
+166: 
+167: - `send_products_to_algolia( $id = '' )` guards the Composer autoloader,
+168:   reads the settings, and **returns early unless
+169:   `Algolia_Check_Requirements::check_algolia_input_values()` passes**. That
+170:   check returns `bool` and queues its own notice
+171: - It then fetches published products with `wc_get_products()`, using
+172:   `limit => -1` for all products or `include => [ $id ]` for one, builds all
+173:   records in memory, and passes them to one `saveObjects()` call. The v4
+174:   client splits that into `batch` requests of 1000 records, but every product
+175:   is still loaded and built in a single PHP request, which is the main
+176:   scaling limitation
+177: - Record fields: `objectID`, `product_name`, `product_image`,
+178:   `short_description`, `regular_price`, `sale_price`, `on_sale`
+179: - Image URL is extracted with a regex on `$product->get_image()`:
+180:   `preg_match('/<img(.*)src(.*)=(.*)"(.*)"/U', ...)` followed by
+181:   `array_pop()`
+182: - Price logic in `get_product_type_price()` handles only `simple` (sale and
+183:   regular price getters) and `variable` (min sale, max regular variation
+184:   prices). Other product types get `0`
+185: - Outcomes are all reported through `admin_notices`: an `AlgoliaException`
+186:   or `DeserializationException` from `saveObjects()` (the latter extends
+187:   `\InvalidArgumentException`, not `AlgoliaException`, so it is caught
+188:   explicitly), a result that `is_acknowledged()` rejects because a batch
+189:   response has no `taskID`, and the plural-aware `_n()` success message
+190: 
+191: ## Known quirks (do not "fix" unasked)
+192: 
+193: - `class-algolia-woo-indexer.php` has a bare `// TODO Rename class ...` line
+194:   comment sitting between the class docblock and the `class` keyword. The
+195:   same shape in `class-send-products.php` tripped
+196:   `Squiz.Commenting.ClassComment.WrongStyle` and had to be moved into the
+197:   docblock as `@todo`. If the commenting sniff fires here, move it rather
+198:   than deleting it
+199: - Text domain is `algolia-woo-indexer` everywhere. Translation files are in
+200:   `languages/`, and `load_textdomain()` resolves that with
+201:   `basename( dirname( __DIR__ ) )` because the class file lives in
+202:   `classes/`
+203: - `DOCS/repository_context.txt` is generated by the Repomix GitHub workflow
+204:   on pushes to `main`. Do not edit it by hand
+205: - The four `.roo/rules-*/AGENTS.md` files have been reconciled with this
+206:   one. They each open by naming this file as the authority and must not
+207:   contradict it. Historically they described AJAX endpoints, AJAX-driven
+208:   singleton behaviour and a non-existent `prepare_product_data()` method.
+209:   If any of that reappears, delete it
+210: - `README.md` states the plugin will not submit products without a
+211:   category. The maintainer has confirmed this by testing, so keep the
+212:   claim. No code in `classes/` filters on categories, so the behaviour
+213:   comes from outside the plugin's own code. Do not implement category
+214:   filtering unasked
+215: - The legacy `_index_in_stock` option is only deleted by `uninstall.php`.
+216:   There is no in-stock setting, and `README.md` no longer claims one
+217: 
+218: ## Static analysis: four independent gates
+219: 
+220: A change has to satisfy all four. They use different rulesets, so passing
+221: one says nothing about the others.
+222: 
+223: 1. **PHPCS** via `.github/workflows/phpcs.yml` (rtCamp action, `WordPress`
+224:    standard). Local config is `phpcs.xml`: `WordPress` plus
+225:    `PHPCompatibility`, excluding
+226:    `WordPress.Files.FileName.NotHyphenatedLowercase` and
+227:    `WordPress.Files.FileName.InvalidClassFileName`, ignoring `vendor`,
+228:    `node_modules`, `dev-lib`, `.github` and `algoliasearch-client-php`.
+229:    `testVersion` is `8.5-`. `tests/` is checked too. The installed
+230:    PHPCompatibility 9.3.5 predates PHP 8, so it cannot flag 8.x issues; the
+231:    10.0 alpha passes cleanly on `classes/` and `tests/`
+232: 2. **Codacy, running PHPMD.** It **blocks merges** and uses its own
+233:    configuration, so it ignores the local `phpmd.xml`. Run
+234:    `composer phpmd` locally. `phpmd.xml` mirrors the Codacy rules seen so
+235:    far: `TooManyMethods` with a maximum of 10 that also counts `test_*`
+236:    methods, and `Superglobals`. PHPMD's own defaults are looser and hid both
+237:    from local runs. The only rule excluded is `LongVariable`.
+238:    `phpmd.baseline.xml` records the 9 pre-existing findings in `classes/` so
+239:    that only new violations fail. Do not grow the baseline to hide new
+240:    findings. If Codacy reports something `composer phpmd` did not, align
+241:    `phpmd.xml` with it rather than only fixing the instance.
+242:    Its `StaticAccess` rule fires on this codebase's deliberate static
+243:    style. The accepted workaround is a
+244:    `@SuppressWarnings("PHPMD.StaticAccess")` line in the docblock of the
+245:    static hook callback, not a refactor to dependency injection. It is
+246:    already applied to `maybe_send_products()`, `init()`,
+247:    `send_new_product_to_algolia()`, `update_settings_options()` and
+248:    `Algolia_Send_Products::send_products_to_algolia()`.
+249:    **Do not add suppressions to make a finding go away without asking the
+250:    maintainer first. Fix the finding instead.** The only suppressions in
+251:    `tests/` are:
+252:    - a class-level `@SuppressWarnings("PHPMD.StaticAccess")` on test classes
+253:      that call the plugin's static API, which cannot be avoided until that
+254:      API is refactored. Never use it to cover Mockery or helper statics: use
+255:      Mockery's global `mock()` function and the `Overrides_Built_Ins` trait
+256:    - `phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited` where a
+257:      test sets `$wp_version`, which production reads
+258:      Keep test method names at 40 characters or fewer (`LongMethodName`) and
+259:      test classes at 10 methods or fewer (`TooManyMethods`, data providers
+260:      count). Split a class around a shared abstract base in `tests/Support/`
+261:      rather than suppressing. Read globals with `global $wp_version;`, not
+262:      `$GLOBALS[...]`, which trips `Superglobals`
+263: 3. **A VIP-style PHPCS scanner** that reports `Squiz.Commenting.*` and
+264:    `Generic.Commenting.*` errors the local `phpcs.xml` does not. Recurring
+265:    ones: no blank line between `<?php` and the file docblock, `@param`
+266:    comments must end in a full stop, docblocks need a short description, and
+267:    class comments must use `/** */`
+268: 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
+269:    `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in
+270:    CI, not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5,
+271:    production code only (`classes/`, the main plugin file, `uninstall.php`),
+272:    with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is
+273:    no baseline; keep it at zero errors. Docblock types are trusted, so a
+274:    wrong `@param` or `@return` shows up as a real error: fix the docblock to
+275:    match what the code accepts rather than ignoring the error. Write
+276:    PHPMD tags as `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes.
+277:    PHPStan cannot parse the unquoted form, and PHPMD and Codacy accept both.
+278:    Level 6 currently reports missing array value types; raising the level
+279:    is the next step
+280: 
+281: ## Development Commands
+282: 
+283: - Install dependencies: `composer install`
+284: - Run the unit tests: `composer test`
+285: - Coverage report: `composer test:coverage` (needs the `pcov` extension)
+286: - Run PHP_CodeSniffer: `composer phpcs`. `phpcs.xml` lists no files, so a
+287:   bare `vendor/bin/phpcs` errors; pass a path (`vendor/bin/phpcs .`)
+288: - Fix coding standards: `composer phpcbf`. `phpcs-autofix.yml` also
+289:   applies automatic fixes in CI
+290: - Run PHPMD: `composer phpmd`
+291: - Run PHPStan: `composer phpstan`
+292: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
+293:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
+294:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
+295:   entry updates the SHA and the comment together. Pin new actions the same
+296:   way. Resolve a SHA with
+297:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
+298:   falling back to `refs/tags/<tag>` for lightweight tags
+299: 
+300: ## Unit tests
+301: 
+302: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
+303:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
+304:   shared base class and helpers. Class and file names use WordPress style
+305:   (`Send_Products_Test`) so PHPCS passes without exclusions
+306: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5, **fails
+307:   below 90% line coverage**, and runs PHP 8.6 as a non-blocking job. The
+308:   only uncovered lines are the `exit;` direct-access guards
+309: - `tests/bootstrap.php` defines `ABSPATH` to point at `tests/fixtures/wordpress/`,
+310:   whose `wp-admin/includes/plugin.php` is deliberately empty. `Test_Case`
+311:   loads the class files once per process, in the main plugin file's order.
+312:   The global `define()`s mean they can never be loaded twice
+313: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
+314:   The plugin calls `filter_input()`, `extension_loaded()`,
+315:   `function_exists()`, `file_exists()` and `version_compare()` unqualified
+316:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
+317:   versions that delegate to a `Built_In_Functions` instance held in the
+318:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
+319:   use `$this->override_built_in()` and `$this->set_post_data()` from the
+320:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
+321:   `filter_input()` never sees request data under the CLI. Shims must exist
+322:   before any plugin file loads, because PHP caches how an unqualified call
+323:   resolves. To fake another built-in, add a shim there
+324: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
+325:   in `setUp()`, a later `Functions\expect()` for that function in the test
+326:   is silently ignored, including `->never()`. Record calls in the `when()`
+327:   alias and assert on them instead, or don't stub it in `setUp()`
+328: - Anything that reaches `SearchClient::create()` lives in
+329:   `Send_Products_Algolia_Test`, which runs each test in a separate process
+330:   with a Mockery `alias:` mock created through the global `mock()` helper.
+331:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
+332:   error tests. `Uninstall_Test` also runs in a separate
+333:   process with `$load_plugin_classes = false`, because `uninstall.php`
+334:   defines `ALGOWOO_DB_OPTION` itself
+335: - The bundled Algolia client v2.8.0 raises deprecation notices on PHP 8.5
+336:   (implicitly nullable parameters, `ArrayAccess` return types,
+337:   `curl_close()`). `ignoreIndirectDeprecations` keeps them from failing the
+338:   suite, while deprecations in plugin code still fail it
 ```
