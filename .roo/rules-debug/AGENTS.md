@@ -21,9 +21,10 @@ and must not contradict it.
   2. `Algolia_Check_Requirements::check_algolia_input_values()` returning
      `false` because a credential or the index name is empty
   3. `wc_get_products()` returning nothing
-- A failed send surfaces as a caught `AlgoliaException` from
-  `saveObjects()`, or as a `NullResponse`. Detect the latter with
-  `'Algolia\AlgoliaSearch\Response\NullResponse' === get_class( $result )`
+- A failed send surfaces as a caught `AlgoliaException` or
+  `DeserializationException` from `saveObjects()`, or as a result without a
+  `taskID` in every batch response, which `is_acknowledged()` rejects. The v4
+  client has no `NullResponse`; an empty body decodes to `null`
 - The connection check is a single `wp_remote_post()` from
   `AlgoliaConnectionStatus` to
   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty
@@ -37,8 +38,9 @@ and must not contradict it.
 - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
   expired nonce or a user without `manage_options`. Both verifiers check
   both
-- There is no chunking. A timeout or memory exhaustion on a large catalogue
-  is the expected failure mode of the single `saveObjects()` call
+- The v4 client sends `batch` requests of 1000 records, but all products are
+  loaded and built in one PHP request. A timeout or memory exhaustion on a
+  large catalogue is the expected failure mode
 - `uninstall.php` only runs when `WP_UNINSTALL_PLUGIN` is defined, and it
   deletes options by literal suffix. An option added without a matching
   `delete_option()` line will be orphaned

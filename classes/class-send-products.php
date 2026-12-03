@@ -59,7 +59,7 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		/**
 		 * The Algolia instance
 		 *
-		 * @var \Algolia\AlgoliaSearch\SearchClient
+		 * @var \Algolia\AlgoliaSearch\Api\SearchClient|null
 		 */
 		private static $algolia = null;
 
@@ -114,8 +114,7 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 				return;
 			}
 
-			self::$algolia = \Algolia\AlgoliaSearch\SearchClient::create( $algolia_application_id, $algolia_api_key );
-			$index         = self::$algolia->initIndex( $algolia_index_name );
+			self::$algolia = \Algolia\AlgoliaSearch\Api\SearchClient::create( $algolia_application_id, $algolia_api_key );
 
 			/**
 			 * Fetch the published products from WooCommerce
@@ -131,14 +130,14 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 			$records = self::build_records( $products );
 			wp_reset_postdata();
 
-			$result = self::save_records( $index, $records );
+			$result = self::save_records( self::$algolia, $algolia_index_name, $records );
 
 			// save_records() has already queued an error notice.
 			if ( null === $result ) {
 				return;
 			}
 
-			if ( 'Algolia\AlgoliaSearch\Response\NullResponse' === get_class( $result ) ) {
+			if ( ! self::is_acknowledged( $result ) ) {
 				Algolia_Check_Requirements::queue_admin_notice(
 					__( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' )
 				);
@@ -258,14 +257,15 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		 * Access is validated through the write itself, so the key needs no key or
 		 * index listing permissions.
 		 *
-		 * @param \Algolia\AlgoliaSearch\SearchIndex $index   Index to write to.
-		 * @param array<int, array<string, mixed>>   $records Records to save.
-		 * @return object|null The client response, or null when Algolia threw an exception.
+		 * @param \Algolia\AlgoliaSearch\Api\SearchClient $client     Client to write with.
+		 * @param string                                  $index_name Index to write to.
+		 * @param array<int, array<string, mixed>>        $records    Records to save.
+		 * @return array<int, mixed>|null One response per batch, or null when the client threw an exception.
 		 */
-		private static function save_records( $index, $records ) {
+		private static function save_records( $client, $index_name, $records ) {
 			try {
-				return $index->saveObjects( $records );
-			} catch ( \Algolia\AlgoliaSearch\Exceptions\AlgoliaException $error ) {
+				return $client->saveObjects( $index_name, $records );
+			} catch ( \Algolia\AlgoliaSearch\Exceptions\AlgoliaException | \Algolia\AlgoliaSearch\Exceptions\DeserializationException $error ) {
 				add_action(
 					'admin_notices',
 					function () {
@@ -277,6 +277,29 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 
 				return null;
 			}
+		}
+
+		/**
+		 * Check that Algolia acknowledged every batch with a task ID.
+		 *
+		 * The v4 client returns one decoded response per batch, and an empty body
+		 * decodes to null, so a missing taskID means the write was not confirmed.
+		 *
+		 * @param mixed $responses Return value of SearchClient::saveObjects().
+		 * @return bool True when there is at least one batch and each has a taskID.
+		 */
+		private static function is_acknowledged( $responses ) {
+			if ( ! is_array( $responses ) || array() === $responses ) {
+				return false;
+			}
+
+			foreach ( $responses as $response ) {
+				if ( ! is_array( $response ) || ! isset( $response['taskID'] ) ) {
+					return false;
+				}
+			}
+
+			return true;
 		}
 
 		/**

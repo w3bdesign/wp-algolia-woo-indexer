@@ -8,4 +8,4 @@ parameters:
 	scanFiles:
 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
 	scanDirectories:
-		- vendor/algolia/algoliasearch-client-php/src
+		- vendor/algolia/algoliasearch-client-php/lib
