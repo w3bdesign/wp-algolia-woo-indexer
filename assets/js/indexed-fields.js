@@ -9,9 +9,9 @@
  */
 
 ( function () {
-	'use strict';
+	"use strict";
 
-	var FIELD_SELECTOR = 'input[type="checkbox"][name="algolia_woo_indexer_fields[]"]';
+	var FIELD_SELECTOR = "input[type='checkbox'][name='algolia_woo_indexer_fields[]']";
 
 	/**
 	 * Update the summary count from the ticked field checkboxes.
@@ -22,11 +22,11 @@
 	 * @param {HTMLElement} count Element showing the count.
 	 */
 	function updateCount( count ) {
-		var format  = count.getAttribute( 'data-algowoo-format' ) || '';
-		var total   = count.getAttribute( 'data-algowoo-total' ) || '0';
-		var checked = document.querySelectorAll( FIELD_SELECTOR + ':checked' ).length;
+		var format  = count.getAttribute( "data-algowoo-format" ) || "";
+		var total   = count.getAttribute( "data-algowoo-total" ) || "0";
+		var checked = document.querySelectorAll( FIELD_SELECTOR + ":checked" ).length;
 
-		count.textContent = format.replace( '%1$s', String( checked ) ).replace( '%2$s', total );
+		count.textContent = format.replace( "%1$s", String( checked ) ).replace( "%2$s", total );
 	}
 
 	/**
@@ -36,30 +36,30 @@
 	 * @param {boolean}     checked Whether the checkboxes should be checked.
 	 */
 	function setGroup( group, checked ) {
-		group.querySelectorAll( FIELD_SELECTOR + ':not(:disabled)' ).forEach( function ( checkbox ) {
+		group.querySelectorAll( FIELD_SELECTOR + ":not(:disabled)" ).forEach( function ( checkbox ) {
 			checkbox.checked = checked;
 		} );
 	}
 
-	document.addEventListener( 'DOMContentLoaded', function () {
-		var count = document.querySelector( '.algowoo-indexed-fields .algowoo-count' );
+	document.addEventListener( "DOMContentLoaded", function () {
+		var count = document.querySelector( ".algowoo-indexed-fields .algowoo-count" );
 		var refresh = function () {
 			if ( count ) {
 				updateCount( count );
 			}
 		};
 
-		document.querySelectorAll( '[data-algowoo-group]' ).forEach( function ( group ) {
-			group.querySelectorAll( '[data-algowoo-action]' ).forEach( function ( button ) {
-				button.addEventListener( 'click', function () {
-					setGroup( group, 'all' === button.getAttribute( 'data-algowoo-action' ) );
+		document.querySelectorAll( "[data-algowoo-group]" ).forEach( function ( group ) {
+			group.querySelectorAll( "[data-algowoo-action]" ).forEach( function ( button ) {
+				button.addEventListener( "click", function () {
+					setGroup( group, "all" === button.getAttribute( "data-algowoo-action" ) );
 					refresh();
 				} );
 			} );
 		} );
 
 		document.querySelectorAll( FIELD_SELECTOR ).forEach( function ( checkbox ) {
-			checkbox.addEventListener( 'change', refresh );
+			checkbox.addEventListener( "change", refresh );
 		} );
 	} );
 }() );

@@ -141,6 +141,7 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+
   /* Save is first in the source (the default button) but shown on the right. */
   flex-direction: row-reverse;
   justify-content: space-between;
