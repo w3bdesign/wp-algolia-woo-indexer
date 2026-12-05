@@ -7,7 +7,7 @@
  * Requires at least: 7.1
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
- * Version:         1.1.0
+ * Version:         1.1.1
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *

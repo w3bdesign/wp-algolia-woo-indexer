@@ -1,0 +1,27 @@
+# Files and folders excluded from the release zip built by
+# .github/workflows/release.yml (rsync --exclude-from syntax).
+# vendor/ is intentionally NOT listed: the zip must ship it.
+/.git
+/.github
+/.roo
+/.vscode
+/.idea
+/.phpunit.cache
+/build
+/DOCS
+/screenshots
+/tests
+/.distignore
+/.gitignore
+/.gitattributes
+/AGENTS.md
+/composer.lock
+/phpcs.xml
+/phpmd.xml
+/phpmd.baseline.xml
+/phpstan.neon.dist
+/phpunit.xml.dist
+/renovate.json
+/repomix.config.json
+/repomix-output.*
+.DS_Store
