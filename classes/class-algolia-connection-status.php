@@ -44,7 +44,8 @@ final class AlgoliaConnectionStatus {
 	 * This uses the Search API Key, never the separate Write API Key.
 	 *
 	 * @param array $settings Saved connection settings from the main plugin wrapper.
-	 * @return array Notice type, emoji, title, and explanatory message.
+	 * @return array Notice type, emoji, title, explanatory message, and 'connected' => true
+	 *               when Algolia accepted the keys.
 	 */
 	public function get_algolia_connection_status( $settings ) {
 		if ( null !== $this->connection_status ) {
@@ -54,8 +55,8 @@ final class AlgoliaConnectionStatus {
 		$status = array(
 			'type'    => 'warning',
 			'emoji'   => '⚙️',
-			'title'   => __( 'Algolia connection not checked', 'algolia-woo-indexer' ),
-			'message' => __( 'Save your Application ID, Search API Key, Write API Key, and index name to check the connection automatically when this page opens.', 'algolia-woo-indexer' ),
+			'title'   => __( 'Connect your shop to Algolia', 'algolia-woo-indexer' ),
+			'message' => __( 'Fill in the four fields below and save. The connection is then checked each time you open this page.', 'algolia-woo-indexer' ),
 		);
 
 		// Do not allow this public method to expose connection details to other users.
@@ -99,13 +100,14 @@ final class AlgoliaConnectionStatus {
 		$status = array(
 			'type'    => 'error',
 			'emoji'   => '❌',
-			'title'   => __( 'Not connected to Algolia', 'algolia-woo-indexer' ),
-			'message' => __( 'The connection check failed. Check your Application ID, Search API Key, index name, and server connectivity, then reload this page.', 'algolia-woo-indexer' ),
+			'title'   => __( 'Could not connect to Algolia', 'algolia-woo-indexer' ),
+			'message' => __( 'Check that the Application ID, Search API Key and index name match your Algolia dashboard, then save again.', 'algolia-woo-indexer' ),
 		);
 
 		// Constrain the hostname to an Algolia application, never an arbitrary URL.
 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $settings['application_id'] ) ) {
-			$status['message'] = __( 'The Application ID must contain only letters and numbers. Correct it, save the settings, and reload this page.', 'algolia-woo-indexer' );
+			$status['title']   = __( 'Check your Application ID', 'algolia-woo-indexer' );
+			$status['message'] = __( 'The Application ID can only contain letters and numbers. You can copy it from the API Keys page in your Algolia dashboard.', 'algolia-woo-indexer' );
 			return $status;
 		}
 
@@ -146,7 +148,8 @@ final class AlgoliaConnectionStatus {
 	 */
 	private function get_algolia_response_status( $response, $settings, $status ) {
 		if ( is_wp_error( $response ) ) {
-			$status['message'] = __( 'Your server could not reach Algolia within the connection check. Check DNS, HTTPS access, and firewall settings, then reload this page.', 'algolia-woo-indexer' );
+			$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
+			$status['message'] = __( 'Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below.', 'algolia-woo-indexer' );
 			$status['details'] = $this->sanitize_connection_diagnostic(
 				sprintf(
 					/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
@@ -174,24 +177,36 @@ final class AlgoliaConnectionStatus {
 
 		if ( 200 === $code && is_array( $body ) && isset( $body['hits'] ) && is_array( $body['hits'] ) ) {
 			$status = array(
-				'type'    => 'success',
-				'emoji'   => '✅',
-				'title'   => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
-				'message' => __( 'Your Algolia search connection is working.', 'algolia-woo-indexer' ),
+				'type'      => 'success',
+				'emoji'     => '✅',
+				'title'     => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
+				'message'   => __( 'Your shop is connected and ready to send products.', 'algolia-woo-indexer' ),
+				'connected' => true,
 			);
 		} elseif ( 400 === $code ) {
-			$status['message'] = __( 'Algolia rejected the connection-check request as invalid. See the diagnostic below for the exact reason. Check the saved Application ID and index name.', 'algolia-woo-indexer' );
+			$status['message'] = __( 'Algolia could not use these settings. Check the Application ID and index name, then save again.', 'algolia-woo-indexer' );
 		} elseif ( 401 === $code || 403 === $code ) {
-			$status['message'] = __( 'Algolia rejected the Search API Key or search access. Use the Search API Key from the same Algolia application and check that it can search the configured index. See the diagnostic below for any additional key restrictions.', 'algolia-woo-indexer' );
+			$status['title']   = __( 'Algolia did not accept the Search API Key', 'algolia-woo-indexer' );
+			$status['message'] = __( 'Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again.', 'algolia-woo-indexer' );
 		} elseif ( 404 === $code ) {
-			$status['type']    = 'warning';
-			$status['emoji']   = '⚠️';
-			$status['title']   = __( 'Algolia connection not verified', 'algolia-woo-indexer' );
-			$status['message'] = __( 'Algolia responded, but the configured index was not found. Check the index name. If the index is new, send products to create it, then reload this page.', 'algolia-woo-indexer' );
+			// Algolia accepted the keys; only the index is missing, which is normal for a new shop.
+			$status['connected'] = true;
+			$status['type']      = 'warning';
+			$status['emoji']     = '⚠️';
+			$status['title']     = __( 'Connected, but the index does not exist yet', 'algolia-woo-indexer' );
+			$status['message']   = sprintf(
+				/* translators: %s: Algolia index name. */
+				__( 'There is no index called "%s" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling.', 'algolia-woo-indexer' ),
+				$settings['index_name']
+			);
+			// A missing index is expected for a new shop, so there is nothing to debug.
+			unset( $status['details'] );
 		} elseif ( 429 === $code ) {
-			$status['message'] = __( 'Algolia rate-limited the connection check. Wait a moment, then reload this page to try again.', 'algolia-woo-indexer' );
+			$status['title']   = __( 'Algolia is busy', 'algolia-woo-indexer' );
+			$status['message'] = __( 'Too many requests were sent in a short time. Wait a minute, then reload this page.', 'algolia-woo-indexer' );
 		} elseif ( $code >= 500 ) {
-			$status['message'] = __( 'Algolia or an upstream service returned a server error. See the diagnostic below and try again shortly.', 'algolia-woo-indexer' );
+			$status['title']   = __( 'Algolia is having problems', 'algolia-woo-indexer' );
+			$status['message'] = __( 'This is usually temporary. Reload this page in a few minutes.', 'algolia-woo-indexer' );
 		}
 
 		return $status;
@@ -229,7 +244,11 @@ final class AlgoliaConnectionStatus {
 			<p><strong><?php echo esc_html( $status['title'] ); ?></strong></p>
 			<p><?php echo esc_html( $status['message'] ); ?></p>
 			<?php if ( ! empty( $status['details'] ) ) : ?>
-				<p><strong><?php echo esc_html__( 'Diagnostic details:', 'algolia-woo-indexer' ); ?></strong> <?php echo esc_html( $status['details'] ); ?></p>
+				<details class="algowoo-connection-details">
+					<summary><?php echo esc_html__( 'Technical details', 'algolia-woo-indexer' ); ?></summary>
+					<p><?php echo esc_html__( 'Useful for your developer or hosting provider. API keys are never shown.', 'algolia-woo-indexer' ); ?></p>
+					<p><code><?php echo esc_html( $status['details'] ); ?></code></p>
+				</details>
 			<?php endif; ?>
 		</div>
 		<?php

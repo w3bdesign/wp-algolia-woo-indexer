@@ -33,6 +33,12 @@ abstract class Test_Case extends TestCase {
 		'class-send-products.php',
 		'class-algolia-connection-status.php',
 		'class-algolia-settings-fields.php',
+		'class-algolia-setup-checklist.php',
+		'class-algolia-field-catalog.php',
+		'class-algolia-field-selection.php',
+		'class-algolia-record-filter.php',
+		'class-algolia-indexed-fields-page.php',
+		'class-algolia-admin-screens.php',
 	);
 
 	/**

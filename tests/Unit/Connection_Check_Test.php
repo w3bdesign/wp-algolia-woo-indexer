@@ -31,7 +31,7 @@ final class Connection_Check_Test extends Connection_Status_Test_Case {
 		$status = ( new AlgoliaConnectionStatus() )->get_algolia_connection_status( self::settings() );
 
 		self::assertSame( 'warning', $status['type'] );
-		self::assertSame( 'Algolia connection not checked', $status['title'] );
+		self::assertSame( 'Connect your shop to Algolia', $status['title'] );
 		self::assertArrayNotHasKey( 'details', $status );
 	}
 
@@ -68,7 +68,7 @@ final class Connection_Check_Test extends Connection_Status_Test_Case {
 
 		self::assertSame( 'warning', $status['type'] );
 		self::assertSame( '⚙️', $status['emoji'] );
-		self::assertSame( 'Algolia connection not checked', $status['title'] );
+		self::assertSame( 'Connect your shop to Algolia', $status['title'] );
 	}
 
 	/**
@@ -84,7 +84,8 @@ final class Connection_Check_Test extends Connection_Status_Test_Case {
 		$status = ( new AlgoliaConnectionStatus() )->get_algolia_connection_status( $settings );
 
 		self::assertSame( 'error', $status['type'] );
-		self::assertStringContainsString( 'only letters and numbers', $status['message'] );
+		self::assertSame( 'Check your Application ID', $status['title'] );
+		self::assertStringContainsString( 'can only contain letters and numbers', $status['message'] );
 	}
 
 	/**
@@ -156,6 +157,6 @@ final class Connection_Check_Test extends Connection_Status_Test_Case {
 		$checker->get_algolia_connection_status( array( 'application_id' => '' ) );
 		$status = $checker->get_algolia_connection_status( self::settings() );
 
-		self::assertSame( 'Algolia connection not checked', $status['title'] );
+		self::assertSame( 'Connect your shop to Algolia', $status['title'] );
 	}
 }

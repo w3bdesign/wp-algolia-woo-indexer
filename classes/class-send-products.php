@@ -44,6 +44,8 @@ define( 'ALGOLIA_APP_ID', '_application_id' );
 define( 'ALGOLIA_SEARCH_API_KEY', '_search_api_key' );
 // Keep the legacy option suffix so existing saved keys remain available.
 define( 'ALGOLIA_API_KEY', '_admin_api_key' );
+// Field keys the user unchecked on the Indexed Fields page. Missing or empty means every field is sent.
+define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
 
 if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 	/**
@@ -124,10 +126,29 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 			$products = wc_get_products( self::build_query_arguments( $id ) );
 
 			if ( empty( $products ) ) {
+				/**
+				 * Explain an empty catalogue when an admin sends everything, for example on
+				 * a new store, instead of reloading the page silently. A single-product send
+				 * from automatic indexing has nobody waiting for a message, so it stays quiet.
+				 */
+				if ( ! isset( $id ) || '' === $id ) {
+					add_action(
+						'admin_notices',
+						function () {
+							printf(
+								'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
+								esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
+								esc_url( admin_url( 'post-new.php?post_type=product' ) ),
+								esc_html__( 'Add a product', 'algolia-woo-indexer' )
+							);
+						}
+					);
+				}
+
 				return;
 			}
 
-			$records = self::build_records( $products );
+			$records = self::build_records( $products, new AlgoliaRecordFilter() );
 			wp_reset_postdata();
 
 			$result = self::save_records( self::$algolia, $algolia_index_name, $records );
@@ -218,13 +239,17 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		/**
 		 * Build one Algolia record from a WooCommerce product.
 		 *
-		 * @param \WC_Product $product Product to convert.
+		 * Adds the product's global attributes when it has any, then drops the
+		 * fields the user excluded from indexing.
+		 *
+		 * @param \WC_Product         $product Product to convert.
+		 * @param AlgoliaRecordFilter $fields  Field selection to apply to the record.
 		 * @return array<string, mixed>
 		 */
-		private static function build_record( $product ) {
+		private static function build_record( $product, AlgoliaRecordFilter $fields ) {
 			$product_type_price = self::get_product_type_price( $product );
 
-			return array(
+			$record = array(
 				'objectID'          => $product->get_id(),
 				'product_name'      => $product->get_name(),
 				'product_image'     => self::get_product_image_url( $product ),
@@ -233,19 +258,27 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 				'sale_price'        => $product_type_price['sale_price'],
 				'on_sale'           => $product->is_on_sale(),
 			);
+
+			$attributes = $fields->get_product_attributes( $product );
+			if ( array() !== $attributes ) {
+				$record['attributes'] = $attributes;
+			}
+
+			return $fields->filter_record( $record );
 		}
 
 		/**
 		 * Build the Algolia records for a list of WooCommerce products.
 		 *
 		 * @param array<int, \WC_Product> $products Products to convert.
+		 * @param AlgoliaRecordFilter     $fields   Field selection shared by every record in this send.
 		 * @return array<int, array<string, mixed>>
 		 */
-		private static function build_records( $products ) {
+		private static function build_records( $products, AlgoliaRecordFilter $fields ) {
 			$records = array();
 
 			foreach ( $products as $product ) {
-				$records[] = self::build_record( $product );
+				$records[] = self::build_record( $product, $fields );
 			}
 
 			return $records;

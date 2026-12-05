@@ -42,23 +42,13 @@ final class Indexer_Settings_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * In admin, one setting, one section and five fields are registered.
+	 * In admin, one section and five fields are registered, and no unused setting.
 	 *
 	 * @return void
 	 */
 	public function test_registers_setting_section_fields() {
 		Functions\when( 'is_admin' )->justReturn( true );
-		Functions\expect( 'register_setting' )
-			->once()
-			->with(
-				'algolia_woo_options',
-				'algolia_woo_options',
-				array(
-					'type'              => 'string',
-					'sanitize_callback' => array( Algolia_Woo_Indexer::class, 'settings_fields_validate_options' ),
-					'default'           => null,
-				)
-			);
+		Functions\expect( 'register_setting' )->never();
 		Functions\expect( 'add_settings_section' )
 			->once()
 			->with(
@@ -160,27 +150,6 @@ final class Indexer_Settings_Test extends Indexer_Test_Case {
 		self::assertSame(
 			array( '_algolia_woo_indexer_automatically_send_new_products' => '0' ),
 			$this->updated_options
-		);
-	}
-
-	/**
-	 * The registered setting's sanitizer.
-	 *
-	 * @return void
-	 */
-	public function test_validation_sanitizes_input() {
-		self::assertSame( array(), Algolia_Woo_Indexer::settings_fields_validate_options( 'string' ) );
-		self::assertSame(
-			array(
-				'name'  => 'Index 1',
-				'appid' => '',
-			),
-			Algolia_Woo_Indexer::settings_fields_validate_options(
-				array(
-					'Name'    => ' Index 1 ',
-					'App ID!' => array( 'nested' ),
-				)
-			)
 		);
 	}
 

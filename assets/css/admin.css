@@ -16,3 +16,161 @@
 .algowoo-settings .algowoo-settings-field .description {
   overflow-wrap: anywhere;
 }
+
+/* Technical text of a failed connection check, collapsed by default. */
+.algowoo-settings .algowoo-connection-details {
+  margin: 0.5em 0 1em;
+}
+
+.algowoo-settings .algowoo-connection-details summary {
+  cursor: pointer;
+}
+
+.algowoo-settings .algowoo-connection-details code {
+  overflow-wrap: anywhere;
+}
+
+/* Getting-started checklist on the Settings page. */
+.algowoo-settings .algowoo-checklist h2 {
+  margin: 0.75em 0 0.25em;
+}
+
+.algowoo-settings .algowoo-checklist ol {
+  margin: 0.5em 0 1em;
+  list-style: none;
+}
+
+.algowoo-settings .algowoo-checklist-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin: 0;
+  padding: 6px 0;
+}
+
+.algowoo-settings .algowoo-checklist-state {
+  min-width: 4.5em;
+  font-weight: 600;
+}
+
+.algowoo-settings .algowoo-checklist-done .dashicons {
+  color: #00a32a;
+}
+
+.algowoo-settings .algowoo-checklist-todo .dashicons {
+  color: #dba617;
+}
+
+.algowoo-settings .algowoo-checklist-optional .dashicons {
+  color: #8c8f94;
+}
+
+.algowoo-settings .algowoo-checklist-done .algowoo-checklist-label {
+  color: #50575e;
+}
+
+/* The two-column layout needs more room than the Settings page's 960px. */
+.algowoo-settings.algowoo-indexed-fields {
+  max-width: 1280px;
+}
+
+.algowoo-indexed-fields #poststuff {
+  padding-top: 0.5em;
+}
+
+/* Group cards: WordPress postboxes, with room between fields. */
+.algowoo-indexed-fields .algowoo-group .inside {
+  margin: 0;
+  padding: 0 16px 4px;
+}
+
+.algowoo-indexed-fields .algowoo-group fieldset {
+  display: block;
+}
+
+.algowoo-indexed-fields .algowoo-group-description {
+  margin: 12px 0 4px;
+  color: #50575e;
+}
+
+.algowoo-indexed-fields .algowoo-field {
+  padding: 12px 0;
+  border-top: 1px solid #f0f0f1;
+}
+
+.algowoo-indexed-fields .algowoo-group-description + .algowoo-field {
+  border-top: 0;
+}
+
+.algowoo-indexed-fields .algowoo-field label {
+  font-weight: 600;
+}
+
+.algowoo-indexed-fields .algowoo-field .description {
+  margin: 4px 0 0 24px;
+}
+
+.algowoo-indexed-fields .algowoo-field code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Select all / Deselect all sit in the card header, like other handle actions. */
+.algowoo-indexed-fields .algowoo-group-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-right: 12px;
+  color: #a7aaad;
+}
+
+.algowoo-indexed-fields .algowoo-group-actions .button-link {
+  font-size: 13px;
+}
+
+/* Summary card: the count, notes and the save buttons. */
+.algowoo-indexed-fields .algowoo-count {
+  margin: 12px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.algowoo-indexed-fields .algowoo-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  /* Save is first in the source (the default button) but shown on the right. */
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding: 10px 12px;
+  background: #f6f7f7;
+  border-top: 1px solid #dcdcde;
+}
+
+/* Keep the summary in view while scrolling, where there are two columns. */
+@media screen and (min-width: 851px) {
+  .algowoo-indexed-fields #postbox-container-1 {
+    position: sticky;
+    top: 46px;
+  }
+}
+
+@media screen and (max-width: 782px) {
+  .algowoo-settings .algowoo-settings-field {
+    width: auto;
+  }
+
+  .algowoo-indexed-fields .algowoo-field .description {
+    margin-left: 0;
+  }
+
+  .algowoo-indexed-fields .algowoo-group-actions .button-link {
+    padding: 8px 0;
+  }
+
+  .algowoo-indexed-fields .algowoo-reset {
+    padding: 8px 0;
+  }
+}

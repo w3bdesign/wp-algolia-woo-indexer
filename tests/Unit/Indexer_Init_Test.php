@@ -8,6 +8,8 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaAdminScreens;
+use Algowoo\AlgoliaFieldSelection;
 use Algowoo\Tests\Support\Indexer_Test_Case;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -26,7 +28,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class Indexer_Init_Test extends Indexer_Test_Case {
 
 	/**
-	 * Front-end requests register only the text domain loader.
+	 * Front-end requests register only the text domain loader and the excluded
+	 * fields setting, which must be sanitized on every write.
 	 *
 	 * @return void
 	 */
@@ -36,6 +39,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		Algolia_Woo_Indexer::init();
 
 		self::assertNotFalse( has_action( 'plugins_loaded', array( Algolia_Woo_Indexer::class, 'load_textdomain' ) ) );
+		self::assertNotFalse( has_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) ) );
 		self::assertFalse( has_action( 'admin_menu' ) );
 		self::assertFalse( has_action( 'admin_init' ) );
 		self::assertFalse( has_action( 'save_post' ) );
@@ -43,7 +47,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Admin requests register the menu, styles and admin_init handlers, and set the form URL.
+	 * Admin requests register the menu, styles, admin_init handlers and action link, and set the form URL.
 	 *
 	 * @return void
 	 */
@@ -58,6 +62,14 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'setup_settings_sections' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_settings_options' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'maybe_send_products' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_indexed_fields' ) ) );
+		self::assertNotFalse( has_action( 'load-toplevel_page_algolia-woo-indexer-settings', array( new AlgoliaAdminScreens(), 'redirect_legacy_settings_page' ) ) );
+		self::assertNotFalse(
+			has_filter(
+				'plugin_action_links_' . basename( self::plugin_dir() ) . '/algolia-woo-indexer.php',
+				array( new AlgoliaAdminScreens(), 'add_settings_action_link' )
+			)
+		);
 		self::assertSame( self::SETTINGS_URL, $this->get_static_property( Algolia_Woo_Indexer::class, 'plugin_url' ) );
 	}
 
