@@ -19,8 +19,10 @@ The plugin has its own "Algolia Woo Indexer" menu in the admin sidebar, just bel
 
 
 == Installation ==
-* Upload `Algolia Woo Indexer` to the `/wp-content/plugins/` directory of your application
+* Download `algolia-woo-indexer.zip` from the Assets of the latest GitHub release (not the "Source code" zip, which does not include the bundled Algolia PHP client)
 * Login as Admin
+* Upload the zip under Plugins > Add New Plugin > Upload Plugin, or extract it into the `/wp-content/plugins/` directory of your application
+* If installing from a git clone instead, run `composer install --no-dev` in the plugin directory first
 * Activate the plugin through the 'Plugins' menu in WordPress
 * Login to Algolia and go to "API keys"
 * Copy the built-in Search API Key for connection checks

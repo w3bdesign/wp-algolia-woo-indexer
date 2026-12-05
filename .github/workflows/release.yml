@@ -1,0 +1,70 @@
+name: Release zip
+
+# Builds an installable plugin zip that includes the Composer vendor/ folder
+# (the Algolia PHP client) and attaches it to the GitHub release.
+# GitHub's auto-generated "Source code" zip does not contain vendor/, because
+# vendor/ is not committed.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and attach the zip to (e.g. 1.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  PLUGIN_SLUG: algolia-woo-indexer
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    name: Build and upload plugin zip
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          extensions: mbstring, curl, json
+          coverage: none
+          tools: composer
+
+      - name: Install production dependencies
+        run: composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
+
+      - name: Stage plugin files
+        run: |
+          mkdir -p "build/${PLUGIN_SLUG}"
+          rsync -a --exclude-from=.distignore ./ "build/${PLUGIN_SLUG}/"
+
+      - name: Verify bundled Algolia client
+        run: |
+          test -f "build/${PLUGIN_SLUG}/vendor/autoload.php"
+          test -d "build/${PLUGIN_SLUG}/vendor/algolia/algoliasearch-client-php"
+          test -f "build/${PLUGIN_SLUG}/${PLUGIN_SLUG}.php"
+          test ! -d "build/${PLUGIN_SLUG}/tests"
+
+      - name: Create zip
+        working-directory: build
+        run: zip -rq "${PLUGIN_SLUG}.zip" "${PLUGIN_SLUG}"
+
+      - name: Upload zip to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "build/${PLUGIN_SLUG}.zip" --clobber --repo "$GITHUB_REPOSITORY"

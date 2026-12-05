@@ -22,6 +22,11 @@ repository.
   `Send_Products::send_products_to_algolia()` `require_once`s
   `vendor/autoload.php`, but it is guarded by `file_exists()` and shows an
   admin notice instead of fatally erroring when `vendor/` is absent
+- Never commit `vendor/`. `.github/workflows/release.yml` runs
+  `composer install --no-dev` on each published release, packs the plugin
+  (minus the paths in `.distignore`) into `algolia-woo-indexer.zip` with
+  `vendor/` included, and attaches it to the release. Add new dev-only files
+  to `.distignore` so they stay out of the zip
 
 ## Licence
 
