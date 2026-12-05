@@ -78,9 +78,13 @@ solutions.
 
 ## Installation
 
+- Download `algolia-woo-indexer.zip` from the **Assets** of the
+  [latest release](https://github.com/w3bdesign/wp-algolia-woo-indexer/releases/latest).
+  Do not use the "Source code" zip: it does not include the bundled Algolia
+  PHP client (`vendor/`)
 - Login to WordPress as Admin
-- Upload `Algolia Woo Indexer` to the `/wp-content/plugins/` directory of your
-  application
+- Go to `Plugins → Add New Plugin → Upload Plugin` and upload the zip, or
+  extract it into the `/wp-content/plugins/` directory of your application
 - Activate the plugin through the `Plugins` menu in WordPress
 - Log in to Algolia, open API keys, and copy the Application ID
 - Copy the built-in Search API Key for the connection check
@@ -98,6 +102,15 @@ solutions.
   to Algolia
 - Optionally, choose which fields are sent under
   `Algolia Woo Indexer → Indexed Fields`
+
+### Installing from source
+
+If you clone the repository instead of using the release zip, install the
+Composer dependencies in the plugin directory before activating it:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
 
 ## Choosing indexed fields
 
