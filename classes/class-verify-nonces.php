@@ -50,6 +50,34 @@ if ( ! class_exists( 'Algolia_Verify_Nonces' ) ) {
 		}
 
 		/**
+		 * Verify the Indexed Fields form nonce before the field selection is saved or reset.
+		 *
+		 * A nonce only protects against CSRF, so the capability is checked as well.
+		 *
+		 * @return bool True only when the Indexed Fields form was submitted by an authorised user.
+		 */
+		public static function verify_fields_nonce() {
+			$fields_nonce = filter_input( INPUT_POST, 'algolia_woo_indexer_fields_nonce_name', FILTER_DEFAULT );
+
+			/**
+			 * The Indexed Fields form was not submitted, so there is nothing to authorise.
+			 */
+			if ( ! is_string( $fields_nonce ) || '' === $fields_nonce ) {
+				return false;
+			}
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( esc_html__( 'Action is not allowed.', 'algolia-woo-indexer' ), esc_html__( 'Error!', 'algolia-woo-indexer' ), array( 'response' => 403 ) );
+			}
+
+			if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $fields_nonce ) ), 'algolia_woo_indexer_fields_nonce_action' ) ) {
+				wp_die( esc_html__( 'Action is not allowed.', 'algolia-woo-indexer' ), esc_html__( 'Error!', 'algolia-woo-indexer' ), array( 'response' => 403 ) );
+			}
+
+			return true;
+		}
+
+		/**
 		 * Check if we are sending products to Algolia.
 		 *
 		 * A nonce only protects against CSRF, so the capability is checked as well.

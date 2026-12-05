@@ -126,6 +126,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
 		$product->shouldReceive( 'is_on_sale' )->andReturn( 'variable' === $type );
+		$product->shouldReceive( 'get_attributes' )->andReturn( array() );
 
 		return $product;
 	}
@@ -252,19 +253,28 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	}
 
 	/**
-	 * With no published products nothing is sent and no notice is queued.
+	 * With no published products nothing is sent, and the admin is told why.
 	 *
 	 * @return void
 	 */
 	public function test_no_products_sends_nothing() {
 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
+		Functions\when( 'admin_url' )->alias(
+			static function ( $path ) {
+				return 'https://shop.test/wp-admin/' . $path;
+			}
+		);
 		$this->client->shouldReceive( 'saveObjects' )->never();
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
 
 		self::assertSame( 0, $this->postdata_resets );
-		self::assertCount( 0, $notices );
+		self::assertCount( 1, $notices );
+		$rendered = $this->render_notices( $notices );
+		self::assertStringContainsString( '<div class="notice notice-warning is-dismissible">', $rendered[0] );
+		self::assertStringContainsString( 'There are no published products to send yet.', $rendered[0] );
+		self::assertStringContainsString( '<a href="https://shop.test/wp-admin/post-new.php?post_type=product">Add a product</a>', $rendered[0] );
 	}
 
 	/**

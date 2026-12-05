@@ -12,9 +12,10 @@ must not contradict it.
   `current_user_can( 'manage_options' )`. Both are required. Pass the
   capability as a string literal, because a class constant trips
   `WordPress.WP.Capabilities.Undetermined` in PHPCS
-- Use `Algolia_Verify_Nonces::verify_settings_nonce()` and
-  `verify_send_products_nonce()` rather than calling `wp_verify_nonce()`
-  directly. Both return `bool` and both `wp_die()` with a 403 on failure
+- Use `Algolia_Verify_Nonces::verify_settings_nonce()`,
+  `verify_send_products_nonce()` and `verify_fields_nonce()` rather than
+  calling `wp_verify_nonce()` directly. All return `bool` and all
+  `wp_die()` with a 403 on failure
 - Read `$_POST` via `filter_input()`, then `wp_unslash()`, then
   `sanitize_text_field()`. For the array-shaped settings fields, use
   `Algolia_Woo_Indexer::get_posted_setting()`
@@ -24,19 +25,20 @@ must not contradict it.
 - Read the connection settings through
   `Algolia_Woo_Indexer::get_algolia_settings()`, not scattered
   `get_option()` calls
-- Record building lives inline in
-  `Algolia_Send_Products::send_products_to_algolia()`. There is no
-  `prepare_product_data()` method. Fields are `objectID`, `product_name`,
-  `product_image`, `short_description`, `regular_price`, `sale_price`,
-  `on_sale`
+- Records are built by `Algolia_Send_Products::build_records()` /
+  `build_record()`, which take one `AlgoliaRecordFilter` per send. There
+  is no `prepare_product_data()` method. Fields are `objectID`,
+  `product_name`, `product_image`, `short_description`, `regular_price`,
+  `sale_price`, `on_sale` and a nested `attributes` object, minus any the
+  user excluded. `objectID` is always sent
 - Plugin text domain is `algolia-woo-indexer` everywhere, and must match
   the plugin directory name for translations to load
 - Constants are **global** `define()`s at the top of
   `classes/class-send-products.php`, not class constants:
   `ALGOWOO_DB_OPTION`, `ALGOLIA_API_KEY`, `ALGOLIA_APP_ID`,
   `ALGOLIA_SEARCH_API_KEY`, `INDEX_NAME`,
-  `AUTOMATICALLY_SEND_NEW_PRODUCTS`, `CHANGE_ME`. Prefix any new constant
-  you add
+  `AUTOMATICALLY_SEND_NEW_PRODUCTS`, `CHANGE_ME`,
+  `ALGOWOO_EXCLUDED_FIELDS`. Prefix any new constant you add
 - `ALGOLIA_API_KEY` is `_admin_api_key` and holds the **Write** key. The
   legacy suffix is kept so saved keys keep working. Do not rename it
 - Database options use the prefix pattern `ALGOWOO_DB_OPTION . SUFFIX`, for

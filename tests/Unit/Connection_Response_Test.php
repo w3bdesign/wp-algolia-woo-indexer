@@ -35,7 +35,8 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 		$status = ( new AlgoliaConnectionStatus() )->get_algolia_connection_status( self::settings() );
 
 		self::assertSame( 'error', $status['type'] );
-		self::assertStringContainsString( 'could not reach Algolia', $status['message'] );
+		self::assertSame( 'Could not reach Algolia', $status['title'] );
+		self::assertStringContainsString( 'hosting provider may be blocking', $status['message'] );
 		self::assertSame(
 			'Transport error (http_request_failed): cURL error 28 with [redacted] and [redacted] and [redacted]',
 			$status['details']
@@ -51,15 +52,15 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 	 */
 	public static function http_responses() {
 		return array(
-			'200 with hits'     => array( 200, '{"hits":[],"nbHits":0}', 'success', 'Your Algolia search connection is working.', null ),
-			'200 without hits'  => array( 200, '{"nbHits":0}', 'error', 'The connection check failed.', 'unexpected search response' ),
-			'400 bad request'   => array( 400, '{"message":"Index name is invalid"}', 'error', 'rejected the connection-check request as invalid', 'HTTP 400 (Reason): Index name is invalid' ),
-			'401 unauthorised'  => array( 401, '{"message":"Invalid Application-ID or API key"}', 'error', 'rejected the Search API Key', 'Invalid Application-ID or API key' ),
-			'403 forbidden'     => array( 403, '{"message":"Method not allowed with this API key"}', 'error', 'rejected the Search API Key', 'Method not allowed' ),
-			'404 missing index' => array( 404, '{"message":"Index does not exist"}', 'warning', 'configured index was not found', 'Index does not exist' ),
-			'429 rate limited'  => array( 429, '{"message":"Too many requests"}', 'error', 'rate-limited the connection check', 'Too many requests' ),
-			'503 non-JSON'      => array( 503, '<html>Service Unavailable</html>', 'error', 'returned a server error', 'The response was not valid JSON.' ),
-			'302 unexpected'    => array( 302, '{"message":42}', 'error', 'The connection check failed.', 'did not include an Algolia error message' ),
+			'200 with hits'     => array( 200, '{"hits":[],"nbHits":0}', 'success', 'Your shop is connected and ready to send products.', null ),
+			'200 without hits'  => array( 200, '{"nbHits":0}', 'error', 'match your Algolia dashboard', 'unexpected search response' ),
+			'400 bad request'   => array( 400, '{"message":"Index name is invalid"}', 'error', 'Algolia could not use these settings.', 'HTTP 400 (Reason): Index name is invalid' ),
+			'401 unauthorised'  => array( 401, '{"message":"Invalid Application-ID or API key"}', 'error', 'Copy the Search API Key from the same Algolia application', 'Invalid Application-ID or API key' ),
+			'403 forbidden'     => array( 403, '{"message":"Method not allowed with this API key"}', 'error', 'Copy the Search API Key from the same Algolia application', 'Method not allowed' ),
+			'404 missing index' => array( 404, '{"message":"Index does not exist"}', 'warning', 'It is created the first time you send products.', null ),
+			'429 rate limited'  => array( 429, '{"message":"Too many requests"}', 'error', 'Wait a minute, then reload this page.', 'Too many requests' ),
+			'503 non-JSON'      => array( 503, '<html>Service Unavailable</html>', 'error', 'This is usually temporary.', 'The response was not valid JSON.' ),
+			'302 unexpected'    => array( 302, '{"message":42}', 'error', 'match your Algolia dashboard', 'did not include an Algolia error message' ),
 		);
 	}
 
@@ -81,6 +82,8 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 
 		self::assertSame( $type, $status['type'] );
 		self::assertStringContainsString( $message_part, $status['message'] );
+		// Only a working connection, or one whose index is still missing, counts as connected.
+		self::assertSame( in_array( $code, array( 200, 404 ), true ) && 'error' !== $type, ! empty( $status['connected'] ) );
 		if ( null === $diagnostic_part ) {
 			self::assertArrayNotHasKey( 'details', $status );
 			return;
@@ -90,7 +93,7 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 	}
 
 	/**
-	 * The 404 notice uses its own title and emoji.
+	 * The 404 notice names the missing index in plain language.
 	 *
 	 * @return void
 	 */
@@ -100,7 +103,9 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 		$status = ( new AlgoliaConnectionStatus() )->get_algolia_connection_status( self::settings() );
 
 		self::assertSame( '⚠️', $status['emoji'] );
-		self::assertSame( 'Algolia connection not verified', $status['title'] );
+		self::assertSame( 'Connected, but the index does not exist yet', $status['title'] );
+		self::assertTrue( $status['connected'] );
+		self::assertStringContainsString( 'There is no index called "' . self::settings()['index_name'] . '" in Algolia yet.', $status['message'] );
 	}
 
 	/**
@@ -136,12 +141,12 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 		);
 
 		self::assertStringContainsString( 'class="notice notice-warning inline"', $output );
-		self::assertStringContainsString( '<strong>Algolia connection not checked</strong>', $output );
-		self::assertStringNotContainsString( 'Diagnostic details:', $output );
+		self::assertStringContainsString( '<strong>Connect your shop to Algolia</strong>', $output );
+		self::assertStringNotContainsString( '<details', $output );
 	}
 
 	/**
-	 * Diagnostics are shown escaped below the message.
+	 * Technical details are collapsed below the message and escaped.
 	 *
 	 * @return void
 	 */
@@ -156,7 +161,10 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 		);
 
 		self::assertStringContainsString( 'class="notice notice-error inline"', $output );
-		self::assertStringContainsString( '<strong>Diagnostic details:</strong>', $output );
+		self::assertStringContainsString( '<details class="algowoo-connection-details">', $output );
+		self::assertStringContainsString( '<summary>Technical details</summary>', $output );
+		self::assertStringContainsString( 'API keys are never shown.', $output );
+		self::assertStringNotContainsString( '<details open', $output );
 		self::assertStringContainsString( 'Bad key &amp;', $output );
 		self::assertStringNotContainsString( '<app>', $output );
 	}

@@ -5,7 +5,7 @@ and must not contradict it.
 
 - **There is no AJAX in this plugin.** There is no network tab to check and
   no JSON error response. Every failure surfaces as a WordPress admin
-  notice on the settings page, or not at all
+  notice on the plugin's admin pages, or not at all
 - Admin notices are queued, not echoed. If a message is missing, check that
   the code path called
   `Algolia_Check_Requirements::queue_admin_notice()` before `admin_notices`
@@ -36,8 +36,8 @@ and must not contradict it.
   `send_new_product_to_algolia()` additionally ignores anything that is not
   a published post of type `product`
 - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
-  expired nonce or a user without `manage_options`. Both verifiers check
-  both
+  expired nonce or a user without `manage_options`. All three verifiers
+  check both
 - The v4 client sends `batch` requests of 1000 records, but all products are
   loaded and built in one PHP request. A timeout or memory exhaustion on a
   large catalogue is the expected failure mode

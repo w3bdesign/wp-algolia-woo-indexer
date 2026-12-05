@@ -5,9 +5,10 @@ notes and must not contradict it.
 
 - Plugin follows WordPress plugin architecture, not MVC. All classes are
   utility/service classes
-- **There is no AJAX anywhere in this plugin.** Both the settings form and
-  the "Send products" form are plain POSTs to
-  `options-general.php?page=algolia-woo-indexer-settings`, handled on
+- **There is no AJAX anywhere in this plugin.** The settings form and the
+  "Send products" form are plain POSTs to
+  `admin.php?page=algolia-woo-indexer-settings`, and the Indexed Fields form
+  to `admin.php?page=algolia-woo-indexer-fields`, all handled on
   `admin_init`
 - Singleton on the main class exists so the activation/deactivation hooks
   can be bound to one instance, and so `init()` registers its hooks only
@@ -20,7 +21,8 @@ notes and must not contradict it.
   `@SuppressWarnings(PHPMD.StaticAccess)`, because Codacy runs PHPMD and
   blocks merges. Do not refactor to DI just to silence it
 - Plugin settings stored as individual prefixed options, not a single
-  serialized array
+  serialized array. The one exception in shape is the excluded-fields
+  option, whose value is itself an array
 - Activation/deactivation hooks in the main file, but the actual logic is
   delegated to class methods
 - No autoloader. Classes are included manually via `require_once` in the

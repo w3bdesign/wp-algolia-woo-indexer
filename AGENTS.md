@@ -53,15 +53,67 @@ repository.
   - Legacy, wrapped in `if ( ! class_exists() )`: `Algolia_Woo_Indexer`,
     `Algolia_Send_Products`, `Algolia_Verify_Nonces`,
     `Algolia_Check_Requirements`. These are mostly static methods
-  - Newer `final` classes named `AlgoliaConnectionStatus` and
-    `AlgoliaSettingsFields`. The main class uses `AlgoliaConnectionStatus`
-    as an injected, optional constructor dependency.
-    `AlgoliaSettingsFields` is called statically as Settings API render
-    callbacks
+  - Newer `final` classes: `AlgoliaConnectionStatus`,
+    `AlgoliaSettingsFields`, `AlgoliaFieldCatalog`,
+    `AlgoliaFieldSelection`, `AlgoliaRecordFilter`, `AlgoliaIndexedFieldsPage`
+    (`class-algolia-indexed-fields-page.php`), `AlgoliaSetupChecklist`
+    (`class-algolia-setup-checklist.php`) and `AlgoliaAdminScreens`.
+    The main class uses
+    `AlgoliaConnectionStatus` as an injected, optional constructor
+    dependency. `AlgoliaSettingsFields` is called statically as Settings API
+    render callbacks
+  - The field selection is three small instance classes, each taking the
+    previous one in its constructor (defaulting to a new one):
+    - `AlgoliaFieldCatalog` (`class-algolia-field-catalog.php`): which fields
+      exist. `get_field_groups()`, `get_all_keys()`, the cached
+      `wc_get_attribute_taxonomies()` lookup, and the `ATTRIBUTE_PREFIX` /
+      `TAXONOMY_PREFIX` constants. It knows nothing about the saved option
+    - `AlgoliaFieldSelection` (`class-algolia-field-selection.php`): the saved
+      choice. `get_excluded()` (option read once per instance),
+      `is_enabled()`, `sanitize_submission()`, and `register_setting()` /
+      `sanitize_option()`
+    - `AlgoliaRecordFilter` (`class-algolia-record-filter.php`): applying it
+      to records. `filter_record()` and `get_product_attributes()`
+  - `AlgoliaIndexedFieldsPage` takes an `AlgoliaFieldSelection` and renders
+    the Indexed Fields page with WordPress's own edit-screen layout
+    (`#poststuff`, `columns-2`, `.postbox` cards): one card per field group
+    on the left, and a summary card on the right with the live "Sending X of
+    Y fields" count and the buttons. Save is first in the source so it is
+    the form's default (Enter) button; CSS `row-reverse` shows it on the
+    right. Keep that order. There is no example-record preview any more. `AlgoliaAdminScreens`
+    (`class-algolia-admin-screens.php`) holds the admin-screen helpers:
+    page-hook matching, asset enqueueing, the legacy URL redirect, the
+    Plugins action link, reading posted field keys and the success notice.
+    It was split out of the main class to keep that class under PHPMD's
+    `ExcessiveClassComplexity` limit; put new admin-screen helpers there
+- Admin pages live under a top-level `Algolia Woo Indexer` menu
+  (`dashicons-search`, position 56, below WooCommerce/Products) with two
+  sub-pages: Settings (`admin.php?page=algolia-woo-indexer-settings`) and
+  Indexed Fields (`admin.php?page=algolia-woo-indexer-fields`). The old
+  `options-general.php?page=algolia-woo-indexer-settings` URL redirects to
+  the new Settings page, and the Plugins screen has a `Settings` action link
+- **WordPress still serves the old URL itself.** It resolves
+  `options-general.php?page=algolia-woo-indexer-settings` to the top-level
+  page and fires `load-toplevel_page_algolia-woo-indexer-settings` for both
+  URLs. `AlgoliaAdminScreens::redirect_legacy_settings_page()` is hooked
+  there and uses `$pagenow` to tell the old URL apart. Do not move it to
+  `admin_init` or `admin_page_access_denied`: neither runs the redirect for
+  this URL
 - There is no AJAX. The settings form and the "Send products" form are
-  plain POSTs to `options-general.php?page=algolia-woo-indexer-settings`,
-  handled on `admin_init` by `update_settings_options()` and
-  `maybe_send_products()`
+  plain POSTs to `admin.php?page=algolia-woo-indexer-settings`, handled on
+  `admin_init` by `update_settings_options()` and `maybe_send_products()`.
+  The Indexed Fields form is a plain POST to
+  `admin.php?page=algolia-woo-indexer-fields`, handled on `admin_init` by
+  the static `update_indexed_fields()`
+- Styles and scripts are enqueued by hook suffix, not on every admin page.
+  The Settings page suffix is `toplevel_page_algolia-woo-indexer-settings`
+  and the Indexed Fields suffix is
+  `algolia-woo-indexer_page_algolia-woo-indexer-fields`; the old
+  `settings_page_algolia-woo-indexer-settings` no longer exists.
+  `assets/css/admin.css` loads on both pages; `assets/js/indexed-fields.js`
+  (Select all / Deselect all per card, and the live count, which reads its
+  translated format from `data-algowoo-format`) loads only on the Indexed
+  Fields page
 - Settings fields are registered in a data-driven `$fields` array in
   `Algolia_Woo_Indexer::setup_settings_sections()`. Add a field there and a
   `render_*` method in `AlgoliaSettingsFields`
@@ -96,11 +148,16 @@ repository.
   validates the Application ID as `^[a-zA-Z0-9]+$`, disables redirects, and
   redacts both keys from diagnostics through
   `sanitize_connection_diagnostic()`. Keep all of this when editing it
+- Connection messages are written for shop owners, not developers: a short
+  title saying what is wrong, then what to do next. Raw HTTP or transport
+  text never goes in `title` or `message`; it goes in `details`, which the
+  page renders inside a collapsed `<details>` "Technical details" section.
+  A missing index (404) is expected for a new shop, so it has no `details`
 
 ## Nonces
 
-- Both verifiers live in `Algolia_Verify_Nonces`, both return `bool`, and
-  both `wp_die()` with a 403 on failure
+- All three verifiers live in `Algolia_Verify_Nonces`, all return `bool`,
+  and all `wp_die()` with a 403 on failure
 - `verify_settings_nonce()` returns `false` when the settings form was not
   submitted at all. Otherwise it enforces `manage_options` and then
   `wp_verify_nonce()`. Action is `algolia_woo_indexer_admin_api_nonce_action`
@@ -111,9 +168,15 @@ repository.
   `manage_options` and then the nonce. Action is
   `send_products_to_algolia_nonce_action` and field is
   `send_products_to_algolia_nonce_name`
+- `verify_fields_nonce()` has the same shape as `verify_settings_nonce()`:
+  `false` when the Indexed Fields form was not submitted, otherwise
+  `manage_options` and then the nonce. Action is
+  `algolia_woo_indexer_fields_nonce_action` and field is
+  `algolia_woo_indexer_fields_nonce_name`
 - `update_settings_options()` returns early unless
   `verify_settings_nonce()` is truthy, so the capability gate covers every
-  `update_option()` call in that method
+  `update_option()` call in that method. `update_indexed_fields()` gates
+  on `verify_fields_nonce()` the same way
 
 ## Options and constants
 
@@ -129,6 +192,7 @@ repository.
     not rename it
   - `CHANGE_ME` = `'change me'`, the placeholder compared
     case-insensitively
+  - `ALGOWOO_EXCLUDED_FIELDS` = `_excluded_fields`
 - These names are unprefixed globals, which is a known wart. Prefix any new
   constant you add
 - Each setting is its own option, `ALGOWOO_DB_OPTION . SUFFIX`, read through
@@ -139,6 +203,13 @@ repository.
   `..._search_api_key[key]`, `..._index_name[name]`
 - The four credential options are only written when the submitted value is
   non-empty, so clearing a field does not clear the saved option
+- **`_algolia_woo_indexer_excluded_fields` holds an array**, the only
+  non-string option. It is an exclusion list, not an inclusion list, so a
+  missing option means every field is sent and attributes created later are
+  sent automatically. It is written on every Indexed Fields save from the
+  posted `algolia_woo_indexer_fields[]` checkboxes (the unticked fields
+  become the excluded list, via `sanitize_submission()`), and deleted by the
+  `algolia_woo_indexer_fields_reset` button and by `uninstall.php`
 - **The auto-send option is written unconditionally** as `'1'` or `'0'`,
   because an unchecked checkbox is absent from the POST data. Keep it
   outside the non-empty loop or automatic indexing becomes impossible to
@@ -174,8 +245,53 @@ repository.
   client splits that into `batch` requests of 1000 records, but every product
   is still loaded and built in a single PHP request, which is the main
   scaling limitation
+- Records are built by `build_records()` / `build_record()`.
+  `send_products_to_algolia()` creates one `AlgoliaRecordFilter` per send
+  and passes it through both
 - Record fields: `objectID`, `product_name`, `product_image`,
-  `short_description`, `regular_price`, `sale_price`, `on_sale`
+  `short_description`, `regular_price`, `sale_price`, `on_sale`, and
+  `attributes` when the product has global attributes. `build_record()`
+  then drops excluded fields with `filter_record()`. `objectID` is always
+  kept
+- `attributes` is a nested object keyed by the attribute slug without
+  `pa_`, with term names as values
+  (`{ "color": [ "Blue", "Red" ] }`), usable as the facet
+  `attributes.color`. Only global attributes (Products → Attributes) are
+  read; custom per-product attributes are not sent. A variable product is
+  one record whose values are the union of what its variations use.
+  Variations are never separate records and per-combination stock is not
+  tracked
+- **Attribute values come from `WC_Product_Attribute::get_terms()`**, the
+  attribute objects WooCommerce already loaded with the product, so they add
+  no queries. Do not switch to `wc_get_product_terms()`: it goes through
+  `wp_get_post_terms()`, which runs a term query per product and attribute
+  (measured: 12 extra queries for 18 sample products, growing with the
+  catalogue). Both return the same names
+- The excluded fields option is registered with `register_setting()` on
+  `init`, outside `is_admin()`, so `AlgoliaFieldSelection::sanitize_option()`
+  runs on every write, including `wp option update`. It keeps only known
+  field keys. There is no other `register_setting()`: the old unused
+  `algolia_woo_options` registration and its `settings_fields()` call were
+  removed, because the settings form posts to the plugin page and is saved
+  by `update_settings_options()`, not by `options.php`
+- **New stores get a getting-started checklist** at the top of the Settings
+  page, below the connection notice: connect to Algolia, publish at least
+  one product, and (optional) add global attributes. Each open step links to
+  the right screen. It hides once the connection works and a product is
+  published; attributes never keep it open. "Connected" is the
+  `'connected' => true` flag that `AlgoliaConnectionStatus` sets on success
+  and on a missing index (404), not the notice type. It reuses the cached
+  connection result, so it adds no request to Algolia, and counts products
+  with the cached `wp_count_posts( 'product' )`. There is deliberately no
+  category step: WooCommerce assigns Uncategorized by default, and the
+  README's category claim has not been traced to code
+- **An empty catalogue is explained, not silent.** When the manual "send
+  all" (`$id` empty or null) finds no published products, a dismissible
+  `notice-warning` says so and links to `post-new.php?post_type=product`.
+  A single-product send (`$id` set, from `save_post`) that finds nothing
+  stays quiet, because nobody pressed a button
+- Field changes take effect on the next send. `saveObjects()` replaces
+  whole records, so a removed field disappears from re-sent records only
 - Image URL is extracted with a regex on `$product->get_image()`:
   `preg_match('/<img(.*)src(.*)=(.*)"(.*)"/U', ...)` followed by
   `array_pop()`
@@ -244,8 +360,15 @@ one says nothing about the others.
    `@SuppressWarnings("PHPMD.StaticAccess")` line in the docblock of the
    static hook callback, not a refactor to dependency injection. It is
    already applied to `maybe_send_products()`, `init()`,
-   `send_new_product_to_algolia()`, `update_settings_options()` and
+   `send_new_product_to_algolia()`, `update_settings_options()`,
+   `update_indexed_fields()` and
    `Algolia_Send_Products::send_products_to_algolia()`.
+   The only other production suppression is
+   `@SuppressWarnings("PHPMD.ExitExpression")` on
+   `AlgoliaAdminScreens::redirect_legacy_settings_page()`. The maintainer
+   approved it, because the `exit` after `wp_safe_redirect()` is required.
+   That `exit;` is also the only uncovered line in the new classes; the
+   tests stub `wp_safe_redirect()` to throw instead.
    **Do not add suppressions to make a finding go away without asking the
    maintainer first. Fix the finding instead.** The only suppressions in
    `tests/` are:
@@ -254,7 +377,8 @@ one says nothing about the others.
      API is refactored. Never use it to cover Mockery or helper statics: use
      Mockery's global `mock()` function and the `Overrides_Built_Ins` trait
    - `phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited` where a
-     test sets `$wp_version`, which production reads
+     test sets `$wp_version`, which production reads, or `$pagenow`, which
+     the legacy redirect reads (`Admin_Screens_Test`)
      Keep test method names at 40 characters or fewer (`LongMethodName`) and
      test classes at 10 methods or fewer (`TooManyMethods`, data providers
      count). Split a class around a shared abstract base in `tests/Support/`

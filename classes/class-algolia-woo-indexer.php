@@ -52,6 +52,16 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		private static $plugin_url = '';
 
 		/**
+		 * Hook suffixes returned when the plugin's admin pages were registered.
+		 *
+		 * Keyed by 'settings' and 'fields'. The suffix of a sub-page depends on the
+		 * translated menu title, so the values WordPress returns are kept here.
+		 *
+		 * @var array<string, string>
+		 */
+		private static $page_hooks = array();
+
+		/**
 		 * Connection-status service shared by the singleton's settings renderer.
 		 *
 		 * @var AlgoliaConnectionStatus
@@ -76,18 +86,10 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		 */
 		public static function setup_settings_sections() {
 			/**
-			 * Setup arguments for settings sections and fields
-			 *
-			 * @see https://developer.wordpress.org/reference/functions/register_setting/
+			 * The settings form posts to the plugin page and is saved by
+			 * update_settings_options(), so the sections are only used for rendering.
 			 */
 			if ( is_admin() ) {
-				$arguments = array(
-					'type'              => 'string',
-					'sanitize_callback' => array( self::class, 'settings_fields_validate_options' ),
-					'default'           => null,
-				);
-				register_setting( 'algolia_woo_options', 'algolia_woo_options', $arguments );
-
 				/**
 				 * Add our necessary settings sections and fields.
 				 * Field output is handled by the AlgoliaSettingsFields class.
@@ -195,14 +197,29 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 				add_action( 'save_post', array( $ob_class, 'send_new_product_to_algolia' ), 10, 2 );
 			}
 
+			/**
+			 * Register the excluded fields option outside of is_admin() so that its
+			 * sanitize callback also runs for WP-CLI and any other code that writes it.
+			 */
+			add_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) );
+
 			if ( is_admin() ) {
 				add_action( 'admin_menu', array( $ob_class, 'admin_menu' ) );
 				add_action( 'admin_enqueue_scripts', array( $ob_class, 'enqueue_settings_styles' ) );
 				add_action( 'admin_init', array( $ob_class, 'setup_settings_sections' ) );
 				add_action( 'admin_init', array( $ob_class, 'update_settings_options' ) );
 				add_action( 'admin_init', array( $ob_class, 'maybe_send_products' ) );
+				add_action( 'admin_init', array( $ob_class, 'update_indexed_fields' ) );
 
-				self::$plugin_url = admin_url( 'options-general.php?page=algolia-woo-indexer-settings' );
+				$screens = new AlgoliaAdminScreens();
+				/**
+				 * WordPress still serves the old options-general.php URL and fires this load
+				 * hook for both URLs; the redirect tells them apart with $pagenow.
+				 */
+				add_action( 'load-toplevel_page_' . AlgoliaAdminScreens::SETTINGS_SLUG, array( $screens, 'redirect_legacy_settings_page' ) );
+				add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/algolia-woo-indexer.php' ), array( $screens, 'add_settings_action_link' ) );
+
+				self::$plugin_url = $screens->settings_url();
 
 				if ( ! is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
 					add_action(
@@ -279,6 +296,35 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		}
 
 		/**
+		 * Save or reset the Indexed Fields selection.
+		 *
+		 * Registered as a static `admin_init` callback, so the nonce verifier has to
+		 * be reached statically. Both the nonce and the manage_options capability are
+		 * enforced before the option is written or deleted, for the reset button too.
+		 *
+		 * @SuppressWarnings("PHPMD.StaticAccess")
+		 *
+		 * @return void
+		 */
+		public static function update_indexed_fields() {
+			if ( ! Algolia_Verify_Nonces::verify_fields_nonce() ) {
+				return;
+			}
+
+			$option  = ALGOWOO_DB_OPTION . ALGOWOO_EXCLUDED_FIELDS;
+			$screens = new AlgoliaAdminScreens();
+
+			if ( is_string( filter_input( INPUT_POST, 'algolia_woo_indexer_fields_reset', FILTER_DEFAULT ) ) ) {
+				delete_option( $option );
+				$screens->queue_success_notice( __( 'Default field selection restored. All fields will be sent.', 'algolia-woo-indexer' ) );
+				return;
+			}
+
+			update_option( $option, ( new AlgoliaFieldSelection() )->sanitize_submission( $screens->get_posted_field_keys() ) );
+			$screens->queue_success_notice( __( 'Field selection saved.', 'algolia-woo-indexer' ) );
+		}
+
+		/**
 		 * Read a single submitted settings value, unslash it and sanitize it.
 		 *
 		 * @param string $field_name Name of the POST field holding the value array.
@@ -296,28 +342,6 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		}
 
 		/**
-		 * Sanitize the registered setting.
-		 *
-		 * Algolia credentials and index names may contain digits and punctuation, so the
-		 * value is only stripped of unsafe characters rather than filtered to letters.
-		 *
-		 * @param mixed $input Submitted settings data.
-		 * @return array Sanitized settings data.
-		 */
-		public static function settings_fields_validate_options( $input ) {
-			if ( ! is_array( $input ) ) {
-				return array();
-			}
-
-			$valid = array();
-			foreach ( $input as $key => $value ) {
-				$valid[ sanitize_key( $key ) ] = is_string( $value ) ? sanitize_text_field( $value ) : '';
-			}
-
-			return $valid;
-		}
-
-		/**
 		 * Load text domain for translations
 		 *
 		 * The languages directory sits in the plugin root, one level above this class file.
@@ -329,39 +353,48 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		}
 
 		/**
-		 * Add the new menu to settings section so that we can configure the plugin
+		 * Add the top-level menu with its Settings and Indexed Fields sub-pages
 		 *
 		 * @return void
 		 */
 		public static function admin_menu() {
-			add_submenu_page(
-				'options-general.php',
-				esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ),
-				esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ),
+			$instance = self::get_instance();
+
+			self::$page_hooks['settings'] = (string) add_menu_page(
+				esc_html__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
+				esc_html__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
 				'manage_options',
 				'algolia-woo-indexer-settings',
-				array( self::get_instance(), 'algolia_woo_indexer_settings' )
+				array( $instance, 'algolia_woo_indexer_settings' ),
+				'dashicons-search',
+				56
+			);
+			add_submenu_page(
+				'algolia-woo-indexer-settings',
+				esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ),
+				esc_html__( 'Settings', 'algolia-woo-indexer' ),
+				'manage_options',
+				'algolia-woo-indexer-settings',
+				array( $instance, 'algolia_woo_indexer_settings' )
+			);
+			self::$page_hooks['fields'] = (string) add_submenu_page(
+				'algolia-woo-indexer-settings',
+				esc_html__( 'Indexed Fields', 'algolia-woo-indexer' ),
+				esc_html__( 'Indexed Fields', 'algolia-woo-indexer' ),
+				'manage_options',
+				'algolia-woo-indexer-fields',
+				array( $instance, 'algolia_woo_indexer_fields_page' )
 			);
 		}
 
 		/**
-		 * Keep settings help text readable without restyling native controls.
+		 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
 		 *
 		 * @param string $hook_suffix Current admin page hook.
 		 * @return void
 		 */
 		public static function enqueue_settings_styles( $hook_suffix ) {
-			if ( 'settings_page_algolia-woo-indexer-settings' !== $hook_suffix ) {
-				return;
-			}
-
-			$stylesheet = '/assets/css/admin.css';
-			wp_enqueue_style(
-				'algolia-woo-indexer-settings',
-				plugins_url( $stylesheet, dirname( __DIR__ ) . '/algolia-woo-indexer.php' ),
-				array(),
-				(string) filemtime( dirname( __DIR__ ) . $stylesheet )
-			);
+			( new AlgoliaAdminScreens() )->enqueue_assets( $hook_suffix, self::$page_hooks );
 		}
 
 		/**
@@ -393,10 +426,13 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 			?>
 			<div class="wrap algowoo-settings">
 				<h1><?php echo esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ); ?></h1>
-				<?php $this->connection_status->display_algolia_connection_status( self::get_algolia_settings() ); ?>
+				<?php
+				$this->connection_status->display_algolia_connection_status( self::get_algolia_settings() );
+				// The connection result is cached for this request, so this makes no second request to Algolia.
+				( new AlgoliaSetupChecklist() )->render( $this->connection_status->get_algolia_connection_status( self::get_algolia_settings() ) );
+				?>
 				<form action="<?php echo esc_url( self::$plugin_url ); ?>" method="POST">
 					<?php
-					settings_fields( 'algolia_woo_options' );
 					do_settings_sections( 'algolia_woo_indexer' );
 					submit_button( esc_html__( 'Save Settings', 'algolia-woo-indexer' ) );
 					?>
@@ -411,6 +447,17 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 				</form>
 			</div>
 			<?php
+		}
+
+		/**
+		 * Display the Indexed Fields page
+		 *
+		 * The page itself refuses users without manage_options.
+		 *
+		 * @return void
+		 */
+		public function algolia_woo_indexer_fields_page() {
+			( new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection() ) )->render();
 		}
 
 		/**

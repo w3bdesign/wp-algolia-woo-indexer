@@ -7,7 +7,7 @@
  * Requires at least: 7.1
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
- * Version:         1.0.9
+ * Version:         1.1.0
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *
@@ -51,6 +51,36 @@ require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-connection-st
  * Class for rendering the settings sections and fields.
  */
 require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-settings-fields.php';
+
+/**
+ * Class for the getting-started checklist on the Settings page.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-setup-checklist.php';
+
+/**
+ * Class describing the product fields that can be sent to Algolia.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-catalog.php';
+
+/**
+ * Class storing and sanitizing which product fields are sent to Algolia.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-selection.php';
+
+/**
+ * Class applying the field selection to the records sent to Algolia.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-record-filter.php';
+
+/**
+ * Class for rendering the Indexed Fields admin page.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-indexed-fields-page.php';
+
+/**
+ * Class for the admin screen assets, legacy URL redirect and Plugins screen link.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-admin-screens.php';
 
 $algowooindexer = \Algowoo\Algolia_Woo_Indexer::get_instance();
 

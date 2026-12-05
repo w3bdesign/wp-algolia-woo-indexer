@@ -7,6 +7,7 @@
 
 namespace Algowoo\Tests\Support;
 
+use Algowoo\Algolia_Woo_Indexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -16,7 +17,7 @@ use Brain\Monkey\Functions;
  */
 abstract class Indexer_Test_Case extends Test_Case {
 
-	const SETTINGS_URL = 'https://shop.test/wp-admin/options-general.php?page=algolia-woo-indexer-settings';
+	const SETTINGS_URL = 'https://shop.test/wp-admin/admin.php?page=algolia-woo-indexer-settings';
 
 	/**
 	 * Options written by update_option() during the test.
@@ -52,7 +53,52 @@ abstract class Indexer_Test_Case extends Test_Case {
 				return true;
 			}
 		);
+		Functions\when( 'plugin_basename' )->alias(
+			static function ( $file ) {
+				return basename( dirname( $file ) ) . '/' . basename( $file );
+			}
+		);
 		$this->stub_options( array() );
+		$this->set_static_property( Algolia_Woo_Indexer::class, 'page_hooks', array() );
+	}
+
+	/**
+	 * Stub an Indexed Fields form submission by an administrator with a valid nonce.
+	 *
+	 * Only the six core fields exist, because WooCommerce attributes are unavailable.
+	 *
+	 * @param array $fields Fields to add to the POST data.
+	 * @return void
+	 */
+	protected function submit_fields_form( array $fields ) {
+		$this->set_post_data( array( 'algolia_woo_indexer_fields_nonce_name' => 'nonce' ) + $fields );
+		$this->override_built_in(
+			'function_exists',
+			static function ( $name ) {
+				return 'wc_get_attribute_taxonomies' !== $name && \function_exists( $name );
+			}
+		);
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+	}
+
+	/**
+	 * Assert that the callback calls wp_die() with a 403 response.
+	 *
+	 * @param callable $callback Code expected to die.
+	 * @return void
+	 */
+	protected function assert_dies_with_403( callable $callback ) {
+		try {
+			$callback();
+		} catch ( Wp_Die_Exception $exception ) {
+			self::assertSame( 'Action is not allowed.', $exception->getMessage() );
+			self::assertSame( 'Error!', $exception->title );
+			self::assertSame( 403, $exception->response );
+			return;
+		}
+
+		self::fail( 'Expected wp_die() to be called.' );
 	}
 
 	/**

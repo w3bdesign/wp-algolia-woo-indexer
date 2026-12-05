@@ -5,7 +5,9 @@
 [![PHPStan | PHPMD](https://img.shields.io/github/actions/workflow/status/w3bdesign/wp-algolia-woo-indexer/static-analysis.yml?branch=master&style=flat-square&logo=github&label=PHPStan%20%7C%20PHPMD)](https://github.com/w3bdesign/wp-algolia-woo-indexer/actions/workflows/static-analysis.yml)
 [![SonarCloud](https://img.shields.io/sonar/quality_gate/w3bdesign_algolia-woo-indexer?server=https%3A%2F%2Fsonarcloud.io&style=flat-square&logo=sonarcloud&label=SonarCloud)](https://sonarcloud.io/summary/new_code?id=w3bdesign_algolia-woo-indexer)
 
-![Screenshot](/screenshots/screenshot1.jpg)
+![Settings page](/screenshots/screenshot1.jpg)
+
+![Indexed Fields page](/screenshots/screenshot2.jpg)
 
 # Algolia WooCommerce Indexer
 
@@ -29,6 +31,15 @@ solutions.
 ## Basic Features
 
 - Manually or automatically submit WooCommerce products to Algolia
+- A getting-started checklist on the Settings page tells a new store what is
+  still missing (connect to Algolia, publish a product, optionally add
+  attributes) and hides once the store is ready
+- Choose which fields are sent to Algolia for each product (everything is
+  sent by default)
+- Index global WooCommerce attributes such as Color and Size, ready to use as
+  Algolia facets
+- Own `Algolia Woo Indexer` menu in the WordPress admin sidebar, with
+  `Settings` and `Indexed Fields` pages
 - Default options are added upon plugin activation
 - Options are deleted from database upon plugin uninstallation (not on
   deactivation)
@@ -77,13 +88,64 @@ solutions.
   permission and restrict its allowed indices to the exact product index name
   (avoid wildcards)
 - Go back to WordPress and access plugin settings under
-  `Settings->Algolia Woo Indexer`
+  `Algolia Woo Indexer → Settings` in the admin sidebar (just below
+  WooCommerce and Products). The Plugins screen also has a `Settings` link
 - Add the `Application ID` to the plugin settings page
 - Paste the built-in Search API Key into the Search API Key field
 - Add the custom key to the Write API Key field on the plugin settings page
 - Add the name of the index that should be used to index WooCommerce products
 - Click on the `Send products to Algolia` button to send the products
   to Algolia
+- Optionally, choose which fields are sent under
+  `Algolia Woo Indexer → Indexed Fields`
+
+## Choosing indexed fields
+
+The `Algolia Woo Indexer → Indexed Fields` page lets you choose which data is
+sent for each product. Fields are grouped into:
+
+- **Product details**: `product_name`, `product_image`, `short_description`
+- **Pricing**: `regular_price`, `sale_price`, `on_sale`
+- **Attributes**: one checkbox per global WooCommerce attribute from
+  `Products → Attributes`, for example Color or Size
+
+`objectID` is always sent. By default every field is sent, and attributes
+created later are sent automatically unless you untick them. Each group is a
+card with `Select all` / `Deselect all` in its header. The summary on the
+right shows how many fields will be sent, updating as you tick boxes, and
+holds `Save Changes` and `Restore defaults`, which turns everything back on.
+On narrow screens the summary moves below the cards.
+
+Changes apply the next time products are sent. Click
+`Send products to Algolia` to update existing records: each record is replaced
+as a whole, so a field you removed disappears from every record that is
+re-sent.
+
+Attributes are sent as a nested `attributes` object, keyed by the attribute
+slug (without the `pa_` prefix) with the term names as values. Use them as
+Algolia facets, for example `attributes.color`:
+
+```json
+{
+  "objectID": 42,
+  "product_name": "T-shirt",
+  "product_image": "https://example.com/wp-content/uploads/t-shirt.jpg",
+  "short_description": "A soft cotton T-shirt.",
+  "regular_price": "25",
+  "sale_price": "20",
+  "on_sale": true,
+  "attributes": {
+    "color": ["Blue", "Red"],
+    "size": ["M", "L"]
+  }
+}
+```
+
+For variable products, one record is sent per parent product. It contains
+every attribute value its variations use, that is all the colours and sizes
+the product comes in. Variations are not sent as separate records, and stock
+per combination is not tracked. Only global attributes are listed; custom
+attributes added to a single product are not sent.
 
 ## Licence
 

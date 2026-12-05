@@ -31,7 +31,7 @@ final class Uninstall_Test extends Test_Case {
 	protected static $load_plugin_classes = false;
 
 	/**
-	 * Every saved option, including the legacy in-stock option, is deleted.
+	 * Every saved option, including the legacy in-stock option and the field selection, is deleted.
 	 *
 	 * @return void
 	 */
@@ -56,6 +56,7 @@ final class Uninstall_Test extends Test_Case {
 				'_algolia_woo_indexer_index_name',
 				'_algolia_woo_indexer_index_in_stock',
 				'_algolia_woo_indexer_automatically_send_new_products',
+				'_algolia_woo_indexer_excluded_fields',
 			),
 			$deleted
 		);

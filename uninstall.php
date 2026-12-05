@@ -21,3 +21,4 @@ delete_option( ALGOWOO_DB_OPTION . '_search_api_key' );
 delete_option( ALGOWOO_DB_OPTION . '_index_name' );
 delete_option( ALGOWOO_DB_OPTION . '_index_in_stock' );
 delete_option( ALGOWOO_DB_OPTION . '_automatically_send_new_products' );
+delete_option( ALGOWOO_DB_OPTION . '_excluded_fields' );
