@@ -93,7 +93,15 @@ final class AlgoliaSetupChecklist {
 			<p><?php echo esc_html__( 'Finish these steps before sending products to Algolia. This box disappears when you are ready.', 'algolia-woo-indexer' ); ?></p>
 			<ol>
 				<?php foreach ( $steps as $step ) : ?>
-					<?php $this->render_step( $step ); ?>
+					<?php list( $state, $icon, $text ) = $this->get_step_state( $step ); ?>
+					<li class="algowoo-checklist-step algowoo-checklist-<?php echo esc_attr( $state ); ?>" data-algowoo-step="<?php echo esc_attr( $step['key'] ); ?>">
+						<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+						<span class="algowoo-checklist-state"><?php echo esc_html( $text ); ?></span>
+						<span class="algowoo-checklist-label"><?php echo esc_html( $step['label'] ); ?></span>
+						<?php if ( ! $step['done'] ) : ?>
+							<a href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['link'] ); ?></a>
+						<?php endif; ?>
+					</li>
 				<?php endforeach; ?>
 			</ol>
 		</div>
@@ -101,14 +109,14 @@ final class AlgoliaSetupChecklist {
 	}
 
 	/**
-	 * Print one checklist step with its state and, when not done, its link.
+	 * The state of one checklist step, with its icon and visible text.
 	 *
 	 * The state is shown as visible text, not only as an icon or colour.
 	 *
 	 * @param array{key: string, label: string, done: bool, optional: bool, url: string, link: string} $step Checklist step.
-	 * @return void
+	 * @return array{string, string, string} State slug, dashicon class and state text.
 	 */
-	private function render_step( array $step ): void {
+	private function get_step_state( array $step ): array {
 		$states = array(
 			'done'     => array( 'dashicons-yes-alt', __( 'Done', 'algolia-woo-indexer' ) ),
 			'optional' => array( 'dashicons-marker', __( 'Optional', 'algolia-woo-indexer' ) ),
@@ -121,16 +129,7 @@ final class AlgoliaSetupChecklist {
 		if ( $step['done'] ) {
 			$state = 'done';
 		}
-		list( $icon, $text ) = $states[ $state ];
-		?>
-		<li class="algowoo-checklist-step algowoo-checklist-<?php echo esc_attr( $state ); ?>" data-algowoo-step="<?php echo esc_attr( $step['key'] ); ?>">
-			<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
-			<span class="algowoo-checklist-state"><?php echo esc_html( $text ); ?></span>
-			<span class="algowoo-checklist-label"><?php echo esc_html( $step['label'] ); ?></span>
-			<?php if ( ! $step['done'] ) : ?>
-				<a href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['link'] ); ?></a>
-			<?php endif; ?>
-		</li>
-		<?php
+
+		return array( $state, $states[ $state ][0], $states[ $state ][1] );
 	}
 }

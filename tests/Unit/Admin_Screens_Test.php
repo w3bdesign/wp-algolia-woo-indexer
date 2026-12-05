@@ -9,11 +9,11 @@ namespace Algowoo\Tests\Unit;
 
 use Algowoo\AlgoliaAdminScreens;
 use Algowoo\Tests\Support\Indexer_Test_Case;
+use Algowoo\Tests\Support\Redirect_Exception;
 use ArrayObject;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use RuntimeException;
 
 /**
  * Covers the legacy URL redirect and the Plugins screen action link.
@@ -76,7 +76,7 @@ final class Admin_Screens_Test extends Indexer_Test_Case {
 		Functions\when( 'wp_safe_redirect' )->alias(
 			static function ( ...$args ) use ( $redirects ) {
 				$redirects[] = $args;
-				throw new RuntimeException( 'exit' );
+				throw new Redirect_Exception( esc_html( (string) $args[0] ) );
 			}
 		);
 
@@ -94,8 +94,8 @@ final class Admin_Screens_Test extends Indexer_Test_Case {
 		try {
 			( new AlgoliaAdminScreens() )->redirect_legacy_settings_page();
 			self::fail( 'Expected a redirect.' );
-		} catch ( RuntimeException $exception ) {
-			self::assertSame( 'exit', $exception->getMessage() );
+		} catch ( Redirect_Exception $exception ) {
+			self::assertSame( self::SETTINGS_URL, $exception->location );
 		}
 
 		self::assertSame( array( array( self::SETTINGS_URL ) ), $redirects->getArrayCopy() );

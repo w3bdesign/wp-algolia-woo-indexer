@@ -22,8 +22,8 @@
 	 * @param {HTMLElement} count Element showing the count.
 	 */
 	function updateCount( count ) {
-		var format  = count.getAttribute( "data-algowoo-format" ) || "";
-		var total   = count.getAttribute( "data-algowoo-total" ) || "0";
+		var format  = count.dataset.algowooFormat || "";
+		var total   = count.dataset.algowooTotal || "0";
 		var checked = document.querySelectorAll( FIELD_SELECTOR + ":checked" ).length;
 
 		count.textContent = format.replace( "%1$s", String( checked ) ).replace( "%2$s", total );
@@ -52,7 +52,7 @@
 		document.querySelectorAll( "[data-algowoo-group]" ).forEach( function ( group ) {
 			group.querySelectorAll( "[data-algowoo-action]" ).forEach( function ( button ) {
 				button.addEventListener( "click", function () {
-					setGroup( group, "all" === button.getAttribute( "data-algowoo-action" ) );
+					setGroup( group, "all" === button.dataset.algowooAction );
 					refresh();
 				} );
 			} );
