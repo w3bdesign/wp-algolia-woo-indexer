@@ -104,7 +104,3 @@ Feel free to [open an issue][issues] and I will do my best to troubleshoot and
 assist.
 
 [issues]: https://github.com/w3bdesign/wp-algolia-woo-indexer/issues
-
-## TODO
-
-- Upgrade Algolia package and check that it works correctly
