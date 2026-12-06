@@ -37,7 +37,7 @@ final class Sonar_Object_Rule {
 		$findings    = array();
 		$token_count = $tokens->count();
 		for ( $index = 0; $index < $token_count; $index++ ) {
-			if ( ! $tokens->matches( $index, array( T_NEW ) ) || ( $index > 0 && ! $tokens->matches( $index - 1, self::STATEMENT_STARTS ) ) ) {
+			if ( ! $this->starts_statement( $tokens, $index ) ) {
 				continue;
 			}
 
@@ -48,6 +48,17 @@ final class Sonar_Object_Rule {
 		}
 
 		return $findings;
+	}
+
+	/**
+	 * Whether the token is a "new" that starts a statement.
+	 *
+	 * @param Sonar_Tokens $tokens Tokens of one file.
+	 * @param int          $index  Position.
+	 * @return bool
+	 */
+	private function starts_statement( Sonar_Tokens $tokens, $index ) {
+		return $tokens->matches( $index, array( T_NEW ) ) && ( 0 === $index || $tokens->matches( $index - 1, self::STATEMENT_STARTS ) );
 	}
 
 	/**

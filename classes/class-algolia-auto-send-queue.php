@@ -236,14 +236,19 @@ final class AlgoliaAutoSendQueue {
 	public function send_now( $product_ids ) {
 		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
 		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
+		$counts = is_array( $result ) ? $result : array(
+			'sent'        => 0,
+			'removed'     => 0,
+			'not_removed' => 0,
+		);
 
 		update_option(
 			ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND,
 			array(
 				'time'        => time(),
-				'sent'        => is_array( $result ) ? $result['sent'] : 0,
-				'removed'     => is_array( $result ) ? $result['removed'] : 0,
-				'not_removed' => is_array( $result ) ? $result['not_removed'] : 0,
+				'sent'        => $counts['sent'],
+				'removed'     => $counts['removed'],
+				'not_removed' => $counts['not_removed'],
 				'error'       => $error,
 			),
 			false

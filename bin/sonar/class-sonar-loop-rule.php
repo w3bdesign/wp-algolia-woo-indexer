@@ -73,28 +73,54 @@ final class Sonar_Loop_Rule {
 	/**
 	 * Find the places in the loop body that change a counter.
 	 *
-	 * The body is a braced block, or one statement up to its ";".
-	 *
 	 * @param Sonar_Tokens $tokens   Tokens of one file.
 	 * @param int          $start    Position of the first token of the body.
 	 * @param string[]     $counters Counter variables, such as "$index".
 	 * @return list<int> Positions of the changed variables.
 	 */
 	private function changes( Sonar_Tokens $tokens, $start, array $counters ) {
-		$changes     = array();
-		$depth       = 0;
-		$token_count = $tokens->count();
-		for ( $cursor = $start; $cursor < $token_count && array() !== $counters; $cursor++ ) {
-			$depth     += $tokens->brace_change( $cursor );
-			$is_counter = $tokens->matches( $cursor, array( T_VARIABLE ) ) && in_array( $tokens->text( $cursor ), $counters, true );
-			if ( $is_counter && ( $tokens->matches( $cursor + 1, self::CHANGES_BEFORE ) || $tokens->matches( $cursor - 1, array( T_INC, T_DEC ) ) ) ) {
+		$changes = array();
+		$end     = $this->body_end( $tokens, $start );
+		for ( $cursor = $start; $cursor <= $end; $cursor++ ) {
+			if ( $this->is_change( $tokens, $cursor, $counters ) ) {
 				$changes[] = $cursor;
 			}
+		}
+
+		return $changes;
+	}
+
+	/**
+	 * Find the last token of the loop body: a braced block, or one statement up to its ";".
+	 *
+	 * @param Sonar_Tokens $tokens Tokens of one file.
+	 * @param int          $start  Position of the first token of the body.
+	 * @return int
+	 */
+	private function body_end( Sonar_Tokens $tokens, $start ) {
+		$depth       = 0;
+		$token_count = $tokens->count();
+		for ( $cursor = $start; $cursor < $token_count; $cursor++ ) {
+			$depth += $tokens->brace_change( $cursor );
 			if ( 0 === $depth && $tokens->matches( $cursor, array( ';', '}' ) ) ) {
 				break;
 			}
 		}
 
-		return $changes;
+		return $cursor;
+	}
+
+	/**
+	 * Whether the token is a counter that is assigned, incremented or decremented.
+	 *
+	 * @param Sonar_Tokens $tokens   Tokens of one file.
+	 * @param int          $cursor   Position.
+	 * @param string[]     $counters Counter variables.
+	 * @return bool
+	 */
+	private function is_change( Sonar_Tokens $tokens, $cursor, array $counters ) {
+		return $tokens->matches( $cursor, array( T_VARIABLE ) )
+			&& in_array( $tokens->text( $cursor ), $counters, true )
+			&& ( $tokens->matches( $cursor + 1, self::CHANGES_BEFORE ) || $tokens->matches( $cursor - 1, array( T_INC, T_DEC ) ) );
 	}
 }
