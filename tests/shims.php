@@ -46,17 +46,6 @@ function function_exists( ...$args ) {
 }
 
 /**
- * Shim for file_exists().
- *
- * @param mixed ...$args Original arguments.
- * @return bool
- */
-function file_exists( ...$args ) {
-	global $algowoo_built_ins;
-	return $algowoo_built_ins->call( 'file_exists', $args );
-}
-
-/**
  * Shim for version_compare().
  *
  * @param mixed ...$args Original arguments.
@@ -65,4 +54,15 @@ function file_exists( ...$args ) {
 function version_compare( ...$args ) {
 	global $algowoo_built_ins;
 	return $algowoo_built_ins->call( 'version_compare', $args );
+}
+
+/**
+ * Shim for phpversion(), so tests can simulate an older PHP.
+ *
+ * @param mixed ...$args Original arguments.
+ * @return string|false
+ */
+function phpversion( ...$args ) {
+	global $algowoo_built_ins;
+	return $algowoo_built_ins->call( 'phpversion', $args );
 }

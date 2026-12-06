@@ -8,7 +8,7 @@
 namespace Algowoo;
 
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
 /**
@@ -122,7 +122,8 @@ final class AlgoliaAdminScreens {
 		}
 
 		wp_safe_redirect( $this->settings_url() );
-		exit;
+		// Tests stop at the stubbed wp_safe_redirect(), so this exit is never reached in PHPUnit.
+		exit; // @codeCoverageIgnore
 	}
 
 	/**

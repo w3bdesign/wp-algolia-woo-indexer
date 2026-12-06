@@ -36,13 +36,13 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
-          php-version: "8.5"
+          php-version: "8.6"
           extensions: mbstring, curl, xml, dom, json, tokenizer
           coverage: none
           tools: composer
 
       # composer.lock is not committed, so dependencies resolve fresh on each run.
-      # The platform config in composer.json pins resolution to PHP 8.5.
+      # The platform config in composer.json pins resolution to PHP 8.6.
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 

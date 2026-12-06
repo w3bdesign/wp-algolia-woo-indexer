@@ -7,6 +7,7 @@
 
 namespace Algowoo\Tests\Support;
 
+use Algowoo\Algolia_Check_Requirements;
 use Algowoo\Algolia_Woo_Indexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
@@ -114,39 +115,54 @@ abstract class Indexer_Test_Case extends Test_Case {
 	}
 
 	/**
-	 * Make the next call to send_products_to_algolia() stop at the autoloader check.
+	 * Make the next call to send_products_to_algolia() stop at the settings check.
 	 *
-	 * That check queues a notice, which shows that the sender was reached
-	 * without involving the Algolia client.
+	 * Every setting is empty, so the check queues its notice, which shows that
+	 * the sender was reached without fetching products or calling Algolia.
 	 *
 	 * @return ArrayObject Notice callbacks.
 	 */
-	protected function stop_sender_at_autoloader() {
-		$this->override_built_in(
-			'file_exists',
-			static function () {
-				return false;
-			}
-		);
+	protected function stop_sender_at_settings() {
+		Functions\when( 'get_option' )->justReturn( '' );
 
 		return $this->capture_hook_callbacks( 'admin_notices' );
 	}
 
 	/**
-	 * Record every save_post registration with its priority and accepted arguments.
+	 * Record every automatic-indexing registration: hook name, callback, priority and accepted arguments.
 	 *
-	 * @return ArrayObject One array of add_action() arguments per registration.
+	 * Also records save_post, which must no longer be used for automatic indexing.
+	 *
+	 * @return ArrayObject One array( hook, ...add_action() arguments ) per registration.
 	 */
-	protected function record_save_post_hooks() {
+	protected function record_auto_send_hooks() {
 		$hooks = new ArrayObject();
-		Actions\expectAdded( 'save_post' )
-			->zeroOrMoreTimes()
-			->whenHappen(
-				static function ( ...$args ) use ( $hooks ) {
-					$hooks[] = $args;
-				}
-			);
+		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product' ) as $hook ) {
+			Actions\expectAdded( $hook )
+				->zeroOrMoreTimes()
+				->whenHappen(
+					static function ( ...$args ) use ( $hooks, $hook ) {
+						$hooks[] = array_merge( array( $hook ), $args );
+					}
+				);
+		}
 
 		return $hooks;
+	}
+
+	/**
+	 * Run the requirement checks that init() hooked on admin_init.
+	 *
+	 * The other admin_init handlers are skipped, because they need a submitted form.
+	 *
+	 * @param ArrayObject $admin_init Callbacks captured from admin_init.
+	 * @return void
+	 */
+	protected function run_requirement_checks( ArrayObject $admin_init ) {
+		foreach ( $admin_init as $callback ) {
+			if ( is_array( $callback ) && Algolia_Check_Requirements::class === $callback[0] ) {
+				$callback();
+			}
+		}
 	}
 }

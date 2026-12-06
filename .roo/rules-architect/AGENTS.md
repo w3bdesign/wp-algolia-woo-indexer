@@ -29,15 +29,17 @@ notes and must not contradict it.
   main file
 - WordPress hooks are the integration points, not observer patterns or
   events
-- The `save_post` auto-index hook is registered outside `is_admin()` on
-  purpose so REST, WP-CLI and scheduled publishes are indexed. Do not move
-  it inside
+- The auto-index hooks (`woocommerce_new_product` and
+  `woocommerce_update_product`, not `save_post`) are registered outside
+  `is_admin()` on purpose so REST, WP-CLI and import saves are indexed. Do
+  not move them inside, and do not switch back to `save_post`, which fires
+  before WooCommerce has saved the product
 - All admin output is deferred to `admin_notices`, usually through
   `Algolia_Check_Requirements::queue_admin_notice()`. Never echo from
   `admin_init` or at file scope
-- Algolia client is instantiated fresh each time. No connection pooling or
-  reuse
+- `AlgoliaBatchWriter` is instantiated fresh on each send. No connection
+  pooling or reuse
 - Product data transformation happens in loops without caching, and
-  `saveObjects()` is called once with every record. The v4 client splits the
-  HTTP requests into batches of 1000, but all records are built in memory in
+  `save_objects()` is called once with every record. `AlgoliaBatchWriter` splits
+  the HTTP requests into batches of 1000, but all records are built in memory in
   one PHP request. This is the main scaling bottleneck

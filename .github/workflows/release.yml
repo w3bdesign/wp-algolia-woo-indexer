@@ -1,9 +1,10 @@
 name: Release zip
 
-# Builds an installable plugin zip that includes the Composer vendor/ folder
-# (the Algolia PHP client) and attaches it to the GitHub release.
-# GitHub's auto-generated "Source code" zip does not contain vendor/, because
-# vendor/ is not committed.
+# Builds an installable plugin zip and attaches it to the GitHub release.
+# The zip has a fixed top-level folder (algolia-woo-indexer/), so WordPress
+# treats each release as an update of the same plugin, and leaves out the
+# development files listed in .distignore. The plugin has no runtime
+# Composer dependencies, so there is no vendor/ folder to bundle.
 
 on:
   release:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing release tag to build and attach the zip to (e.g. 1.1.0)"
+        description: "Existing release tag to build and attach the zip to (e.g. 1.1.2)"
         required: true
 
 permissions:
@@ -37,32 +38,25 @@ jobs:
           ref: ${{ env.TAG }}
           persist-credentials: false
 
-      - name: Set up PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: "8.5"
-          extensions: mbstring, curl, json
-          coverage: none
-          tools: composer
-
-      - name: Install production dependencies
-        run: composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
-
       - name: Stage plugin files
         run: |
           mkdir -p "build/${PLUGIN_SLUG}"
           rsync -a --exclude-from=.distignore ./ "build/${PLUGIN_SLUG}/"
 
-      - name: Verify bundled Algolia client
+      - name: Verify staged files
         run: |
-          test -f "build/${PLUGIN_SLUG}/vendor/autoload.php"
-          test -d "build/${PLUGIN_SLUG}/vendor/algolia/algoliasearch-client-php"
           test -f "build/${PLUGIN_SLUG}/${PLUGIN_SLUG}.php"
-          test ! -d "build/${PLUGIN_SLUG}/tests"
+          test -f "build/${PLUGIN_SLUG}/classes/class-algolia-batch-writer.php"
+          test ! -e "build/${PLUGIN_SLUG}/vendor"
+          test ! -e "build/${PLUGIN_SLUG}/tests"
+          # The plugin header version must match the release tag (without a leading "v").
+          grep -qE "^ \* Version: +${TAG#v}\$" "build/${PLUGIN_SLUG}/${PLUGIN_SLUG}.php"
 
       - name: Create zip
         working-directory: build
-        run: zip -rq "${PLUGIN_SLUG}.zip" "${PLUGIN_SLUG}"
+        run: |
+          zip -rq "${PLUGIN_SLUG}.zip" "${PLUGIN_SLUG}"
+          echo "Zip size: $(stat -c %s "${PLUGIN_SLUG}.zip") bytes"
 
       - name: Upload zip to release
         env:

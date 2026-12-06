@@ -5,28 +5,55 @@ repository.
 
 ## Requirements
 
-- Plugin header in `algolia-woo-indexer.php` requires WordPress 7.1+,
-  PHP 8.5+, WooCommerce 11.2.1+
-- Runtime checks use `ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION`,
-  defined in `classes/class-check-requirements.php`. Keep them in sync with
-  the plugin header, `readme.txt` and `README.md`. `composer.json` also
-  declares `"php": ">=8.5"` and pins `config.platform.php` to 8.5, and
-  `phpcs.xml` sets `testVersion` to `8.5-`. Raise them together. A unit test
-  asserts that the constant matches the plugin header
-- **`Requires at least: 7.1` is correct and is not a typo.** WordPress 7.0
-  and 7.1 exist and 7.1.x is the current release line. Do not "fix" this to
-  6.x. Verify any WordPress version claim against
-  `https://api.wordpress.org/core/stable-check/1.0/` before acting on it,
-  never from memory
-- Runtime dependency: `algolia/algoliasearch-client-php` (Composer).
-  `Send_Products::send_products_to_algolia()` `require_once`s
-  `vendor/autoload.php`, but it is guarded by `file_exists()` and shows an
-  admin notice instead of fatally erroring when `vendor/` is absent
-- Never commit `vendor/`. `.github/workflows/release.yml` runs
-  `composer install --no-dev` on each published release, packs the plugin
-  (minus the paths in `.distignore`) into `algolia-woo-indexer.zip` with
-  `vendor/` included, and attaches it to the release. Add new dev-only files
-  to `.distignore` so they stay out of the zip
+- The plugin is built for **PHP 8.6+, WordPress 7.1+ and WooCommerce
+  11.2.1+** (`ALGOLIA_MIN_PHP_VERSION`, `ALGOLIA_MIN_WP_VERSION`,
+  `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`), but
+  **the plugin header and `readme.txt` deliberately say `Requires PHP: 8.5`
+  and `Requires at least: 7.0`**, one step lower. WordPress refuses to
+  install or activate a plugin whose header is newer than the site, so the
+  headers name the oldest *supported* versions
+  (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION`, `ALGOWOO_MIN_SUPPORTED_WP_VERSION`)
+  and sites on them get a warning instead of being locked out. Do not
+  "fix" the headers up to 8.6/7.1. A unit test asserts the headers match the
+  supported constants. Keep `readme.txt` and `README.md` in sync
+- Because PHP 8.5 sites can install it, plugin code must stay PHP 8.5
+  compatible: `phpcs.xml` sets `testVersion` to `8.5-` and
+  `phpstan.neon.dist` analyses for PHP 8.5 to 8.6. `composer.json` declares
+  `"php": ">=8.6"` and pins `config.platform.php` to 8.6, but that only
+  governs the dev tools. Raise all of these together
+- The WooCommerce minimum is `ALGOWOO_MIN_WC_VERSION` (`11.2.1`, same
+  file), matching the `WC requires at least` header; a unit test asserts it
+- **Three tiers for PHP, WordPress and WooCommerce.** Each has a minimum and an
+  oldest supported version (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION` = `8.5`,
+  `ALGOWOO_MIN_SUPPORTED_WP_VERSION` = `7.0`, `ALGOWOO_MIN_SUPPORTED_WC_VERSION`
+  = `11.1`). Below the oldest supported version the admin gets an **error**,
+  from it up to the minimum a **warning**, and from the minimum on nothing.
+  Neither notice stops the plugin loading. Both come from the private
+  `Algolia_Check_Requirements::check_version()`, called by `check_versions()`
+  (PHP and WordPress) and `check_woocommerce_version()` (reads `WC()->version`
+  and skips when `WC()` does not exist). Both, and `check_unmet_requirements()`,
+  are hooked on `admin_init` inside the `is_admin()` block of `init()`: by then
+  `load_textdomain()` has run on `plugins_loaded`, so the notices are
+  translatable, and WooCommerce has loaded. Do not move them back to plugin
+  load. When a minimum is raised, raise its supported version too, one step
+  below. The PHP check reads `phpversion()`, not `PHP_VERSION`, so tests can
+  fake it through the shim. `tests/Support/Requirements_Test_Case.php` has
+  `simulate_php()`, `simulate_wordpress()` and `simulate_woocommerce()`
+- **WordPress 7.0 and 7.1 exist** and 7.1.x is the current release line.
+  `Requires at least: 7.0` and `ALGOLIA_MIN_WP_VERSION` = `7.1` are correct and
+  not typos. Do not "fix" them to 6.x. Verify any WordPress version claim
+  against `https://api.wordpress.org/core/stable-check/1.0/` before acting on
+  it, never from memory
+- **No runtime Composer dependencies.** The plugin talks to Algolia only
+  through the WordPress HTTP API (`wp_remote_post()`), so the installed
+  plugin has no `vendor/` folder. Composer is for dev tools only. Do not
+  add `algolia/algoliasearch-client-php` or any other runtime package back:
+  WordPress cannot run `composer install`, and a bundled `vendor/` pushed
+  the zip past the common 2 MB `upload_max_filesize`
+- `.github/workflows/release.yml` packs the plugin (minus the paths in
+  `.distignore`) into `algolia-woo-indexer.zip` on each published release
+  and attaches it to the release. It fails if `vendor/` ends up in the zip.
+  Add new dev-only files to `.distignore` so they stay out of the zip
 
 ## Licence
 
@@ -123,13 +150,33 @@ repository.
   `Algolia_Woo_Indexer::setup_settings_sections()`. Add a field there and a
   `render_*` method in `AlgoliaSettingsFields`
 - Product sends are triggered either by the manual form, which is protected
-  by both a nonce and a capability check, or by the `save_post` hook when
-  the auto-send option is `'1'` (`send_new_product_to_algolia()`, which
-  sends only published `product` posts)
-- **The `save_post` hook is registered outside `is_admin()` on purpose**, so
-  that products published through the REST API, WP-CLI or a scheduled post
-  are indexed too. Do not move it back inside the `is_admin()` block. Only
-  the admin menu, styles and the `admin_init` handlers belong there
+  by both a nonce and a capability check, or automatically when the
+  auto-send option is `'1'`, by `send_new_product_to_algolia()` on
+  WooCommerce's `woocommerce_new_product` and `woocommerce_update_product`
+  actions (`Algolia_Woo_Indexer::AUTO_SEND_HOOKS`). They pass
+  `( $product_id, $product )`, and only products whose `get_status()` is
+  `publish` are queued
+- **Automatic sends are batched per request.** `send_new_product_to_algolia()`
+  only adds the ID to `$pending_product_ids` and, the first time, hooks
+  `send_pending_products()` on `shutdown`, which sends every queued ID in one
+  `send_products_to_algolia( $ids )` call (the sender accepts an ID, a list
+  of IDs, or `''` for everything). WooCommerce fires
+  `woocommerce_update_product` twice for one admin save, and sending
+  immediately made two blocking requests per edit; queuing sends each
+  product once, in its final state, and turns a bulk edit into one request.
+  Do not "simplify" it back to an immediate send or to a sent-once flag,
+  which would skip later saves in the same request
+- **Do not go back to `save_post` for automatic indexing.** It fires inside
+  `wp_insert_post()`, before WooCommerce assigns the product type, prices
+  and terms, so products created through the REST API, WP-CLI, imports or
+  the CRUD API were never found by `wc_get_products()` and were silently
+  skipped. Price or stock changes through the API do not fire it at all.
+  This was confirmed on a real WordPress 7.1.5 / WooCommerce 11.3.1 site;
+  the WooCommerce actions fire after everything is saved
+- **The automatic indexing hooks are registered outside `is_admin()` on
+  purpose**, so REST, WP-CLI and import saves are indexed too. Do not move
+  them inside the `is_admin()` block. Only the admin menu, styles and the
+  `admin_init` handlers belong there
 - `algolia-woo-indexer.php` declares WooCommerce HPOS (`custom_order_tables`)
   and `cart_checkout_blocks` compatibility on `before_woocommerce_init`,
   guarded by a `class_exists()` check on `FeaturesUtil`. The plugin only
@@ -227,12 +274,14 @@ repository.
 
 ## Two different Algolia keys
 
-- Write API Key (`_admin_api_key`) is used by `Send_Products` via the
-  Algolia PHP client v4 (`\Algolia\AlgoliaSearch\Api\SearchClient::create()`
-  then `$client->saveObjects( $index_name, $records )`). There is no
-  `initIndex()` or `SearchIndex` in v4. The client is created fresh on every
-  send. Docs say it should have only `addObject`
-  permission
+- Write API Key (`_admin_api_key`) is used by `AlgoliaBatchWriter`
+  (`class-algolia-batch-writer.php`), which `Send_Products` creates fresh on
+  every send. It POSTs `addObject` requests to
+  `https://{appId}.algolia.net/1/indexes/{index}/batch`, 1000 records per
+  request, and falls back to `{appId}-1/2/3.algolianet.com` on a transport
+  error or 5xx, never on a 4xx. It validates the Application ID as
+  `^[a-zA-Z0-9]+$` before building the hostname and disables redirects.
+  Docs say the key should have only `addObject` permission
 - Search API Key (`_search_api_key`) is used only by
   `AlgoliaConnectionStatus`, which makes one `wp_remote_post()` to
   `https://{appId}.algolia.net/1/indexes/{index}/query` with an empty query
@@ -240,14 +289,13 @@ repository.
 
 ## Indexing details
 
-- `send_products_to_algolia( $id = '' )` guards the Composer autoloader,
-  reads the settings, and **returns early unless
-  `Algolia_Check_Requirements::check_algolia_input_values()` passes**. That
-  check returns `bool` and queues its own notice
+- `send_products_to_algolia( $id = '' )` reads the settings, and **returns early
+  unless `Algolia_Check_Requirements::check_algolia_input_values()` passes**.
+  That check returns `bool` and queues its own notice
 - It then fetches published products with `wc_get_products()`, using
   `limit => -1` for all products or `include => [ $id ]` for one, builds all
-  records in memory, and passes them to one `saveObjects()` call. The v4
-  client splits that into `batch` requests of 1000 records, but every product
+  records in memory, and passes them to one `save_objects()` call. The
+  writer splits that into `batch` requests of 1000 records, but every product
   is still loaded and built in a single PHP request, which is the main
   scaling limitation
 - Records are built by `build_records()` / `build_record()`.
@@ -293,9 +341,9 @@ repository.
 - **An empty catalogue is explained, not silent.** When the manual "send
   all" (`$id` empty or null) finds no published products, a dismissible
   `notice-warning` says so and links to `post-new.php?post_type=product`.
-  A single-product send (`$id` set, from `save_post`) that finds nothing
+  A single-product send (`$id` set, from automatic indexing) that finds nothing
   stays quiet, because nobody pressed a button
-- Field changes take effect on the next send. `saveObjects()` replaces
+- Field changes take effect on the next send. `addObject` replaces
   whole records, so a removed field disappears from re-sent records only
 - Image URL is extracted with a regex on `$product->get_image()`:
   `preg_match('/<img(.*)src(.*)=(.*)"(.*)"/U', ...)` followed by
@@ -303,11 +351,11 @@ repository.
 - Price logic in `get_product_type_price()` handles only `simple` (sale and
   regular price getters) and `variable` (min sale, max regular variation
   prices). Other product types get `0`
-- Outcomes are all reported through `admin_notices`: an `AlgoliaException`
-  or `DeserializationException` from `saveObjects()` (the latter extends
-  `\InvalidArgumentException`, not `AlgoliaException`, so it is caught
-  explicitly), a result that `is_acknowledged()` rejects because a batch
-  response has no `taskID`, and the plural-aware `_n()` success message
+- Outcomes are all reported through `admin_notices`: a failed write
+  (`save_objects()` returns `null` for a 4xx, all hosts unreachable, a
+  non-JSON body or an invalid Application ID), a result that
+  `is_acknowledged()` rejects because a batch response has no `taskID`, and
+  the plural-aware `_n()` success message
 
 ## Known quirks (do not "fix" unasked)
 
@@ -372,8 +420,8 @@ one says nothing about the others.
    `@SuppressWarnings("PHPMD.ExitExpression")` on
    `AlgoliaAdminScreens::redirect_legacy_settings_page()`. The maintainer
    approved it, because the `exit` after `wp_safe_redirect()` is required.
-   That `exit;` is also the only uncovered line in the new classes; the
-   tests stub `wp_safe_redirect()` to throw instead.
+   That `exit;` is marked `// @codeCoverageIgnore`, because the tests stub
+   `wp_safe_redirect()` to throw instead of reaching it.
    **Do not add suppressions to make a finding go away without asking the
    maintainer first. Fix the finding instead.** The only suppressions in
    `tests/` are:
@@ -395,17 +443,16 @@ one says nothing about the others.
    comments must end in a full stop, docblocks need a short description, and
    class comments must use `/** */`
 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
-   `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in
-   CI, not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5,
+   `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in CI,
+   not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5 to 8.6,
    production code only (`classes/`, the main plugin file, `uninstall.php`),
-   with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is
-   no baseline; keep it at zero errors. Docblock types are trusted, so a
-   wrong `@param` or `@return` shows up as a real error: fix the docblock to
-   match what the code accepts rather than ignoring the error. Write
-   PHPMD tags as `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes.
-   PHPStan cannot parse the unquoted form, and PHPMD and Codacy accept both.
-   Level 6 currently reports missing array value types; raising the level
-   is the next step
+   with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is no
+   baseline; keep it at zero errors. Docblock types are trusted, so a wrong
+   `@param` or `@return` shows up as a real error: fix the docblock to match
+   what the code accepts rather than ignoring the error. Write PHPMD tags as
+   `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes. PHPStan cannot parse
+   the unquoted form, and PHPMD and Codacy accept both. Level 6 currently
+   reports missing array value types; raising the level is the next step
 
 ## Development Commands
 
@@ -432,16 +479,25 @@ one says nothing about the others.
   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
   shared base class and helpers. Class and file names use WordPress style
   (`Send_Products_Test`) so PHPCS passes without exclusions
-- CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5, **fails
-  below 90% line coverage**, and runs PHP 8.6 as a non-blocking job. The
-  only uncovered lines are the `exit;` direct-access guards
+- CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.6, uploads
+  `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
+  `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
+  targets; the README badge reads from Codecov) and **fails below 90% line
+  coverage**. The code is at 100%; keep it there where practical. The only lines
+  excluded are `exit` calls, which would end PHPUnit itself: each direct-access
+  guard's `exit;` and the one after the legacy-settings redirect carry
+  `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
+  it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
+  for real by including every plugin file in a child PHP process without
+  `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
+  remove the dead code
 - `tests/bootstrap.php` defines `ABSPATH` to point at `tests/fixtures/wordpress/`,
   whose `wp-admin/includes/plugin.php` is deliberately empty. `Test_Case`
   loads the class files once per process, in the main plugin file's order.
   The global `define()`s mean they can never be loaded twice
 - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
   The plugin calls `filter_input()`, `extension_loaded()`,
-  `function_exists()`, `file_exists()` and `version_compare()` unqualified
+  `function_exists()`, `version_compare()` and `phpversion()` unqualified
   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
   versions that delegate to a `Built_In_Functions` instance held in the
   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
@@ -454,14 +510,12 @@ one says nothing about the others.
   in `setUp()`, a later `Functions\expect()` for that function in the test
   is silently ignored, including `->never()`. Record calls in the `when()`
   alias and assert on them instead, or don't stub it in `setUp()`
-- Anything that reaches `SearchClient::create()` lives in
-  `Send_Products_Algolia_Test`, which runs each test in a separate process
-  with a Mockery `alias:` mock created through the global `mock()` helper.
+- Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
+  (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
+  with a queue of responses and records each request, and
+  `posted_records()` decodes the records that were sent.
+  `Batch_Writer_Test` covers the writer itself.
   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
-  error tests. `Uninstall_Test` also runs in a separate
+  error tests. `Uninstall_Test` runs in a separate
   process with `$load_plugin_classes = false`, because `uninstall.php`
   defines `ALGOWOO_DB_OPTION` itself
-- The bundled Algolia client v2.8.0 raises deprecation notices on PHP 8.5
-  (implicitly nullable parameters, `ArrayAccess` return types,
-  `curl_close()`). `ignoreIndirectDeprecations` keeps them from failing the
-  suite, while deprecations in plugin code still fail it

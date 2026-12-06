@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "POT-Creation-Date: 2026-12-05T22:05:19+00:00\n"
-"Project-Id-Version: Algolia WooCommerce Indexer 1.1.1\n"
+"Project-Id-Version: Algolia WooCommerce Indexer 1.1.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-algolia-woo-indexer\n"
 "X-Domain: algolia-woo-indexer\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -395,12 +395,6 @@ msgstr ""
 msgid "Automatic indexing"
 msgstr ""
 
-#. translators: 1: Minimum PHP version, 2: Minimum WordPress version.
-#: classes/class-algolia-woo-indexer.php:173
-#, php-format
-msgid "Please check the server requirements for Algolia Woo Indexer. It requires minimum PHP version %1$s and WordPress version %2$s."
-msgstr ""
-
 #: classes/class-algolia-woo-indexer.php:229
 msgid "WooCommerce plugin must be enabled for Algolia Woo Indexer to work."
 msgstr ""
@@ -455,10 +449,6 @@ msgstr ""
 msgid "Algolia Woo Indexer requires the \"cURL\" PHP extension to be enabled. Please contact your hosting provider."
 msgstr ""
 
-#: classes/class-send-products.php:104
-msgid "The Algolia PHP client is missing. Run \"composer install\" in the plugin directory."
-msgstr ""
-
 #: classes/class-send-products.php:140
 msgid "There are no published products to send yet. Publish a product in WooCommerce, then send again."
 msgstr ""
@@ -495,4 +485,28 @@ msgstr ""
 #: classes/class-verify-nonces.php:99
 #: classes/class-verify-nonces.php:103
 msgid "Error!"
+msgstr ""
+
+#: classes/class-check-requirements.php:69
+msgid "Ask your hosting provider to upgrade PHP."
+msgstr ""
+
+#: classes/class-check-requirements.php:76
+msgid "Update WordPress under Dashboard > Updates."
+msgstr ""
+
+#: classes/class-check-requirements.php:98
+msgid "Update WooCommerce on the Plugins screen."
+msgstr ""
+
+#. translators: 1: Product name such as PHP or WordPress, 2: Minimum version, 3: Version running on the site, 4: How to upgrade.
+#: classes/class-check-requirements.php:124
+#, php-format
+msgid "Algolia Woo Indexer requires %1$s %2$s or newer, but this site runs %1$s %3$s, which is not supported. %4$s"
+msgstr ""
+
+#. translators: 1: Product name such as PHP or WordPress, 2: Minimum version, 3: Version running on the site, 4: How to upgrade.
+#: classes/class-check-requirements.php:138
+#, php-format
+msgid "Algolia Woo Indexer requires %1$s %2$s or newer, but this site runs %1$s %3$s. It may keep working, but it is not tested on this version. %4$s"
 msgstr ""

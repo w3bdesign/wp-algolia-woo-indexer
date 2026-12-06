@@ -14,7 +14,7 @@ use Algowoo\Algolia_Check_Requirements;
  * Abort if this file is called directly
  */
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
 /**
@@ -47,7 +47,7 @@ define( 'ALGOLIA_API_KEY', '_admin_api_key' );
 // Field keys the user unchecked on the Indexed Fields page. Missing or empty means every field is sent.
 define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
 
-if ( ! class_exists( 'Algolia_Send_Products' ) ) {
+if ( ! class_exists( Algolia_Send_Products::class ) ) {
 	/**
 	 * Algolia WooIndexer main class
 	 *
@@ -57,13 +57,6 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 
 		const PLUGIN_NAME      = 'Algolia Woo Indexer';
 		const PLUGIN_TRANSIENT = 'algowoo-plugin-notice';
-
-		/**
-		 * The Algolia instance
-		 *
-		 * @var \Algolia\AlgoliaSearch\Api\SearchClient|null
-		 */
-		private static $algolia = null;
 
 		/**
 		 * Get sale price or regular price based on product type
@@ -95,18 +88,10 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		 *
 		 * @SuppressWarnings("PHPMD.StaticAccess")
 		 *
-		 * @param int|string|null $id ID of a single product to send, or '' to send all published products.
+		 * @param int|string|int[]|null $id ID of a product, a list of IDs, or '' to send all published products.
 		 * @return void
 		 */
 		public static function send_products_to_algolia( $id = '' ) {
-			if ( ! self::load_composer_autoloader() ) {
-				Algolia_Check_Requirements::queue_admin_notice(
-					__( 'The Algolia PHP client is missing. Run "composer install" in the plugin directory.', 'algolia-woo-indexer' )
-				);
-
-				return;
-			}
-
 			$algolia_application_id = self::get_setting( ALGOLIA_APP_ID );
 			$algolia_api_key        = self::get_setting( ALGOLIA_API_KEY );
 			$algolia_index_name     = self::get_setting( INDEX_NAME );
@@ -115,8 +100,6 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
 				return;
 			}
-
-			self::$algolia = \Algolia\AlgoliaSearch\Api\SearchClient::create( $algolia_application_id, $algolia_api_key );
 
 			/**
 			 * Fetch the published products from WooCommerce
@@ -151,7 +134,7 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 			$records = self::build_records( $products, new AlgoliaRecordFilter() );
 			wp_reset_postdata();
 
-			$result = self::save_records( self::$algolia, $algolia_index_name, $records );
+			$result = self::save_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $records );
 
 			// save_records() has already queued an error notice.
 			if ( null === $result ) {
@@ -170,25 +153,6 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		}
 
 		/**
-		 * Load the Composer autoloader that provides the Algolia client.
-		 *
-		 * @return bool True when the autoloader exists and was loaded.
-		 */
-		private static function load_composer_autoloader() {
-			// Remove "classes" from the directory to get the plugin root.
-			$base_plugin_directory = str_replace( 'classes', '', __DIR__ );
-			$autoloader            = $base_plugin_directory . '/vendor/autoload.php';
-
-			if ( ! file_exists( $autoloader ) ) {
-				return false;
-			}
-
-			require_once $autoloader;
-
-			return true;
-		}
-
-		/**
 		 * Read a connection setting, falling back to the placeholder when it is not a string.
 		 *
 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
@@ -201,18 +165,18 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		}
 
 		/**
-		 * Build the wc_get_products() arguments for one product or for all of them.
+		 * Build the wc_get_products() arguments for some products or for all of them.
 		 *
 		 * Limit => -1 means every published product is fetched.
 		 *
-		 * @param int|string|null $product_id ID of a single product, or '' or null for all products.
+		 * @param int|string|int[]|null $product_id ID of a product, a list of IDs, or '' or null for all products.
 		 * @return array<string, mixed>
 		 */
 		private static function build_query_arguments( $product_id ) {
 			if ( isset( $product_id ) && '' !== $product_id ) {
 				return array(
 					'status'   => 'publish',
-					'include'  => array( $product_id ),
+					'include'  => (array) $product_id,
 					'paginate' => false,
 				);
 			}
@@ -290,15 +254,15 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 		 * Access is validated through the write itself, so the key needs no key or
 		 * index listing permissions.
 		 *
-		 * @param \Algolia\AlgoliaSearch\Api\SearchClient $client     Client to write with.
-		 * @param string                                  $index_name Index to write to.
-		 * @param array<int, array<string, mixed>>        $records    Records to save.
-		 * @return array<int, mixed>|null One response per batch, or null when the client threw an exception.
+		 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
+		 * @param string                           $index_name Index to write to.
+		 * @param array<int, array<string, mixed>> $records    Records to save.
+		 * @return array<int, mixed>|null One response per batch, or null when Algolia refused or could not be reached.
 		 */
-		private static function save_records( $client, $index_name, $records ) {
-			try {
-				return $client->saveObjects( $index_name, $records );
-			} catch ( \Algolia\AlgoliaSearch\Exceptions\AlgoliaException | \Algolia\AlgoliaSearch\Exceptions\DeserializationException $error ) {
+		private static function save_records( AlgoliaBatchWriter $writer, $index_name, $records ) {
+			$responses = $writer->save_objects( $index_name, $records );
+
+			if ( null === $responses ) {
 				add_action(
 					'admin_notices',
 					function () {
@@ -307,32 +271,29 @@ if ( ! class_exists( 'Algolia_Send_Products' ) ) {
 							</div>';
 					}
 				);
-
-				return null;
 			}
+
+			return $responses;
 		}
 
 		/**
 		 * Check that Algolia acknowledged every batch with a task ID.
 		 *
-		 * The v4 client returns one decoded response per batch, and an empty body
+		 * The writer returns one decoded response per batch, and an empty body
 		 * decodes to null, so a missing taskID means the write was not confirmed.
 		 *
-		 * @param mixed $responses Return value of SearchClient::saveObjects().
+		 * @param array<int, mixed> $responses Return value of AlgoliaBatchWriter::save_objects().
 		 * @return bool True when there is at least one batch and each has a taskID.
 		 */
-		private static function is_acknowledged( $responses ) {
-			if ( ! is_array( $responses ) || array() === $responses ) {
-				return false;
-			}
-
-			foreach ( $responses as $response ) {
-				if ( ! is_array( $response ) || ! isset( $response['taskID'] ) ) {
-					return false;
+		private static function is_acknowledged( array $responses ) {
+			$unacknowledged = array_filter(
+				$responses,
+				static function ( $response ) {
+					return ! is_array( $response ) || ! isset( $response['taskID'] );
 				}
-			}
+			);
 
-			return true;
+			return array() !== $responses && array() === $unacknowledged;
 		}
 
 		/**

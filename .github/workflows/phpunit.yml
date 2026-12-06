@@ -18,18 +18,15 @@ jobs:
   phpunit:
     name: PHPUnit (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
-    # PHP 8.6 is not yet the minimum version, so a failure there is reported but does not block.
+    # Add a newer PHP here with experimental: true to report failures without blocking.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - php: "8.5"
+          - php: "8.6"
             experimental: false
             coverage: true
-          - php: "8.6"
-            experimental: true
-            coverage: false
 
     steps:
       - name: Checkout code
@@ -46,7 +43,7 @@ jobs:
           tools: composer
 
       # composer.lock is not committed, so dependencies resolve fresh on each run.
-      # The platform config in composer.json pins resolution to PHP 8.5.
+      # The platform config in composer.json pins resolution to PHP 8.6.
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 
@@ -57,6 +54,19 @@ jobs:
       - name: Run PHPUnit with coverage
         if: ${{ matrix.coverage }}
         run: vendor/bin/phpunit --colors=always --coverage-text --coverage-clover=build/coverage/clover.xml
+
+      # Runs before the coverage gate so Codecov also sees a drop below the minimum.
+      # Needs the CODECOV_TOKEN repository secret; pull requests from forks
+      # have no secrets and upload tokenless, which Codecov allows for public repos.
+      - name: Upload coverage to Codecov
+        if: ${{ matrix.coverage }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: build/coverage/clover.xml
+          disable_search: true
+          flags: phpunit
+          fail_ci_if_error: false
 
       - name: Enforce minimum line coverage
         if: ${{ matrix.coverage }}

@@ -1,11 +1,13 @@
 === Algolia Woo Indexer ===
 Contributors: Daniel F
 Tags: algolia, woocommerce, search, algolia search, algolia indexing
-Requires at least: 7.1
+Requires at least: 7.0
 Requires PHP: 8.5
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
+
+Send your WooCommerce products to an Algolia index with the WordPress HTTP API, and choose which product fields are indexed.
 
 
 == Description ==
@@ -18,11 +20,19 @@ The plugin has its own "Algolia Woo Indexer" menu in the admin sidebar, just bel
 * Indexed Fields: choose which fields are sent for each product, including global WooCommerce attributes such as Color and Size. Everything is sent by default
 
 
+== External services ==
+This plugin connects to Algolia (https://www.algolia.com/), a hosted search service, using the Application ID and API keys you enter. Nothing is sent until you have saved them.
+
+* Product upload: when you press "Send products to Algolia", or when a product is published or updated with automatic indexing switched on, the plugin sends each published product's ID and the fields enabled on the Indexed Fields page (by default name, image URL, short description, regular and sale price, on-sale flag and global attributes) to `{Application ID}.algolia.net`, or to its `algolianet.com` fallback hosts if that host cannot be reached, authenticated with the Write API Key.
+* Connection check: each time an administrator opens the plugin's Settings page with all settings filled in, the plugin sends one empty search request, authenticated with the Search API Key, to `{Application ID}.algolia.net`. It sends no product or customer data.
+
+No customer or order data is sent. Algolia terms of service: https://www.algolia.com/policies/terms - Algolia privacy policy: https://www.algolia.com/policies/privacy
+
+
 == Installation ==
-* Download `algolia-woo-indexer.zip` from the Assets of the latest GitHub release (not the "Source code" zip, which does not include the bundled Algolia PHP client)
+* Download `algolia-woo-indexer.zip` from the Assets of the latest GitHub release
 * Login as Admin
 * Upload the zip under Plugins > Add New Plugin > Upload Plugin, or extract it into the `/wp-content/plugins/` directory of your application
-* If installing from a git clone instead, run `composer install --no-dev` in the plugin directory first
 * Activate the plugin through the 'Plugins' menu in WordPress
 * Login to Algolia and go to "API keys"
 * Copy the built-in Search API Key for connection checks
@@ -64,6 +74,16 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 == Changelog ==
 
+= 1.1.2 =
+* Send products to Algolia with the WordPress HTTP API instead of the Algolia PHP client. The plugin no longer bundles a vendor/ folder, so the zip is small enough for the default 2 MB upload limit and cannot clash with other plugins that ship their own Algolia or Guzzle libraries
+* Retry on Algolia's fallback hosts when the main host cannot be reached
+* Fix automatic indexing for products created or changed through the WooCommerce REST API, WP-CLI, imports or code. They were never sent, because indexing ran before WooCommerce had finished saving the product. Price and stock changes made that way are now sent too
+* Send automatically indexed products once per page load, in one request, instead of once per save. Saving a product in the admin used to send it twice, and bulk edits sent one request per product
+* Do not send products while any setting still holds the "Change me" placeholder, which previously sent them to an index called "Change me"
+* Check the PHP, WordPress and extension requirements on admin pages only, after translations have loaded
+* Built for PHP 8.6 and WordPress 7.1. Sites on PHP 8.5 or WordPress 7.0 can still install it
+* Show a warning on PHP 8.5, WordPress 7.0 and WooCommerce 11.1 to 11.2.0, and an error on anything older. Each notice names the version found and how to upgrade
+
 = 1.1.1 =
 * Ship an installable `algolia-woo-indexer.zip` with every GitHub release that bundles the Algolia PHP client, fixing the "The Algolia PHP client is missing" error when installing from a release
 * Clarify the installation steps: use the release zip, not the "Source code" zip
@@ -101,6 +121,9 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 
 == Upgrade Notice ==
+= 1.1.2 =
+Built for PHP 8.6 and WordPress 7.1. Sites on PHP 8.5, WordPress 7.0 or WooCommerce 11.1 can still install and use it, with a warning; older versions get an error notice. Products are now sent without the bundled Algolia PHP client, which makes the plugin zip much smaller. No settings change.
+
 = 1.1.1 =
 Install from `algolia-woo-indexer.zip` in the release assets. It includes the Algolia PHP client, so sending products no longer fails with "The Algolia PHP client is missing". No settings change.
 
@@ -117,6 +140,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 == Version history ==
 
+1.1.2 - Send products with the WordPress HTTP API; no bundled vendor/ folder
 1.1.1 - Release zip bundles the Algolia PHP client
 1.1.0 - Choose which fields are sent, attribute indexing, own admin menu and a getting-started checklist
 1.0.9 - Restricted Write API Key support and WooCommerce feature compatibility declarations

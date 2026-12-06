@@ -8,18 +8,18 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\Algolia_Send_Products;
+use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Test_Case;
+use ArrayObject;
 use Brain\Monkey\Functions;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Covers the attributes object and the excluded fields in the saved records.
  *
- * Like Send_Products_Algolia_Test, every test replaces SearchClient with a
- * Mockery alias, so each one runs in its own process.
+ * Requests to Algolia are faked with Fakes_Algolia_Http, which records the
+ * posted records.
  *
  * PHPMD suppression: the plugin's API is static, so it has to be called
  * statically until the production code is refactored.
@@ -27,9 +27,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
 #[CoversClass( Algolia_Send_Products::class )]
-#[RunTestsInSeparateProcesses]
-#[PreserveGlobalState( false )]
 final class Send_Products_Fields_Test extends Test_Case {
+
+	use Fakes_Algolia_Http;
 
 	/**
 	 * Full name of the excluded fields option.
@@ -37,11 +37,11 @@ final class Send_Products_Fields_Test extends Test_Case {
 	private const EXCLUDED_OPTION = '_algolia_woo_indexer_excluded_fields';
 
 	/**
-	 * Records passed to saveObjects(), one list per call.
+	 * Batch requests posted to Algolia, recorded by Fakes_Algolia_Http.
 	 *
-	 * @var array<int, array<int, array<string, mixed>>>
+	 * @var ArrayObject
 	 */
-	private $saved = array();
+	private $requests;
 
 	/**
 	 * Names of every option read through get_option().
@@ -51,23 +51,14 @@ final class Send_Products_Fields_Test extends Test_Case {
 	private $option_reads = array();
 
 	/**
-	 * Replace the Algolia client with one that records the saved records.
+	 * Fake Algolia so that every batch is accepted and recorded.
 	 *
 	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
 
-		$client = mock();
-		$client->shouldReceive( 'saveObjects' )->andReturnUsing(
-			function ( ...$args ) {
-				$this->saved[] = $args[1];
-				return array( array( 'taskID' => 1 ) );
-			}
-		);
-		mock( 'alias:Algolia\AlgoliaSearch\Api\SearchClient' )
-			->shouldReceive( 'create' )
-			->andReturn( $client );
+		$this->requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
 		Functions\when( 'wp_reset_postdata' )->justReturn( null );
 	}
@@ -174,7 +165,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 
 		Algolia_Send_Products::send_products_to_algolia();
 
-		self::assertSame( array( array( self::full_record( 5 ) ) ), $this->saved );
+		self::assertSame( array( array( self::full_record( 5 ) ) ), self::posted_records( $this->requests ) );
 	}
 
 	/**
@@ -190,7 +181,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 
 		$expected = self::full_record( 5 );
 		unset( $expected['short_description'] );
-		self::assertSame( array( array( $expected ) ), $this->saved );
+		self::assertSame( array( array( $expected ) ), self::posted_records( $this->requests ) );
 	}
 
 	/**
@@ -217,7 +208,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 			'color' => array( 'Blue', 'Red' ),
 			'size'  => array( 'S', 'M' ),
 		);
-		self::assertSame( array( array( $expected ) ), $this->saved );
+		self::assertSame( array( array( $expected ) ), self::posted_records( $this->requests ) );
 	}
 
 	/**
@@ -232,7 +223,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 
 		Algolia_Send_Products::send_products_to_algolia();
 
-		self::assertSame( array( 'color' => array( 'Blue', 'Red' ) ), $this->saved[0][0]['attributes'] );
+		self::assertSame( array( 'color' => array( 'Blue', 'Red' ) ), self::posted_records( $this->requests )[0][0]['attributes'] );
 	}
 
 	/**
@@ -247,8 +238,8 @@ final class Send_Products_Fields_Test extends Test_Case {
 		Algolia_Send_Products::send_products_to_algolia();
 
 		self::assertSame( array( self::EXCLUDED_OPTION ), array_values( array_intersect( $this->option_reads, array( self::EXCLUDED_OPTION ) ) ) );
-		self::assertCount( 2, $this->saved[0] );
-		self::assertArrayNotHasKey( 'on_sale', $this->saved[0][1] );
+		self::assertCount( 2, self::posted_records( $this->requests )[0] );
+		self::assertArrayNotHasKey( 'on_sale', self::posted_records( $this->requests )[0][1] );
 	}
 
 	/**
@@ -264,6 +255,6 @@ final class Send_Products_Fields_Test extends Test_Case {
 		Algolia_Send_Products::send_products_to_algolia( 42 );
 
 		self::assertCount( 0, $notices );
-		self::assertSame( array(), $this->saved );
+		self::assertSame( array(), self::posted_records( $this->requests ) );
 	}
 }
