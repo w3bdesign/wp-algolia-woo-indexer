@@ -587,7 +587,26 @@ one says nothing about the others.
   bare `vendor/bin/phpcs` errors; pass a path (`vendor/bin/phpcs .`)
 - Fix coding standards: `composer phpcbf`. `phpcs-autofix.yml` also
   applies automatic fixes in CI
-- Run PHPMD: `composer phpmd`
+- Run PHPMD: `composer phpmd`. **It analyses each file separately, as
+  Codacy does.** Analysed together, PHPMD resolves class names across files
+  and reports lower values; analysed alone, an unqualified class name in a
+  docblock (`@var AlgoliaSettingsPage`) counts as a separate dependency, so
+  `CouplingBetweenObjects` (maximum 13) fired on Codacy but not locally. In a
+  class with many dependencies, write docblock types fully qualified
+  (`@var \Algowoo\AlgoliaSettingsPage`), as `class-algolia-woo-indexer.php`
+  does
+- Check SonarCloud's rules before pushing: `composer sonar`
+  (`bin/sonar-check.php`). SonarCloud only analyses pushed code, so this
+  approximates the three rules that have fired on this project: `php:S1142`
+  (more than 3 `return`s in a function), `php:S1192` (a string literal of 5+
+  characters repeated 3+ times in one file) and `php:S1848` (`new X();` as a
+  statement, object unused). The rules follow their implementations in
+  SonarSource/sonar-php, including the exceptions: array keys, arguments of
+  translation functions, PHPUnit test cases, identifier-like literals and
+  HTML fragments do not count for `S1192`. It was checked against
+  SonarCloud's own history and reproduced every finding of PR #284 and
+  #286. It knows only these three rules, so SonarCloud can still report
+  others; read them from the API below after a push
 - Run PHPStan: `composer phpstan`
 - **Lint Markdown yourself after changing any `.md` file, before handing
   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not

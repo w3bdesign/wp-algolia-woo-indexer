@@ -43,56 +43,56 @@ final class AlgoliaWooIndexer {
 	/**
 	 * The Settings page: its sections, saving and rendering.
 	 *
-	 * @var AlgoliaSettingsPage
+	 * @var \Algowoo\AlgoliaSettingsPage
 	 */
 	private $settings_page;
 
 	/**
 	 * The Indexed Fields page: its saving and rendering.
 	 *
-	 * @var AlgoliaIndexedFieldsPage
+	 * @var \Algowoo\AlgoliaIndexedFieldsPage
 	 */
 	private $fields_page;
 
 	/**
 	 * Admin-screen helpers shared by the hooks registered in admin.
 	 *
-	 * @var AlgoliaAdminScreens
+	 * @var \Algowoo\AlgoliaAdminScreens
 	 */
 	private $screens;
 
 	/**
 	 * The background "send all", started by the Send products form.
 	 *
-	 * @var AlgoliaFullSend
+	 * @var \Algowoo\AlgoliaFullSend
 	 */
 	private $full_send;
 
 	/**
 	 * The queue of changed products for automatic indexing.
 	 *
-	 * @var AlgoliaAutoSendQueue
+	 * @var \Algowoo\AlgoliaAutoSendQueue
 	 */
 	private $auto_send;
 
 	/**
 	 * Requirement checks and admin notices.
 	 *
-	 * @var AlgoliaRequirements
+	 * @var \Algowoo\AlgoliaRequirements
 	 */
 	private $requirements;
 
 	/**
 	 * Nonce and capability checks for the plugin's forms.
 	 *
-	 * @var AlgoliaNonces
+	 * @var \Algowoo\AlgoliaNonces
 	 */
 	private $nonces;
 
 	/**
 	 * Build the plugin's services. Nothing is hooked until register() is called.
 	 *
-	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
+	 * @param \Algowoo\AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
 	 * @return void
 	 */
 	public function __construct( ?AlgoliaConnectionStatus $connection_status = null ) {
