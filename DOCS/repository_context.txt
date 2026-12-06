@@ -8090,19 +8090,6 @@ uninstall.php
 62: }
 ````
 
-## File: phpmd.baseline.xml
-````xml
-1: <?xml version="1.0"?>
-2: <phpmd-baseline>
-3:   <violation rule="PHPMD\Rule\CleanCode\StaticAccess" file="classes/class-algolia-settings-fields.php"/>
-4:   <violation rule="PHPMD\Rule\Controversial\Superglobals" file="classes/class-check-requirements.php" method="algolia_wp_version_check"/>
-5:   <violation rule="PHPMD\Rule\Naming\ShortVariable" file="classes/class-send-products.php"/>
-6:   <violation rule="PHPMD\Rule\CyclomaticComplexity" file="classes/class-send-products.php" method="send_products_to_algolia"/>
-7:   <violation rule="PHPMD\Rule\Design\NPathComplexity" file="classes/class-send-products.php" method="send_products_to_algolia"/>
-8:   <violation rule="PHPMD\Rule\Design\ExcessiveMethodLength" file="classes/class-send-products.php" method="send_products_to_algolia"/>
-9: </phpmd-baseline>
-````
-
 ## File: phpstan.neon.dist
 ````
  1: parameters:
@@ -8570,6 +8557,16 @@ uninstall.php
 16: </ruleset>
 ````
 
+## File: phpmd.baseline.xml
+````xml
+1: <?xml version="1.0"?>
+2: <phpmd-baseline>
+3:   <violation rule="PHPMD\Rule\CleanCode\StaticAccess" file="classes/class-algolia-settings-fields.php"/>
+4:   <violation rule="PHPMD\Rule\Controversial\Superglobals" file="classes/class-check-requirements.php" method="algolia_wp_version_check"/>
+5:   <violation rule="PHPMD\Rule\Naming\ShortVariable" file="classes/class-send-products.php"/>
+6: </phpmd-baseline>
+````
+
 ## File: .github/workflows/phpunit.yml
 ````yaml
  1: name: PHPUnit
@@ -8988,6 +8985,224 @@ uninstall.php
 279: 		<?php
 280: 	}
 281: }
+````
+
+## File: classes/class-algolia-woo-indexer.php
+````php
+  1: <?php
+  2: /**
+  3:  * Main Algolia Woo Indexer class
+  4:  * Called from main plugin file algolia-woo-indexer.php
+  5:  *
+  6:  * @package algolia-woo-indexer
+  7:  */
+  8: namespace Algowoo;
+  9: /**
+ 10:  * Abort if this file is called directly
+ 11:  */
+ 12: if ( ! defined( 'ABSPATH' ) ) {
+ 13: 	exit; // @codeCoverageIgnore
+ 14: }
+ 15: /**
+ 16:  * Include plugin file if function is_plugin_active does not exist
+ 17:  */
+ 18: if ( ! function_exists( 'is_plugin_active' ) ) {
+ 19: 	require_once ABSPATH . '/wp-admin/includes/plugin.php';
+ 20: }
+ 21: if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
+ 22: 	/**
+ 23: 	 * Algolia WooIndexer main class
+ 24: 	 *
+ 25: 	 * @todo Rename class "Algolia_Woo_Indexer" to match the regular expression ^[A-Z][a-zA-Z0-9]*$.
+ 26: 	 */
+ 27: 	class Algolia_Woo_Indexer {
+ 28: 		/**
+ 29: 		 * Class instance
+ 30: 		 *
+ 31: 		 * @var Algolia_Woo_Indexer|null
+ 32: 		 */
+ 33: 		private static $instance;
+ 34: 		/**
+ 35: 		 * Hook suffixes returned when the plugin's admin pages were registered.
+ 36: 		 *
+ 37: 		 * Keyed by 'settings' and 'fields'. The suffix of a sub-page depends on the
+ 38: 		 * translated menu title, so the values WordPress returns are kept here.
+ 39: 		 *
+ 40: 		 * @var array<string, string>
+ 41: 		 */
+ 42: 		private $page_hooks = array();
+ 43: 		/**
+ 44: 		 * The Settings page: its sections, saving and rendering.
+ 45: 		 *
+ 46: 		 * @var AlgoliaSettingsPage
+ 47: 		 */
+ 48: 		private $settings_page;
+ 49: 		/**
+ 50: 		 * The Indexed Fields page: its saving and rendering.
+ 51: 		 *
+ 52: 		 * @var AlgoliaIndexedFieldsPage
+ 53: 		 */
+ 54: 		private $fields_page;
+ 55: 		/**
+ 56: 		 * Admin-screen helpers shared by the hooks registered in admin.
+ 57: 		 *
+ 58: 		 * @var AlgoliaAdminScreens
+ 59: 		 */
+ 60: 		private $screens;
+ 61: 		/**
+ 62: 		 * Class constructor
+ 63: 		 *
+ 64: 		 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
+ 65: 		 * @return void
+ 66: 		 */
+ 67: 		public function __construct( ?AlgoliaConnectionStatus $connection_status = null ) {
+ 68: 			$this->screens       = new AlgoliaAdminScreens();
+ 69: 			$this->settings_page = new AlgoliaSettingsPage( $connection_status, $this->screens );
+ 70: 			$this->fields_page   = new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection(), $this->screens );
+ 71: 			$this->init();
+ 72: 		}
+ 73: 		/**
+ 74: 		 * Register the hooks that run on every request, then the admin-only ones.
+ 75: 		 *
+ 76: 		 * @return void
+ 77: 		 */
+ 78: 		private function init() {
+ 79: 			add_action( 'plugins_loaded', array( $this, 'load_textdomain' ) );
+ 80: 			/**
+ 81: 			 * Automatic indexing is registered outside of is_admin() so that products
+ 82: 			 * saved through the REST API, WP-CLI, imports or code are also indexed.
+ 83: 			 */
+ 84: 			( new AlgoliaAutoSendQueue() )->register();
+ 85: 			/**
+ 86: 			 * Register the excluded fields option outside of is_admin() so that its
+ 87: 			 * sanitize callback also runs for WP-CLI and any other code that writes it.
+ 88: 			 */
+ 89: 			add_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) );
+ 90: 			if ( is_admin() ) {
+ 91: 				$this->register_admin_hooks();
+ 92: 			}
+ 93: 		}
+ 94: 		/**
+ 95: 		 * Register the admin menu, assets, form handlers and requirement notices.
+ 96: 		 *
+ 97: 		 * @return void
+ 98: 		 */
+ 99: 		private function register_admin_hooks() {
+100: 			add_action( 'admin_menu', array( $this, 'admin_menu' ) );
+101: 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_styles' ) );
+102: 			add_action( 'admin_init', array( $this->settings_page, 'register_sections' ) );
+103: 			add_action( 'admin_init', array( $this->settings_page, 'save_settings' ) );
+104: 			add_action( 'admin_init', array( $this, 'maybe_send_products' ) );
+105: 			add_action( 'admin_init', array( $this->fields_page, 'handle_submission' ) );
+106: 			/**
+107: 			 * The requirement checks translate their notices, so they run on admin_init,
+108: 			 * after load_textdomain() on plugins_loaded, rather than while this file loads.
+109: 			 * WooCommerce also loads after this plugin, so its version can only be read then.
+110: 			 */
+111: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) );
+112: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) );
+113: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) );
+114: 			/**
+115: 			 * WordPress still serves the old options-general.php URL and fires this load
+116: 			 * hook for both URLs; the redirect tells them apart with $pagenow.
+117: 			 */
+118: 			add_action( 'load-toplevel_page_' . AlgoliaAdminScreens::SETTINGS_SLUG, array( $this->screens, 'redirect_legacy_settings_page' ) );
+119: 			add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/algolia-woo-indexer.php' ), array( $this->screens, 'add_settings_action_link' ) );
+120: 			if ( ! is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
+121: 				add_action(
+122: 					'admin_notices',
+123: 					function () {
+124: 						echo '<div class="error notice">
+125: 							  <p>' . esc_html__( 'WooCommerce plugin must be enabled for Algolia Woo Indexer to work.', 'algolia-woo-indexer' ) . '</p>
+126: 							</div>';
+127: 					}
+128: 				);
+129: 			}
+130: 		}
+131: 		/**
+132: 		 * Check if we are going to send products by verifying send products nonce
+133: 		 *
+134: 		 * The nonce verifier and the sender are static, so they have to be reached
+135: 		 * statically.
+136: 		 *
+137: 		 * @SuppressWarnings("PHPMD.StaticAccess")
+138: 		 *
+139: 		 * @return void
+140: 		 */
+141: 		public function maybe_send_products() {
+142: 			if ( true === Algolia_Verify_Nonces::verify_send_products_nonce() ) {
+143: 				Algolia_Send_Products::send_products_to_algolia();
+144: 			}
+145: 		}
+146: 		/**
+147: 		 * Load text domain for translations
+148: 		 *
+149: 		 * The languages directory sits in the plugin root, one level above this class file.
+150: 		 *
+151: 		 * @return void
+152: 		 */
+153: 		public function load_textdomain() {
+154: 			load_plugin_textdomain( 'algolia-woo-indexer', false, basename( dirname( __DIR__ ) ) . '/languages/' );
+155: 		}
+156: 		/**
+157: 		 * Add the top-level menu with its Settings and Indexed Fields sub-pages
+158: 		 *
+159: 		 * @return void
+160: 		 */
+161: 		public function admin_menu() {
+162: 			/**
+163: 			 * Page titles are escaped by WordPress when it prints the <title> tag, so
+164: 			 * they are passed unescaped. Menu titles are printed as they are, so they
+165: 			 * stay escaped.
+166: 			 */
+167: 			$this->page_hooks['settings'] = (string) add_menu_page(
+168: 				__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
+169: 				esc_html__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
+170: 				'manage_options',
+171: 				AlgoliaAdminScreens::SETTINGS_SLUG,
+172: 				array( $this->settings_page, 'render' ),
+173: 				'dashicons-search',
+174: 				56
+175: 			);
+176: 			add_submenu_page(
+177: 				AlgoliaAdminScreens::SETTINGS_SLUG,
+178: 				__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ),
+179: 				esc_html__( 'Settings', 'algolia-woo-indexer' ),
+180: 				'manage_options',
+181: 				AlgoliaAdminScreens::SETTINGS_SLUG,
+182: 				array( $this->settings_page, 'render' )
+183: 			);
+184: 			$this->page_hooks['fields'] = (string) add_submenu_page(
+185: 				AlgoliaAdminScreens::SETTINGS_SLUG,
+186: 				__( 'Indexed Fields', 'algolia-woo-indexer' ),
+187: 				esc_html__( 'Indexed Fields', 'algolia-woo-indexer' ),
+188: 				'manage_options',
+189: 				AlgoliaAdminScreens::FIELDS_SLUG,
+190: 				array( $this->fields_page, 'render' )
+191: 			);
+192: 		}
+193: 		/**
+194: 		 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
+195: 		 *
+196: 		 * @param string $hook_suffix Current admin page hook.
+197: 		 * @return void
+198: 		 */
+199: 		public function enqueue_settings_styles( $hook_suffix ) {
+200: 			$this->screens->enqueue_assets( $hook_suffix, $this->page_hooks );
+201: 		}
+202: 		/**
+203: 		 * Get active object instance
+204: 		 *
+205: 		 * @return Algolia_Woo_Indexer
+206: 		 */
+207: 		public static function get_instance() {
+208: 			if ( ! self::$instance ) {
+209: 				self::$instance = new Algolia_Woo_Indexer();
+210: 			}
+211: 			return self::$instance;
+212: 		}
+213: 	}
+214: }
 ````
 
 ## File: tests/Unit/Indexer_Admin_Page_Test.php
@@ -9482,224 +9697,6 @@ uninstall.php
 95: 		self::assertSame( $expected, Algolia_Check_Requirements::algolia_wp_version_check() );
 96: 	}
 97: }
-````
-
-## File: classes/class-algolia-woo-indexer.php
-````php
-  1: <?php
-  2: /**
-  3:  * Main Algolia Woo Indexer class
-  4:  * Called from main plugin file algolia-woo-indexer.php
-  5:  *
-  6:  * @package algolia-woo-indexer
-  7:  */
-  8: namespace Algowoo;
-  9: /**
- 10:  * Abort if this file is called directly
- 11:  */
- 12: if ( ! defined( 'ABSPATH' ) ) {
- 13: 	exit; // @codeCoverageIgnore
- 14: }
- 15: /**
- 16:  * Include plugin file if function is_plugin_active does not exist
- 17:  */
- 18: if ( ! function_exists( 'is_plugin_active' ) ) {
- 19: 	require_once ABSPATH . '/wp-admin/includes/plugin.php';
- 20: }
- 21: if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
- 22: 	/**
- 23: 	 * Algolia WooIndexer main class
- 24: 	 *
- 25: 	 * @todo Rename class "Algolia_Woo_Indexer" to match the regular expression ^[A-Z][a-zA-Z0-9]*$.
- 26: 	 */
- 27: 	class Algolia_Woo_Indexer {
- 28: 		/**
- 29: 		 * Class instance
- 30: 		 *
- 31: 		 * @var Algolia_Woo_Indexer|null
- 32: 		 */
- 33: 		private static $instance;
- 34: 		/**
- 35: 		 * Hook suffixes returned when the plugin's admin pages were registered.
- 36: 		 *
- 37: 		 * Keyed by 'settings' and 'fields'. The suffix of a sub-page depends on the
- 38: 		 * translated menu title, so the values WordPress returns are kept here.
- 39: 		 *
- 40: 		 * @var array<string, string>
- 41: 		 */
- 42: 		private $page_hooks = array();
- 43: 		/**
- 44: 		 * The Settings page: its sections, saving and rendering.
- 45: 		 *
- 46: 		 * @var AlgoliaSettingsPage
- 47: 		 */
- 48: 		private $settings_page;
- 49: 		/**
- 50: 		 * The Indexed Fields page: its saving and rendering.
- 51: 		 *
- 52: 		 * @var AlgoliaIndexedFieldsPage
- 53: 		 */
- 54: 		private $fields_page;
- 55: 		/**
- 56: 		 * Admin-screen helpers shared by the hooks registered in admin.
- 57: 		 *
- 58: 		 * @var AlgoliaAdminScreens
- 59: 		 */
- 60: 		private $screens;
- 61: 		/**
- 62: 		 * Class constructor
- 63: 		 *
- 64: 		 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
- 65: 		 * @return void
- 66: 		 */
- 67: 		public function __construct( ?AlgoliaConnectionStatus $connection_status = null ) {
- 68: 			$this->screens       = new AlgoliaAdminScreens();
- 69: 			$this->settings_page = new AlgoliaSettingsPage( $connection_status, $this->screens );
- 70: 			$this->fields_page   = new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection(), $this->screens );
- 71: 			$this->init();
- 72: 		}
- 73: 		/**
- 74: 		 * Register the hooks that run on every request, then the admin-only ones.
- 75: 		 *
- 76: 		 * @return void
- 77: 		 */
- 78: 		private function init() {
- 79: 			add_action( 'plugins_loaded', array( $this, 'load_textdomain' ) );
- 80: 			/**
- 81: 			 * Automatic indexing is registered outside of is_admin() so that products
- 82: 			 * saved through the REST API, WP-CLI, imports or code are also indexed.
- 83: 			 */
- 84: 			( new AlgoliaAutoSendQueue() )->register();
- 85: 			/**
- 86: 			 * Register the excluded fields option outside of is_admin() so that its
- 87: 			 * sanitize callback also runs for WP-CLI and any other code that writes it.
- 88: 			 */
- 89: 			add_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) );
- 90: 			if ( is_admin() ) {
- 91: 				$this->register_admin_hooks();
- 92: 			}
- 93: 		}
- 94: 		/**
- 95: 		 * Register the admin menu, assets, form handlers and requirement notices.
- 96: 		 *
- 97: 		 * @return void
- 98: 		 */
- 99: 		private function register_admin_hooks() {
-100: 			add_action( 'admin_menu', array( $this, 'admin_menu' ) );
-101: 			add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_styles' ) );
-102: 			add_action( 'admin_init', array( $this->settings_page, 'register_sections' ) );
-103: 			add_action( 'admin_init', array( $this->settings_page, 'save_settings' ) );
-104: 			add_action( 'admin_init', array( $this, 'maybe_send_products' ) );
-105: 			add_action( 'admin_init', array( $this->fields_page, 'handle_submission' ) );
-106: 			/**
-107: 			 * The requirement checks translate their notices, so they run on admin_init,
-108: 			 * after load_textdomain() on plugins_loaded, rather than while this file loads.
-109: 			 * WooCommerce also loads after this plugin, so its version can only be read then.
-110: 			 */
-111: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) );
-112: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) );
-113: 			add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) );
-114: 			/**
-115: 			 * WordPress still serves the old options-general.php URL and fires this load
-116: 			 * hook for both URLs; the redirect tells them apart with $pagenow.
-117: 			 */
-118: 			add_action( 'load-toplevel_page_' . AlgoliaAdminScreens::SETTINGS_SLUG, array( $this->screens, 'redirect_legacy_settings_page' ) );
-119: 			add_filter( 'plugin_action_links_' . plugin_basename( dirname( __DIR__ ) . '/algolia-woo-indexer.php' ), array( $this->screens, 'add_settings_action_link' ) );
-120: 			if ( ! is_plugin_active( 'woocommerce/woocommerce.php' ) ) {
-121: 				add_action(
-122: 					'admin_notices',
-123: 					function () {
-124: 						echo '<div class="error notice">
-125: 							  <p>' . esc_html__( 'WooCommerce plugin must be enabled for Algolia Woo Indexer to work.', 'algolia-woo-indexer' ) . '</p>
-126: 							</div>';
-127: 					}
-128: 				);
-129: 			}
-130: 		}
-131: 		/**
-132: 		 * Check if we are going to send products by verifying send products nonce
-133: 		 *
-134: 		 * The nonce verifier and the sender are static, so they have to be reached
-135: 		 * statically.
-136: 		 *
-137: 		 * @SuppressWarnings("PHPMD.StaticAccess")
-138: 		 *
-139: 		 * @return void
-140: 		 */
-141: 		public function maybe_send_products() {
-142: 			if ( true === Algolia_Verify_Nonces::verify_send_products_nonce() ) {
-143: 				Algolia_Send_Products::send_products_to_algolia();
-144: 			}
-145: 		}
-146: 		/**
-147: 		 * Load text domain for translations
-148: 		 *
-149: 		 * The languages directory sits in the plugin root, one level above this class file.
-150: 		 *
-151: 		 * @return void
-152: 		 */
-153: 		public function load_textdomain() {
-154: 			load_plugin_textdomain( 'algolia-woo-indexer', false, basename( dirname( __DIR__ ) ) . '/languages/' );
-155: 		}
-156: 		/**
-157: 		 * Add the top-level menu with its Settings and Indexed Fields sub-pages
-158: 		 *
-159: 		 * @return void
-160: 		 */
-161: 		public function admin_menu() {
-162: 			/**
-163: 			 * Page titles are escaped by WordPress when it prints the <title> tag, so
-164: 			 * they are passed unescaped. Menu titles are printed as they are, so they
-165: 			 * stay escaped.
-166: 			 */
-167: 			$this->page_hooks['settings'] = (string) add_menu_page(
-168: 				__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
-169: 				esc_html__( 'Algolia Woo Indexer', 'algolia-woo-indexer' ),
-170: 				'manage_options',
-171: 				AlgoliaAdminScreens::SETTINGS_SLUG,
-172: 				array( $this->settings_page, 'render' ),
-173: 				'dashicons-search',
-174: 				56
-175: 			);
-176: 			add_submenu_page(
-177: 				AlgoliaAdminScreens::SETTINGS_SLUG,
-178: 				__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ),
-179: 				esc_html__( 'Settings', 'algolia-woo-indexer' ),
-180: 				'manage_options',
-181: 				AlgoliaAdminScreens::SETTINGS_SLUG,
-182: 				array( $this->settings_page, 'render' )
-183: 			);
-184: 			$this->page_hooks['fields'] = (string) add_submenu_page(
-185: 				AlgoliaAdminScreens::SETTINGS_SLUG,
-186: 				__( 'Indexed Fields', 'algolia-woo-indexer' ),
-187: 				esc_html__( 'Indexed Fields', 'algolia-woo-indexer' ),
-188: 				'manage_options',
-189: 				AlgoliaAdminScreens::FIELDS_SLUG,
-190: 				array( $this->fields_page, 'render' )
-191: 			);
-192: 		}
-193: 		/**
-194: 		 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
-195: 		 *
-196: 		 * @param string $hook_suffix Current admin page hook.
-197: 		 * @return void
-198: 		 */
-199: 		public function enqueue_settings_styles( $hook_suffix ) {
-200: 			$this->screens->enqueue_assets( $hook_suffix, $this->page_hooks );
-201: 		}
-202: 		/**
-203: 		 * Get active object instance
-204: 		 *
-205: 		 * @return Algolia_Woo_Indexer
-206: 		 */
-207: 		public static function get_instance() {
-208: 			if ( ! self::$instance ) {
-209: 				self::$instance = new Algolia_Woo_Indexer();
-210: 			}
-211: 			return self::$instance;
-212: 		}
-213: 	}
-214: }
 ````
 
 ## File: tests/Support/Indexer_Test_Case.php
@@ -10526,301 +10523,6 @@ uninstall.php
 200: }
 ````
 
-## File: tests/Unit/Send_Products_Algolia_Test.php
-````php
-  1: <?php
-  2: /**
-  3:  * Tests for Algolia_Send_Products that send records to Algolia.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algowoo\Algolia_Send_Products;
-  9: use Algowoo\AlgoliaBatchWriter;
- 10: use Algowoo\Tests\Support\Fakes_Algolia_Http;
- 11: use Algowoo\Tests\Support\Test_Case;
- 12: use Brain\Monkey\Functions;
- 13: use Mockery\MockInterface;
- 14: use PHPUnit\Framework\Attributes\CoversClass;
- 15: use PHPUnit\Framework\Attributes\DataProvider;
- 16: use WP_Error;
- 17: /**
- 18:  * Covers record building and the outcomes of the batch write.
- 19:  *
- 20:  * Requests go through wp_remote_post(), which is faked with
- 21:  * Fakes_Algolia_Http.
- 22:  *
- 23:  * PHPMD suppression: the plugin's API is static, so it has to be called
- 24:  * statically until the production code is refactored.
- 25:  *
- 26:  * @SuppressWarnings("PHPMD.StaticAccess")
- 27:  */
- 28: #[CoversClass( Algolia_Send_Products::class )]
- 29: #[CoversClass( AlgoliaBatchWriter::class )]
- 30: final class Send_Products_Algolia_Test extends Test_Case {
- 31: 	use Fakes_Algolia_Http;
- 32: 	/**
- 33: 	 * Error notice queued when the write fails.
- 34: 	 */
- 35: 	private const SEND_ERROR = 'Unable to send products to Algolia.';
- 36: 	/**
- 37: 	 * Number of wp_reset_postdata() calls.
- 38: 	 *
- 39: 	 * @var int
- 40: 	 */
- 41: 	private $postdata_resets = 0;
- 42: 	/**
- 43: 	 * Stub complete settings.
- 44: 	 *
- 45: 	 * @return void
- 46: 	 */
- 47: 	protected function setUp(): void {
- 48: 		parent::setUp();
- 49: 		$this->stub_options(
- 50: 			array(
- 51: 				'_algolia_woo_indexer_application_id' => 'APP',
- 52: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
- 53: 				'_algolia_woo_indexer_index_name'     => 'products',
- 54: 			)
- 55: 		);
- 56: 		Functions\when( 'wp_reset_postdata' )->alias(
- 57: 			function () {
- 58: 				++$this->postdata_resets;
- 59: 			}
- 60: 		);
- 61: 	}
- 62: 	/**
- 63: 	 * Build a mock WooCommerce product.
- 64: 	 *
- 65: 	 * @param int    $product_id Product ID.
- 66: 	 * @param string $type       Product type.
- 67: 	 * @param string $image      HTML returned by get_image().
- 68: 	 * @return MockInterface
- 69: 	 */
- 70: 	private function product( $product_id, $type = 'simple', $image = '' ) {
- 71: 		$product = mock();
- 72: 		$product->shouldReceive( 'is_type' )->andReturnUsing(
- 73: 			static function ( $checked_type ) use ( $type ) {
- 74: 				return $checked_type === $type;
- 75: 			}
- 76: 		);
- 77: 		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
- 78: 		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
- 79: 		$product->shouldReceive( 'get_variation_sale_price' )->andReturn( '4' );
- 80: 		$product->shouldReceive( 'get_variation_regular_price' )->andReturn( '12' );
- 81: 		$product->shouldReceive( 'get_image' )->andReturn( $image );
- 82: 		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
- 83: 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
- 84: 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
- 85: 		$product->shouldReceive( 'is_on_sale' )->andReturn( 'variable' === $type );
- 86: 		$product->shouldReceive( 'get_attributes' )->andReturn( array() );
- 87: 		return $product;
- 88: 	}
- 89: 	/**
- 90: 	 * Sending everything fetches all published products and posts one record per product.
- 91: 	 *
- 92: 	 * @return void
- 93: 	 */
- 94: 	public function test_sends_all_products() {
- 95: 		Functions\expect( 'wc_get_products' )
- 96: 			->once()
- 97: 			->with(
- 98: 				array(
- 99: 					'status'   => 'publish',
-100: 					'limit'    => -1,
-101: 					'paginate' => false,
-102: 				)
-103: 			)
-104: 			->andReturn(
-105: 				array(
-106: 					$this->product( 11, 'simple', '<img width="300" src="https://shop.test/a.jpg" class="wp-post-image" />' ),
-107: 					$this->product( 12, 'variable' ),
-108: 				)
-109: 			);
-110: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
-111: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
-112: 		self::assertSame( 2, Algolia_Send_Products::send_products_to_algolia() );
-113: 		self::assertSame(
-114: 			array(
-115: 				array(
-116: 					array(
-117: 						'objectID'          => 11,
-118: 						'product_name'      => 'Product 11',
-119: 						'product_image'     => 'https://shop.test/a.jpg',
-120: 						'short_description' => 'Short 11',
-121: 						'regular_price'     => '10',
-122: 						'sale_price'        => '8',
-123: 						'on_sale'           => false,
-124: 					),
-125: 					array(
-126: 						'objectID'          => 12,
-127: 						'product_name'      => 'Product 12',
-128: 						'product_image'     => null,
-129: 						'short_description' => 'Short 12',
-130: 						'regular_price'     => '12',
-131: 						'sale_price'        => '4',
-132: 						'on_sale'           => true,
-133: 					),
-134: 				),
-135: 			),
-136: 			self::posted_records( $requests )
-137: 		);
-138: 		self::assertSame( 'https://APP.algolia.net/1/indexes/products/batch', $requests[0][0] );
-139: 		self::assertSame( 'write-key', $requests[0][1]['headers']['X-Algolia-API-Key'] );
-140: 		self::assertSame( 1, $this->postdata_resets );
-141: 		self::assertSame(
-142: 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
-143: 			$this->render_notices( $notices )
-144: 		);
-145: 	}
-146: 	/**
-147: 	 * Sending one product fetches it by ID and uses the singular notice.
-148: 	 *
-149: 	 * @return void
-150: 	 */
-151: 	public function test_sends_single_product() {
-152: 		Functions\expect( 'wc_get_products' )
-153: 			->once()
-154: 			->with(
-155: 				array(
-156: 					'status'   => 'publish',
-157: 					'include'  => array( 42 ),
-158: 					'paginate' => false,
-159: 				)
-160: 			)
-161: 			->andReturn( array( $this->product( 42, 'grouped' ) ) );
-162: 		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
-163: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-164: 		Algolia_Send_Products::send_products_to_algolia( 42 );
-165: 		self::assertStringContainsString( '1 product sent to Algolia index', $this->render_notices( $notices )[0] );
-166: 	}
-167: 	/**
-168: 	 * A null ID is treated like no ID and fetches every published product.
-169: 	 *
-170: 	 * @return void
-171: 	 */
-172: 	public function test_null_id_sends_all_products() {
-173: 		$queries = $this->record_calls( 'wc_get_products', array() );
-174: 		Algolia_Send_Products::send_products_to_algolia( null );
-175: 		self::assertSame(
-176: 			array(
-177: 				array(
-178: 					array(
-179: 						'status'   => 'publish',
-180: 						'limit'    => -1,
-181: 						'paginate' => false,
-182: 					),
-183: 				),
-184: 			),
-185: 			$queries->getArrayCopy()
-186: 		);
-187: 	}
-188: 	/**
-189: 	 * Non-string options fall back to the placeholder, which counts as a missing
-190: 	 * setting, so no products are fetched or sent to Algolia.
-191: 	 *
-192: 	 * @return void
-193: 	 */
-194: 	public function test_placeholder_app_id_is_not_sent() {
-195: 		$this->stub_options( array() );
-196: 		$queries  = $this->record_calls( 'wc_get_products', array( $this->product( 1 ) ) );
-197: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
-198: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
-199: 		Algolia_Send_Products::send_products_to_algolia();
-200: 		self::assertCount( 0, $queries );
-201: 		self::assertCount( 0, $requests );
-202: 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
-203: 	}
-204: 	/**
-205: 	 * With no published products nothing is sent, and the admin is told why.
-206: 	 *
-207: 	 * @return void
-208: 	 */
-209: 	public function test_no_products_sends_nothing() {
-210: 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
-211: 		Functions\when( 'admin_url' )->alias(
-212: 			static function ( $path ) {
-213: 				return 'https://shop.test/wp-admin/' . $path;
-214: 			}
-215: 		);
-216: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
-217: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
-218: 		self::assertSame( 0, Algolia_Send_Products::send_products_to_algolia() );
-219: 		self::assertCount( 0, $requests );
-220: 		self::assertSame( 0, $this->postdata_resets );
-221: 		self::assertCount( 1, $notices );
-222: 		$rendered = $this->render_notices( $notices );
-223: 		self::assertStringContainsString( '<div class="notice notice-warning is-dismissible">', $rendered[0] );
-224: 		self::assertStringContainsString( 'There are no published products to send yet.', $rendered[0] );
-225: 		self::assertStringContainsString( '<a href="https://shop.test/wp-admin/post-new.php?post_type=product">Add a product</a>', $rendered[0] );
-226: 	}
-227: 	/**
-228: 	 * Failed writes: a refused key, an unreachable Algolia, and a body that is not JSON.
-229: 	 *
-230: 	 * @return array<string, array{0: mixed}>
-231: 	 */
-232: 	public static function failed_responses() {
-233: 		return array(
-234: 			'forbidden'   => array( self::http_response( 403, '{"message":"Method not allowed with this API key"}' ) ),
-235: 			'unreachable' => array( new WP_Error( 'http_request_failed', 'cURL error 6' ) ),
-236: 			'not JSON'    => array( self::http_response( 200, '<html>Proxy error</html>' ) ),
-237: 		);
-238: 	}
-239: 	/**
-240: 	 * A failed write is reported as a notice about the Write API Key.
-241: 	 *
-242: 	 * @param mixed $response Fake response from wp_remote_post().
-243: 	 * @return void
-244: 	 */
-245: 	#[DataProvider( 'failed_responses' )]
-246: 	public function test_failed_write_queues_error_notice( $response ) {
-247: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
-248: 		$this->fake_algolia_responses( array( $response ) );
-249: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-250: 		$result = Algolia_Send_Products::send_products_to_algolia();
-251: 		self::assertInstanceOf( WP_Error::class, $result );
-252: 		self::assertSame( 'algowoo_send_failed', $result->get_error_code() );
-253: 		self::assertStringStartsWith( self::SEND_ERROR, $result->get_error_message() );
-254: 		$rendered = $this->render_notices( $notices );
-255: 		self::assertCount( 1, $rendered );
-256: 		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
-257: 		self::assertStringContainsString( self::SEND_ERROR, $rendered[0] );
-258: 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
-259: 	}
-260: 	/**
-261: 	 * Successful responses without a taskID: an empty body and a body missing the field.
-262: 	 *
-263: 	 * @return array<string, array{0: string}>
-264: 	 */
-265: 	public static function unacknowledged_bodies() {
-266: 		return array(
-267: 			'empty body'     => array( '' ),
-268: 			'missing taskID' => array( '{"objectIDs":["1"]}' ),
-269: 			'not an object'  => array( 'true' ),
-270: 		);
-271: 	}
-272: 	/**
-273: 	 * A response without a taskID is reported instead of a success message.
-274: 	 *
-275: 	 * @param string $body Raw body of a 200 response.
-276: 	 * @return void
-277: 	 */
-278: 	#[DataProvider( 'unacknowledged_bodies' )]
-279: 	public function test_unacknowledged_queues_notice( $body ) {
-280: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
-281: 		$this->fake_algolia_responses( array( self::http_response( 200, $body ) ) );
-282: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-283: 		$result = Algolia_Send_Products::send_products_to_algolia();
-284: 		self::assertInstanceOf( WP_Error::class, $result );
-285: 		self::assertSame( 'algowoo_not_acknowledged', $result->get_error_code() );
-286: 		self::assertSame(
-287: 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
-288: 			$this->render_notices( $notices )
-289: 		);
-290: 	}
-291: }
-````
-
 ## File: algolia-woo-indexer.php
 ````php
   1: <?php
@@ -11165,225 +10867,518 @@ uninstall.php
  69: 		 *
  70: 		 * Called statically from hook callbacks, so the requirement checks have to
  71: 		 * be reached statically. Outcomes are queued as admin notices for the manual
- 72: 		 * send, and also returned, so the automatic send can record them.
- 73: 		 *
- 74: 		 * @SuppressWarnings("PHPMD.StaticAccess")
- 75: 		 *
- 76: 		 * @param int|string|int[]|null $id ID of a product, a list of IDs, or '' to send all published products.
- 77: 		 * @return int|\WP_Error Number of products sent, or the error that stopped the send.
- 78: 		 */
- 79: 		public static function send_products_to_algolia( $id = '' ) {
- 80: 			$algolia_application_id = self::get_setting( ALGOLIA_APP_ID );
- 81: 			$algolia_api_key        = self::get_setting( ALGOLIA_API_KEY );
- 82: 			$algolia_index_name     = self::get_setting( INDEX_NAME );
- 83: 			// Queues its own admin notice when a value is missing.
- 84: 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
- 85: 				return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
- 86: 			}
- 87: 			/**
- 88: 			 * Fetch the published products from WooCommerce
- 89: 			 *
- 90: 			 * @see https://docs.woocommerce.com/wc-apidocs/function-wc_get_products.html
- 91: 			 */
- 92: 			$products = wc_get_products( self::build_query_arguments( $id ) );
- 93: 			if ( empty( $products ) ) {
- 94: 				/**
- 95: 				 * Explain an empty catalogue when an admin sends everything, for example on
- 96: 				 * a new store, instead of reloading the page silently. A single-product send
- 97: 				 * from automatic indexing has nobody waiting for a message, so it stays quiet.
- 98: 				 */
- 99: 				if ( ! isset( $id ) || '' === $id ) {
-100: 					add_action(
-101: 						'admin_notices',
-102: 						function () {
-103: 							printf(
-104: 								'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
-105: 								esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
-106: 								esc_url( admin_url( 'post-new.php?post_type=product' ) ),
-107: 								esc_html__( 'Add a product', 'algolia-woo-indexer' )
-108: 							);
-109: 						}
-110: 					);
-111: 				}
-112: 				return 0;
-113: 			}
-114: 			$records = self::build_records( $products, new AlgoliaRecordFilter() );
-115: 			wp_reset_postdata();
-116: 			$result = self::save_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $records );
-117: 			// save_records() has already queued an error notice.
-118: 			if ( is_wp_error( $result ) ) {
-119: 				return $result;
-120: 			}
-121: 			if ( ! self::is_acknowledged( $result ) ) {
-122: 				$message = __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' );
-123: 				Algolia_Check_Requirements::queue_admin_notice( $message );
-124: 				return new WP_Error( 'algowoo_not_acknowledged', $message );
-125: 			}
-126: 			self::queue_success_notice( count( $records ), $algolia_index_name );
-127: 			return count( $records );
-128: 		}
-129: 		/**
-130: 		 * Read a connection setting, falling back to the placeholder when it is not a string.
-131: 		 *
-132: 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
-133: 		 * @return string
-134: 		 */
-135: 		private static function get_setting( $suffix ) {
-136: 			$value = get_option( ALGOWOO_DB_OPTION . $suffix );
-137: 			return is_string( $value ) ? $value : CHANGE_ME;
-138: 		}
-139: 		/**
-140: 		 * Build the wc_get_products() arguments for some products or for all of them.
-141: 		 *
-142: 		 * Limit => -1 means every published product is fetched.
-143: 		 *
-144: 		 * @param int|string|int[]|null $product_id ID of a product, a list of IDs, or '' or null for all products.
-145: 		 * @return array<string, mixed>
-146: 		 */
-147: 		private static function build_query_arguments( $product_id ) {
-148: 			if ( isset( $product_id ) && '' !== $product_id ) {
-149: 				return array(
-150: 					'status'   => 'publish',
-151: 					'include'  => (array) $product_id,
-152: 					'paginate' => false,
-153: 				);
-154: 			}
-155: 			return array(
-156: 				'status'   => 'publish',
-157: 				'limit'    => -1,
-158: 				'paginate' => false,
-159: 			);
-160: 		}
-161: 		/**
-162: 		 * Extract the image URL from the product's image HTML.
-163: 		 *
-164: 		 * @param \WC_Product $product Product to read the image from.
-165: 		 * @return string|null The image URL, or null when no image tag matches.
-166: 		 */
-167: 		private static function get_product_image_url( $product ) {
-168: 			preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
-169: 			return array_pop( $result );
-170: 		}
-171: 		/**
-172: 		 * Build one Algolia record from a WooCommerce product.
-173: 		 *
-174: 		 * Adds the product's global attributes when it has any, then drops the
-175: 		 * fields the user excluded from indexing.
-176: 		 *
-177: 		 * @param \WC_Product         $product Product to convert.
-178: 		 * @param AlgoliaRecordFilter $fields  Field selection to apply to the record.
-179: 		 * @return array<string, mixed>
-180: 		 */
-181: 		private static function build_record( $product, AlgoliaRecordFilter $fields ) {
-182: 			$product_type_price = self::get_product_type_price( $product );
-183: 			$record = array(
-184: 				'objectID'          => $product->get_id(),
-185: 				'product_name'      => $product->get_name(),
-186: 				'product_image'     => self::get_product_image_url( $product ),
-187: 				'short_description' => $product->get_short_description(),
-188: 				'regular_price'     => $product_type_price['regular_price'],
-189: 				'sale_price'        => $product_type_price['sale_price'],
-190: 				'on_sale'           => $product->is_on_sale(),
-191: 			);
-192: 			$attributes = $fields->get_product_attributes( $product );
-193: 			if ( array() !== $attributes ) {
-194: 				$record['attributes'] = $attributes;
-195: 			}
-196: 			return $fields->filter_record( $record );
-197: 		}
-198: 		/**
-199: 		 * Build the Algolia records for a list of WooCommerce products.
-200: 		 *
-201: 		 * @param array<int, \WC_Product> $products Products to convert.
-202: 		 * @param AlgoliaRecordFilter     $fields   Field selection shared by every record in this send.
-203: 		 * @return array<int, array<string, mixed>>
-204: 		 */
-205: 		private static function build_records( $products, AlgoliaRecordFilter $fields ) {
-206: 			$records = array();
-207: 			foreach ( $products as $product ) {
-208: 				$records[] = self::build_record( $product, $fields );
-209: 			}
-210: 			return $records;
-211: 		}
-212: 		/**
-213: 		 * Save the records to the index, queueing an error notice if Algolia rejects them.
-214: 		 *
-215: 		 * Access is validated through the write itself, so the key needs no key or
-216: 		 * index listing permissions.
-217: 		 *
-218: 		 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
-219: 		 * @param string                           $index_name Index to write to.
-220: 		 * @param array<int, array<string, mixed>> $records    Records to save.
-221: 		 * @return array<int, mixed>|\WP_Error One response per batch, or an error when Algolia refused or could not be reached.
-222: 		 */
-223: 		private static function save_records( AlgoliaBatchWriter $writer, $index_name, $records ) {
-224: 			$responses = $writer->save_objects( $index_name, $records );
-225: 			if ( null !== $responses ) {
-226: 				return $responses;
-227: 			}
-228: 			$message = __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' );
-229: 			add_action(
-230: 				'admin_notices',
-231: 				function () use ( $message ) {
-232: 					echo '<div class="error notice">
-233: 						<p>' . esc_html( $message ) . '</p>
-234: 						</div>';
-235: 				}
-236: 			);
-237: 			return new WP_Error( 'algowoo_send_failed', $message );
-238: 		}
-239: 		/**
-240: 		 * Check that Algolia acknowledged every batch with a task ID.
-241: 		 *
-242: 		 * The writer returns one decoded response per batch, and an empty body
-243: 		 * decodes to null, so a missing taskID means the write was not confirmed.
-244: 		 *
-245: 		 * @param array<int, mixed> $responses Return value of AlgoliaBatchWriter::save_objects().
-246: 		 * @return bool True when there is at least one batch and each has a taskID.
-247: 		 */
-248: 		private static function is_acknowledged( array $responses ) {
-249: 			$unacknowledged = array_filter(
-250: 				$responses,
-251: 				static function ( $response ) {
-252: 					return ! is_array( $response ) || ! isset( $response['taskID'] );
-253: 				}
-254: 			);
-255: 			return array() !== $responses && array() === $unacknowledged;
-256: 		}
-257: 		/**
-258: 		 * Queue the success message for admin_notices.
-259: 		 *
-260: 		 * The message is queued rather than echoed, because this runs from an
-261: 		 * admin_init callback.
-262: 		 *
-263: 		 * @param int    $product_count Number of products sent.
-264: 		 * @param string $index_name    Algolia index name.
-265: 		 * @return void
-266: 		 */
-267: 		private static function queue_success_notice( $product_count, $index_name ) {
-268: 			$message = sprintf(
-269: 				/* translators: 1: Number of products sent, 2: Algolia index name. */
-270: 				_n(
-271: 					'%1$s product sent to Algolia index "%2$s". Indexing may still be in progress.',
-272: 					'%1$s products sent to Algolia index "%2$s". Indexing may still be in progress.',
-273: 					$product_count,
-274: 					'algolia-woo-indexer'
-275: 				),
-276: 				number_format_i18n( $product_count ),
-277: 				$index_name
-278: 			);
-279: 			add_action(
-280: 				'admin_notices',
-281: 				function () use ( $message ) {
-282: 					printf(
-283: 						'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
-284: 						esc_html( $message )
-285: 					);
-286: 				}
-287: 			);
-288: 		}
-289: 	}
-290: }
+ 72: 		 * send, and also returned, so the automatic send can record them. Errors are
+ 73: 		 * queued here, so this is the only method that calls the static checks.
+ 74: 		 *
+ 75: 		 * @SuppressWarnings("PHPMD.StaticAccess")
+ 76: 		 *
+ 77: 		 * @param int|string|int[]|null $id ID of a product, a list of IDs, or '' to send all published products.
+ 78: 		 * @return int|\WP_Error Number of products sent, or the error that stopped the send.
+ 79: 		 */
+ 80: 		public static function send_products_to_algolia( $id = '' ) {
+ 81: 			$algolia_application_id = self::get_setting( ALGOLIA_APP_ID );
+ 82: 			$algolia_api_key        = self::get_setting( ALGOLIA_API_KEY );
+ 83: 			$algolia_index_name     = self::get_setting( INDEX_NAME );
+ 84: 			// Queues its own admin notice when a value is missing.
+ 85: 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
+ 86: 				return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
+ 87: 			}
+ 88: 			/**
+ 89: 			 * Fetch the published products from WooCommerce
+ 90: 			 *
+ 91: 			 * @see https://docs.woocommerce.com/wc-apidocs/function-wc_get_products.html
+ 92: 			 */
+ 93: 			$products = wc_get_products( self::build_query_arguments( $id ) );
+ 94: 			if ( empty( $products ) ) {
+ 95: 				self::queue_empty_catalogue_notice( $id );
+ 96: 				return 0;
+ 97: 			}
+ 98: 			$result = self::send_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $products );
+ 99: 			if ( is_wp_error( $result ) ) {
+100: 				Algolia_Check_Requirements::queue_admin_notice( $result->get_error_message() );
+101: 			}
+102: 			return $result;
+103: 		}
+104: 		/**
+105: 		 * Explain an empty catalogue when an admin sends everything, for example on
+106: 		 * a new store, instead of reloading the page silently.
+107: 		 *
+108: 		 * A send of chosen products, from automatic indexing, has nobody waiting
+109: 		 * for a message, so it stays quiet.
+110: 		 *
+111: 		 * @param int|string|int[]|null $id Argument passed to send_products_to_algolia().
+112: 		 * @return void
+113: 		 */
+114: 		private static function queue_empty_catalogue_notice( $id ) {
+115: 			if ( isset( $id ) && '' !== $id ) {
+116: 				return;
+117: 			}
+118: 			add_action(
+119: 				'admin_notices',
+120: 				function () {
+121: 					printf(
+122: 						'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
+123: 						esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
+124: 						esc_url( admin_url( 'post-new.php?post_type=product' ) ),
+125: 						esc_html__( 'Add a product', 'algolia-woo-indexer' )
+126: 					);
+127: 				}
+128: 			);
+129: 		}
+130: 		/**
+131: 		 * Read a connection setting, falling back to the placeholder when it is not a string.
+132: 		 *
+133: 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
+134: 		 * @return string
+135: 		 */
+136: 		private static function get_setting( $suffix ) {
+137: 			$value = get_option( ALGOWOO_DB_OPTION . $suffix );
+138: 			return is_string( $value ) ? $value : CHANGE_ME;
+139: 		}
+140: 		/**
+141: 		 * Build the wc_get_products() arguments for some products or for all of them.
+142: 		 *
+143: 		 * Limit => -1 means every published product is fetched.
+144: 		 *
+145: 		 * @param int|string|int[]|null $product_id ID of a product, a list of IDs, or '' or null for all products.
+146: 		 * @return array<string, mixed>
+147: 		 */
+148: 		private static function build_query_arguments( $product_id ) {
+149: 			if ( isset( $product_id ) && '' !== $product_id ) {
+150: 				return array(
+151: 					'status'   => 'publish',
+152: 					'include'  => (array) $product_id,
+153: 					'paginate' => false,
+154: 				);
+155: 			}
+156: 			return array(
+157: 				'status'   => 'publish',
+158: 				'limit'    => -1,
+159: 				'paginate' => false,
+160: 			);
+161: 		}
+162: 		/**
+163: 		 * Extract the image URL from the product's image HTML.
+164: 		 *
+165: 		 * @param \WC_Product $product Product to read the image from.
+166: 		 * @return string|null The image URL, or null when no image tag matches.
+167: 		 */
+168: 		private static function get_product_image_url( $product ) {
+169: 			preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
+170: 			return array_pop( $result );
+171: 		}
+172: 		/**
+173: 		 * Build one Algolia record from a WooCommerce product.
+174: 		 *
+175: 		 * Adds the product's global attributes when it has any, then drops the
+176: 		 * fields the user excluded from indexing.
+177: 		 *
+178: 		 * @param \WC_Product         $product Product to convert.
+179: 		 * @param AlgoliaRecordFilter $fields  Field selection to apply to the record.
+180: 		 * @return array<string, mixed>
+181: 		 */
+182: 		private static function build_record( $product, AlgoliaRecordFilter $fields ) {
+183: 			$product_type_price = self::get_product_type_price( $product );
+184: 			$record = array(
+185: 				'objectID'          => $product->get_id(),
+186: 				'product_name'      => $product->get_name(),
+187: 				'product_image'     => self::get_product_image_url( $product ),
+188: 				'short_description' => $product->get_short_description(),
+189: 				'regular_price'     => $product_type_price['regular_price'],
+190: 				'sale_price'        => $product_type_price['sale_price'],
+191: 				'on_sale'           => $product->is_on_sale(),
+192: 			);
+193: 			$attributes = $fields->get_product_attributes( $product );
+194: 			if ( array() !== $attributes ) {
+195: 				$record['attributes'] = $attributes;
+196: 			}
+197: 			return $fields->filter_record( $record );
+198: 		}
+199: 		/**
+200: 		 * Build the Algolia records for a list of WooCommerce products.
+201: 		 *
+202: 		 * @param array<int, \WC_Product> $products Products to convert.
+203: 		 * @param AlgoliaRecordFilter     $fields   Field selection shared by every record in this send.
+204: 		 * @return array<int, array<string, mixed>>
+205: 		 */
+206: 		private static function build_records( $products, AlgoliaRecordFilter $fields ) {
+207: 			$records = array();
+208: 			foreach ( $products as $product ) {
+209: 				$records[] = self::build_record( $product, $fields );
+210: 			}
+211: 			return $records;
+212: 		}
+213: 		/**
+214: 		 * Build the products' records, save them to the index and queue the success notice.
+215: 		 *
+216: 		 * Access is validated through the write itself, so the key needs no key or
+217: 		 * index listing permissions. Failures are returned for the caller to report.
+218: 		 *
+219: 		 * @param AlgoliaBatchWriter $writer     Writer holding the Application ID and Write API Key.
+220: 		 * @param string             $index_name Index to write to.
+221: 		 * @param \WC_Product[]      $products   Products to send.
+222: 		 * @return int|\WP_Error Number of products sent, or an error when Algolia refused, could not be reached or did not confirm the write.
+223: 		 */
+224: 		private static function send_records( AlgoliaBatchWriter $writer, $index_name, $products ) {
+225: 			$records = self::build_records( $products, new AlgoliaRecordFilter() );
+226: 			wp_reset_postdata();
+227: 			$responses = $writer->save_objects( $index_name, $records );
+228: 			if ( null === $responses ) {
+229: 				return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
+230: 			}
+231: 			if ( ! self::is_acknowledged( $responses ) ) {
+232: 				return new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
+233: 			}
+234: 			self::queue_success_notice( count( $records ), $index_name );
+235: 			return count( $records );
+236: 		}
+237: 		/**
+238: 		 * Check that Algolia acknowledged every batch with a task ID.
+239: 		 *
+240: 		 * The writer returns one decoded response per batch, and an empty body
+241: 		 * decodes to null, so a missing taskID means the write was not confirmed.
+242: 		 *
+243: 		 * @param array<int, mixed> $responses Return value of AlgoliaBatchWriter::save_objects().
+244: 		 * @return bool True when there is at least one batch and each has a taskID.
+245: 		 */
+246: 		private static function is_acknowledged( array $responses ) {
+247: 			$unacknowledged = array_filter(
+248: 				$responses,
+249: 				static function ( $response ) {
+250: 					return ! is_array( $response ) || ! isset( $response['taskID'] );
+251: 				}
+252: 			);
+253: 			return array() !== $responses && array() === $unacknowledged;
+254: 		}
+255: 		/**
+256: 		 * Queue the success message for admin_notices.
+257: 		 *
+258: 		 * The message is queued rather than echoed, because this runs from an
+259: 		 * admin_init callback.
+260: 		 *
+261: 		 * @param int    $product_count Number of products sent.
+262: 		 * @param string $index_name    Algolia index name.
+263: 		 * @return void
+264: 		 */
+265: 		private static function queue_success_notice( $product_count, $index_name ) {
+266: 			$message = sprintf(
+267: 				/* translators: 1: Number of products sent, 2: Algolia index name. */
+268: 				_n(
+269: 					'%1$s product sent to Algolia index "%2$s". Indexing may still be in progress.',
+270: 					'%1$s products sent to Algolia index "%2$s". Indexing may still be in progress.',
+271: 					$product_count,
+272: 					'algolia-woo-indexer'
+273: 				),
+274: 				number_format_i18n( $product_count ),
+275: 				$index_name
+276: 			);
+277: 			add_action(
+278: 				'admin_notices',
+279: 				function () use ( $message ) {
+280: 					printf(
+281: 						'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+282: 						esc_html( $message )
+283: 					);
+284: 				}
+285: 			);
+286: 		}
+287: 	}
+288: }
+````
+
+## File: tests/Unit/Send_Products_Algolia_Test.php
+````php
+  1: <?php
+  2: /**
+  3:  * Tests for Algolia_Send_Products that send records to Algolia.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algowoo\Algolia_Send_Products;
+  9: use Algowoo\AlgoliaBatchWriter;
+ 10: use Algowoo\Tests\Support\Fakes_Algolia_Http;
+ 11: use Algowoo\Tests\Support\Test_Case;
+ 12: use Brain\Monkey\Functions;
+ 13: use Mockery\MockInterface;
+ 14: use PHPUnit\Framework\Attributes\CoversClass;
+ 15: use PHPUnit\Framework\Attributes\DataProvider;
+ 16: use WP_Error;
+ 17: /**
+ 18:  * Covers record building and the outcomes of the batch write.
+ 19:  *
+ 20:  * Requests go through wp_remote_post(), which is faked with
+ 21:  * Fakes_Algolia_Http.
+ 22:  *
+ 23:  * PHPMD suppression: the plugin's API is static, so it has to be called
+ 24:  * statically until the production code is refactored.
+ 25:  *
+ 26:  * @SuppressWarnings("PHPMD.StaticAccess")
+ 27:  */
+ 28: #[CoversClass( Algolia_Send_Products::class )]
+ 29: #[CoversClass( AlgoliaBatchWriter::class )]
+ 30: final class Send_Products_Algolia_Test extends Test_Case {
+ 31: 	use Fakes_Algolia_Http;
+ 32: 	/**
+ 33: 	 * Error notice queued when the write fails.
+ 34: 	 */
+ 35: 	private const SEND_ERROR = 'Unable to send products to Algolia.';
+ 36: 	/**
+ 37: 	 * Number of wp_reset_postdata() calls.
+ 38: 	 *
+ 39: 	 * @var int
+ 40: 	 */
+ 41: 	private $postdata_resets = 0;
+ 42: 	/**
+ 43: 	 * Stub complete settings.
+ 44: 	 *
+ 45: 	 * @return void
+ 46: 	 */
+ 47: 	protected function setUp(): void {
+ 48: 		parent::setUp();
+ 49: 		$this->stub_options(
+ 50: 			array(
+ 51: 				'_algolia_woo_indexer_application_id' => 'APP',
+ 52: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
+ 53: 				'_algolia_woo_indexer_index_name'     => 'products',
+ 54: 			)
+ 55: 		);
+ 56: 		Functions\when( 'wp_reset_postdata' )->alias(
+ 57: 			function () {
+ 58: 				++$this->postdata_resets;
+ 59: 			}
+ 60: 		);
+ 61: 	}
+ 62: 	/**
+ 63: 	 * Build a mock WooCommerce product.
+ 64: 	 *
+ 65: 	 * @param int    $product_id Product ID.
+ 66: 	 * @param string $type       Product type.
+ 67: 	 * @param string $image      HTML returned by get_image().
+ 68: 	 * @return MockInterface
+ 69: 	 */
+ 70: 	private function product( $product_id, $type = 'simple', $image = '' ) {
+ 71: 		$product = mock();
+ 72: 		$product->shouldReceive( 'is_type' )->andReturnUsing(
+ 73: 			static function ( $checked_type ) use ( $type ) {
+ 74: 				return $checked_type === $type;
+ 75: 			}
+ 76: 		);
+ 77: 		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
+ 78: 		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
+ 79: 		$product->shouldReceive( 'get_variation_sale_price' )->andReturn( '4' );
+ 80: 		$product->shouldReceive( 'get_variation_regular_price' )->andReturn( '12' );
+ 81: 		$product->shouldReceive( 'get_image' )->andReturn( $image );
+ 82: 		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
+ 83: 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
+ 84: 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
+ 85: 		$product->shouldReceive( 'is_on_sale' )->andReturn( 'variable' === $type );
+ 86: 		$product->shouldReceive( 'get_attributes' )->andReturn( array() );
+ 87: 		return $product;
+ 88: 	}
+ 89: 	/**
+ 90: 	 * Sending everything fetches all published products and posts one record per product.
+ 91: 	 *
+ 92: 	 * @return void
+ 93: 	 */
+ 94: 	public function test_sends_all_products() {
+ 95: 		Functions\expect( 'wc_get_products' )
+ 96: 			->once()
+ 97: 			->with(
+ 98: 				array(
+ 99: 					'status'   => 'publish',
+100: 					'limit'    => -1,
+101: 					'paginate' => false,
+102: 				)
+103: 			)
+104: 			->andReturn(
+105: 				array(
+106: 					$this->product( 11, 'simple', '<img width="300" src="https://shop.test/a.jpg" class="wp-post-image" />' ),
+107: 					$this->product( 12, 'variable' ),
+108: 				)
+109: 			);
+110: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+111: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
+112: 		self::assertSame( 2, Algolia_Send_Products::send_products_to_algolia() );
+113: 		self::assertSame(
+114: 			array(
+115: 				array(
+116: 					array(
+117: 						'objectID'          => 11,
+118: 						'product_name'      => 'Product 11',
+119: 						'product_image'     => 'https://shop.test/a.jpg',
+120: 						'short_description' => 'Short 11',
+121: 						'regular_price'     => '10',
+122: 						'sale_price'        => '8',
+123: 						'on_sale'           => false,
+124: 					),
+125: 					array(
+126: 						'objectID'          => 12,
+127: 						'product_name'      => 'Product 12',
+128: 						'product_image'     => null,
+129: 						'short_description' => 'Short 12',
+130: 						'regular_price'     => '12',
+131: 						'sale_price'        => '4',
+132: 						'on_sale'           => true,
+133: 					),
+134: 				),
+135: 			),
+136: 			self::posted_records( $requests )
+137: 		);
+138: 		self::assertSame( 'https://APP.algolia.net/1/indexes/products/batch', $requests[0][0] );
+139: 		self::assertSame( 'write-key', $requests[0][1]['headers']['X-Algolia-API-Key'] );
+140: 		self::assertSame( 1, $this->postdata_resets );
+141: 		self::assertSame(
+142: 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
+143: 			$this->render_notices( $notices )
+144: 		);
+145: 	}
+146: 	/**
+147: 	 * Sending one product fetches it by ID and uses the singular notice.
+148: 	 *
+149: 	 * @return void
+150: 	 */
+151: 	public function test_sends_single_product() {
+152: 		Functions\expect( 'wc_get_products' )
+153: 			->once()
+154: 			->with(
+155: 				array(
+156: 					'status'   => 'publish',
+157: 					'include'  => array( 42 ),
+158: 					'paginate' => false,
+159: 				)
+160: 			)
+161: 			->andReturn( array( $this->product( 42, 'grouped' ) ) );
+162: 		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
+163: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+164: 		Algolia_Send_Products::send_products_to_algolia( 42 );
+165: 		self::assertStringContainsString( '1 product sent to Algolia index', $this->render_notices( $notices )[0] );
+166: 	}
+167: 	/**
+168: 	 * A null ID is treated like no ID and fetches every published product.
+169: 	 *
+170: 	 * @return void
+171: 	 */
+172: 	public function test_null_id_sends_all_products() {
+173: 		$queries = $this->record_calls( 'wc_get_products', array() );
+174: 		Algolia_Send_Products::send_products_to_algolia( null );
+175: 		self::assertSame(
+176: 			array(
+177: 				array(
+178: 					array(
+179: 						'status'   => 'publish',
+180: 						'limit'    => -1,
+181: 						'paginate' => false,
+182: 					),
+183: 				),
+184: 			),
+185: 			$queries->getArrayCopy()
+186: 		);
+187: 	}
+188: 	/**
+189: 	 * Non-string options fall back to the placeholder, which counts as a missing
+190: 	 * setting, so no products are fetched or sent to Algolia.
+191: 	 *
+192: 	 * @return void
+193: 	 */
+194: 	public function test_placeholder_app_id_is_not_sent() {
+195: 		$this->stub_options( array() );
+196: 		$queries  = $this->record_calls( 'wc_get_products', array( $this->product( 1 ) ) );
+197: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+198: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
+199: 		Algolia_Send_Products::send_products_to_algolia();
+200: 		self::assertCount( 0, $queries );
+201: 		self::assertCount( 0, $requests );
+202: 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
+203: 	}
+204: 	/**
+205: 	 * With no published products nothing is sent, and the admin is told why.
+206: 	 *
+207: 	 * @return void
+208: 	 */
+209: 	public function test_no_products_sends_nothing() {
+210: 		Functions\expect( 'wc_get_products' )->once()->andReturn( array() );
+211: 		Functions\when( 'admin_url' )->alias(
+212: 			static function ( $path ) {
+213: 				return 'https://shop.test/wp-admin/' . $path;
+214: 			}
+215: 		);
+216: 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+217: 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
+218: 		self::assertSame( 0, Algolia_Send_Products::send_products_to_algolia() );
+219: 		self::assertCount( 0, $requests );
+220: 		self::assertSame( 0, $this->postdata_resets );
+221: 		self::assertCount( 1, $notices );
+222: 		$rendered = $this->render_notices( $notices );
+223: 		self::assertStringContainsString( '<div class="notice notice-warning is-dismissible">', $rendered[0] );
+224: 		self::assertStringContainsString( 'There are no published products to send yet.', $rendered[0] );
+225: 		self::assertStringContainsString( '<a href="https://shop.test/wp-admin/post-new.php?post_type=product">Add a product</a>', $rendered[0] );
+226: 	}
+227: 	/**
+228: 	 * Failed writes: a refused key, an unreachable Algolia, and a body that is not JSON.
+229: 	 *
+230: 	 * @return array<string, array{0: mixed}>
+231: 	 */
+232: 	public static function failed_responses() {
+233: 		return array(
+234: 			'forbidden'   => array( self::http_response( 403, '{"message":"Method not allowed with this API key"}' ) ),
+235: 			'unreachable' => array( new WP_Error( 'http_request_failed', 'cURL error 6' ) ),
+236: 			'not JSON'    => array( self::http_response( 200, '<html>Proxy error</html>' ) ),
+237: 		);
+238: 	}
+239: 	/**
+240: 	 * A failed write is reported as a notice about the Write API Key.
+241: 	 *
+242: 	 * @param mixed $response Fake response from wp_remote_post().
+243: 	 * @return void
+244: 	 */
+245: 	#[DataProvider( 'failed_responses' )]
+246: 	public function test_failed_write_queues_error_notice( $response ) {
+247: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
+248: 		$this->fake_algolia_responses( array( $response ) );
+249: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+250: 		$result = Algolia_Send_Products::send_products_to_algolia();
+251: 		self::assertInstanceOf( WP_Error::class, $result );
+252: 		self::assertSame( 'algowoo_send_failed', $result->get_error_code() );
+253: 		self::assertStringStartsWith( self::SEND_ERROR, $result->get_error_message() );
+254: 		$rendered = $this->render_notices( $notices );
+255: 		self::assertCount( 1, $rendered );
+256: 		self::assertStringContainsString( '<div class="notice notice-error">', $rendered[0] );
+257: 		self::assertStringContainsString( self::SEND_ERROR, $rendered[0] );
+258: 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
+259: 	}
+260: 	/**
+261: 	 * Successful responses without a taskID: an empty body and a body missing the field.
+262: 	 *
+263: 	 * @return array<string, array{0: string}>
+264: 	 */
+265: 	public static function unacknowledged_bodies() {
+266: 		return array(
+267: 			'empty body'     => array( '' ),
+268: 			'missing taskID' => array( '{"objectIDs":["1"]}' ),
+269: 			'not an object'  => array( 'true' ),
+270: 		);
+271: 	}
+272: 	/**
+273: 	 * A response without a taskID is reported instead of a success message.
+274: 	 *
+275: 	 * @param string $body Raw body of a 200 response.
+276: 	 * @return void
+277: 	 */
+278: 	#[DataProvider( 'unacknowledged_bodies' )]
+279: 	public function test_unacknowledged_queues_notice( $body ) {
+280: 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
+281: 		$this->fake_algolia_responses( array( self::http_response( 200, $body ) ) );
+282: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+283: 		$result = Algolia_Send_Products::send_products_to_algolia();
+284: 		self::assertInstanceOf( WP_Error::class, $result );
+285: 		self::assertSame( 'algowoo_not_acknowledged', $result->get_error_code() );
+286: 		self::assertSame(
+287: 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
+288: 			$this->render_notices( $notices )
+289: 		);
+290: 	}
+291: }
 ````
 
 ## File: README.md
@@ -12032,7 +12027,7 @@ uninstall.php
 467:    far: `TooManyMethods` with a maximum of 10 that also counts `test_*`
 468:    methods, and `Superglobals`. PHPMD's own defaults are looser and hid both
 469:    from local runs. The only rule excluded is `LongVariable`.
-470:    `phpmd.baseline.xml` records the 6 pre-existing findings in `classes/` so
+470:    `phpmd.baseline.xml` records the 3 pre-existing findings in `classes/` so
 471:    that only new violations fail. Do not grow the baseline to hide new
 472:    findings. If Codacy reports something `composer phpmd` did not, align
 473:    `phpmd.xml` with it rather than only fixing the instance.
