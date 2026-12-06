@@ -118,8 +118,9 @@ repository.
     (`class-algolia-auto-send-queue.php`) and `AlgoliaPluginLifecycle`
     (`class-algolia-plugin-lifecycle.php`). The main class takes
     `AlgoliaConnectionStatus` as an injected, optional constructor
-    dependency and passes it to `AlgoliaSettingsPage`. `AlgoliaSettingsFields` is called statically as Settings API
-    render callbacks
+    dependency and passes it to `AlgoliaSettingsPage`.
+    `AlgoliaSettingsFields` is called statically as Settings API render
+    callbacks
   - The field selection is three small instance classes, each taking the
     previous one in its constructor (defaulting to a new one):
     - `AlgoliaFieldCatalog` (`class-algolia-field-catalog.php`): which fields
@@ -138,8 +139,9 @@ repository.
     on the left, and a summary card on the right with the live "Sending X of
     Y fields" count and the buttons. Save is first in the source so it is
     the form's default (Enter) button; CSS `row-reverse` shows it on the
-    right. Keep that order. There is no example-record preview any more. `AlgoliaAdminScreens`
-    (`class-algolia-admin-screens.php`) holds the admin-screen helpers:
+    right. Keep that order. There is no example-record preview any more.
+    `AlgoliaAdminScreens` (`class-algolia-admin-screens.php`) holds the
+    admin-screen helpers:
     page-hook matching, asset enqueueing, the legacy URL redirect, the
     Plugins action link, reading posted field keys and the success notice.
     It was split out of the main class to keep that class under PHPMD's
@@ -193,8 +195,9 @@ repository.
   Do not "simplify" it back to an immediate send or to a sent-once flag,
   which would skip later saves in the same request
 - **The automatic send runs as an Action Scheduler job, not in the save
-  request.** `send_pending()` calls
-  `as_enqueue_async_action( 'algowoo_send_products', array( $ids ), 'algolia-woo-indexer' )`
+  request.** `send_pending()` calls `as_enqueue_async_action()` once per
+  request, with the hook `algowoo_send_products`, the queued IDs as the only
+  argument and the group `algolia-woo-indexer`
   (WooCommerce bundles Action Scheduler; the jobs show under Tools >
   Scheduled Actions), so a save never waits on Algolia (up to 4 hosts × 30 s).
   Only when `as_enqueue_async_action()` does not exist does it call
@@ -554,8 +557,9 @@ one says nothing about the others.
   for real by including every plugin file in a child PHP process without
   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
   remove the dead code
-- `tests/bootstrap.php` defines `ABSPATH` to point at `tests/fixtures/wordpress/`,
-  whose `wp-admin/includes/plugin.php` is deliberately empty. `Test_Case`
+- `tests/bootstrap.php` defines `ABSPATH` to point at
+  `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
+  deliberately empty. `Test_Case`
   loads the class files once per process, in the main plugin file's order.
   The global `define()`s mean they can never be loaded twice
 - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
