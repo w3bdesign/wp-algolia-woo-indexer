@@ -86,10 +86,7 @@ final class AlgoliaBatchWriter {
 	}
 
 	/**
-	 * Send one batch, trying the fallback hosts when a host is unreachable or failing.
-	 *
-	 * A 4xx response means the request itself was refused (for example a wrong
-	 * key or missing permission), so it is not retried on another host.
+	 * Send one batch and decode Algolia's reply.
 	 *
 	 * @param string                           $index_name Index to write to.
 	 * @param array<int, array<string, mixed>> $batch      Records in this batch.
@@ -101,19 +98,35 @@ final class AlgoliaBatchWriter {
 			return null;
 		}
 
-		$path = '/1/indexes/' . rawurlencode( $index_name ) . '/batch';
-		$args = array(
-			'timeout'     => self::TIMEOUT,
-			// Never follow a redirect that could forward the key to another host.
-			'redirection' => 0,
-			'headers'     => array(
-				'X-Algolia-Application-Id' => $this->application_id,
-				'X-Algolia-API-Key'        => $this->api_key,
-				'Content-Type'             => 'application/json',
-			),
-			'body'        => $body,
+		$response = $this->post_to_hosts(
+			'/1/indexes/' . rawurlencode( $index_name ) . '/batch',
+			array(
+				'timeout'     => self::TIMEOUT,
+				// Never follow a redirect that could forward the key to another host.
+				'redirection' => 0,
+				'headers'     => array(
+					'X-Algolia-Application-Id' => $this->application_id,
+					'X-Algolia-API-Key'        => $this->api_key,
+					'Content-Type'             => 'application/json',
+				),
+				'body'        => $body,
+			)
 		);
 
+		return null === $response ? null : $this->decode_body( wp_remote_retrieve_body( $response ) );
+	}
+
+	/**
+	 * POST to the write host, trying the fallback hosts when a host is unreachable or failing.
+	 *
+	 * A 4xx response means the request itself was refused (for example a wrong
+	 * key or missing permission), so it is not retried on another host.
+	 *
+	 * @param string               $path Request path, starting with a slash.
+	 * @param array<string, mixed> $args Arguments for wp_remote_post().
+	 * @return array<string, mixed>|null The first 2xx response, or null when the request was refused or every host failed.
+	 */
+	private function post_to_hosts( $path, array $args ) {
 		foreach ( $this->get_hosts() as $host ) {
 			$response = wp_remote_post( 'https://' . $host . $path, $args );
 			if ( is_wp_error( $response ) ) {
@@ -125,11 +138,7 @@ final class AlgoliaBatchWriter {
 				continue;
 			}
 
-			if ( $code < 200 || $code >= 300 ) {
-				return null;
-			}
-
-			return $this->decode_body( wp_remote_retrieve_body( $response ) );
+			return ( $code >= 200 && $code < 300 ) ? $response : null;
 		}
 
 		return null;
