@@ -25,6 +25,5 @@
 /phpunit.xml.dist
 /renovate.json
 /repomix.config.json
-/codecov.yml
 /repomix-output.*
 .DS_Store

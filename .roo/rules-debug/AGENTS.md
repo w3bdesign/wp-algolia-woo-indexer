@@ -39,8 +39,8 @@ and must not contradict it.
 - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
   expired nonce or a user without `manage_options`. All three verifiers
   check both
-- `AlgoliaBatchWriter` sends `batch` requests of 1000 records, but all products are
-  loaded and built in one PHP request. A timeout or memory exhaustion on a
+- `AlgoliaBatchWriter` sends `batch` requests of 1000 records, but all products
+  are loaded and built in one PHP request. A timeout or memory exhaustion on a
   large catalogue is the expected failure mode
 - `uninstall.php` only runs when `WP_UNINSTALL_PLUGIN` is defined, and it
   deletes options by literal suffix. An option added without a matching

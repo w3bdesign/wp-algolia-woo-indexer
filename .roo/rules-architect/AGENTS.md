@@ -40,6 +40,6 @@ notes and must not contradict it.
 - `AlgoliaBatchWriter` is instantiated fresh on each send. No connection
   pooling or reuse
 - Product data transformation happens in loops without caching, and
-  `save_objects()` is called once with every record. `AlgoliaBatchWriter` splits the
-  HTTP requests into batches of 1000, but all records are built in memory in
+  `save_objects()` is called once with every record. `AlgoliaBatchWriter` splits
+  the HTTP requests into batches of 1000, but all records are built in memory in
   one PHP request. This is the main scaling bottleneck

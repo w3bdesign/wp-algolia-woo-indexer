@@ -23,29 +23,27 @@ repository.
   governs the dev tools. Raise all of these together
 - The WooCommerce minimum is `ALGOWOO_MIN_WC_VERSION` (`11.2.1`, same
   file), matching the `WC requires at least` header; a unit test asserts it
-- **Three tiers for PHP, WordPress and WooCommerce.** Each has a minimum
-  and an oldest supported version (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION` =
-  `8.5`, `ALGOWOO_MIN_SUPPORTED_WP_VERSION` = `7.0`,
-  `ALGOWOO_MIN_SUPPORTED_WC_VERSION` = `11.1`). Below the oldest supported
-  version the admin gets an **error**, from it up to the minimum a
-  **warning**, and from the minimum on nothing. Neither notice stops the
-  plugin loading. Both come from the private
-  `Algolia_Check_Requirements::check_version()`, called by
-  `check_versions()` (PHP and WordPress) and `check_woocommerce_version()`
-  (reads `WC()->version` and skips when `WC()` does not exist). Both, and
-  `check_unmet_requirements()`, are hooked on `admin_init` inside the
-  `is_admin()` block of `init()`: by then `load_textdomain()` has run on
-  `plugins_loaded`, so the notices are translatable, and WooCommerce has
-  loaded. Do not move them back to plugin load. When a minimum is raised, raise its
-  supported version too, one step below. The PHP check reads
-  `phpversion()`, not `PHP_VERSION`, so tests can fake it through the
-  shim. `tests/Support/Requirements_Test_Case.php` has `simulate_php()`,
-  `simulate_wordpress()` and `simulate_woocommerce()`
+- **Three tiers for PHP, WordPress and WooCommerce.** Each has a minimum and an
+  oldest supported version (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION` = `8.5`,
+  `ALGOWOO_MIN_SUPPORTED_WP_VERSION` = `7.0`, `ALGOWOO_MIN_SUPPORTED_WC_VERSION`
+  = `11.1`). Below the oldest supported version the admin gets an **error**,
+  from it up to the minimum a **warning**, and from the minimum on nothing.
+  Neither notice stops the plugin loading. Both come from the private
+  `Algolia_Check_Requirements::check_version()`, called by `check_versions()`
+  (PHP and WordPress) and `check_woocommerce_version()` (reads `WC()->version`
+  and skips when `WC()` does not exist). Both, and `check_unmet_requirements()`,
+  are hooked on `admin_init` inside the `is_admin()` block of `init()`: by then
+  `load_textdomain()` has run on `plugins_loaded`, so the notices are
+  translatable, and WooCommerce has loaded. Do not move them back to plugin
+  load. When a minimum is raised, raise its supported version too, one step
+  below. The PHP check reads `phpversion()`, not `PHP_VERSION`, so tests can
+  fake it through the shim. `tests/Support/Requirements_Test_Case.php` has
+  `simulate_php()`, `simulate_wordpress()` and `simulate_woocommerce()`
 - **WordPress 7.0 and 7.1 exist** and 7.1.x is the current release line.
-  `Requires at least: 7.0` and `ALGOLIA_MIN_WP_VERSION` = `7.1` are correct
-  and not typos. Do not "fix" them to 6.x. Verify any WordPress version claim against
-  `https://api.wordpress.org/core/stable-check/1.0/` before acting on it,
-  never from memory
+  `Requires at least: 7.0` and `ALGOLIA_MIN_WP_VERSION` = `7.1` are correct and
+  not typos. Do not "fix" them to 6.x. Verify any WordPress version claim
+  against `https://api.wordpress.org/core/stable-check/1.0/` before acting on
+  it, never from memory
 - **No runtime Composer dependencies.** The plugin talks to Algolia only
   through the WordPress HTTP API (`wp_remote_post()`), so the installed
   plugin has no `vendor/` folder. Composer is for dev tools only. Do not
@@ -291,9 +289,9 @@ repository.
 
 ## Indexing details
 
-- `send_products_to_algolia( $id = '' )` reads the settings, and **returns early unless
-  `Algolia_Check_Requirements::check_algolia_input_values()` passes**. That
-  check returns `bool` and queues its own notice
+- `send_products_to_algolia( $id = '' )` reads the settings, and **returns early
+  unless `Algolia_Check_Requirements::check_algolia_input_values()` passes**.
+  That check returns `bool` and queues its own notice
 - It then fetches published products with `wc_get_products()`, using
   `limit => -1` for all products or `include => [ $id ]` for one, builds all
   records in memory, and passes them to one `save_objects()` call. The
@@ -445,17 +443,16 @@ one says nothing about the others.
    comments must end in a full stop, docblocks need a short description, and
    class comments must use `/** */`
 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
-   `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in
-   CI, not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5 to 8.6,
+   `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in CI,
+   not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5 to 8.6,
    production code only (`classes/`, the main plugin file, `uninstall.php`),
-   with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is
-   no baseline; keep it at zero errors. Docblock types are trusted, so a
-   wrong `@param` or `@return` shows up as a real error: fix the docblock to
-   match what the code accepts rather than ignoring the error. Write
-   PHPMD tags as `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes.
-   PHPStan cannot parse the unquoted form, and PHPMD and Codacy accept both.
-   Level 6 currently reports missing array value types; raising the level
-   is the next step
+   with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is no
+   baseline; keep it at zero errors. Docblock types are trusted, so a wrong
+   `@param` or `@return` shows up as a real error: fix the docblock to match
+   what the code accepts rather than ignoring the error. Write PHPMD tags as
+   `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes. PHPStan cannot parse
+   the unquoted form, and PHPMD and Codacy accept both. Level 6 currently
+   reports missing array value types; raising the level is the next step
 
 ## Development Commands
 
@@ -483,17 +480,17 @@ one says nothing about the others.
   shared base class and helpers. Class and file names use WordPress style
   (`Send_Products_Test`) so PHPCS passes without exclusions
 - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.6, uploads
-  `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in
-  the `CODECOV_TOKEN` secret; `codecov.yml` sets 90% project and patch
+  `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
+  `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
   targets; the README badge reads from Codecov) and **fails below 90% line
-  coverage**. The code is at 100%; keep it there where practical. The only lines excluded are `exit`
-  calls, which would end PHPUnit itself: each direct-access guard's
-  `exit;` and the one after the legacy-settings redirect carry
-  `// @codeCoverageIgnore`. The comment must be exactly that, with nothing
-  after it, or php-code-coverage ignores it. `Direct_Access_Test` checks the
-  guards for real by including every plugin file in a child PHP process
-  without `ABSPATH`. Never use `@codeCoverageIgnore` for anything else:
-  write a test, or remove the dead code
+  coverage**. The code is at 100%; keep it there where practical. The only lines
+  excluded are `exit` calls, which would end PHPUnit itself: each direct-access
+  guard's `exit;` and the one after the legacy-settings redirect carry
+  `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
+  it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
+  for real by including every plugin file in a child PHP process without
+  `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
+  remove the dead code
 - `tests/bootstrap.php` defines `ABSPATH` to point at `tests/fixtures/wordpress/`,
   whose `wp-admin/includes/plugin.php` is deliberately empty. `Test_Case`
   loads the class files once per process, in the main plugin file's order.
