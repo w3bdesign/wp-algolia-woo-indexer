@@ -49,6 +49,8 @@ jobs:
           test -f "build/${PLUGIN_SLUG}/classes/class-algolia-batch-writer.php"
           test ! -e "build/${PLUGIN_SLUG}/vendor"
           test ! -e "build/${PLUGIN_SLUG}/tests"
+          test ! -e "build/${PLUGIN_SLUG}/composer.json"
+          test ! -e "build/${PLUGIN_SLUG}/.scrutinizer.yml"
           # The plugin header version must match the release tag (without a leading "v").
           grep -qE "^ \* Version: +${TAG#v}\$" "build/${PLUGIN_SLUG}/${PLUGIN_SLUG}.php"
 

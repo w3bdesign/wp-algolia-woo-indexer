@@ -148,23 +148,88 @@ final class AlgoliaConnectionStatus {
 	 */
 	private function get_algolia_response_status( $response, $settings, $status ) {
 		if ( is_wp_error( $response ) ) {
-			$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
-			$status['message'] = __( 'Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below.', 'algolia-woo-indexer' );
-			$status['details'] = $this->sanitize_connection_diagnostic(
-				sprintf(
-					/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
-					__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
-					$response->get_error_code(),
-					$response->get_error_message()
-				),
-				array( $settings['api_key'], $settings['search_api_key'] )
-			);
-			return $status;
+			return $this->get_transport_error_status( $response, $settings, $status );
 		}
 
-		$code              = wp_remote_retrieve_response_code( $response );
-		$body              = json_decode( wp_remote_retrieve_body( $response ), true );
+		$code = wp_remote_retrieve_response_code( $response );
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+		// A search response always has a hits array, even with hitsPerPage set to 0.
+		if ( 200 === $code && is_array( $body['hits'] ?? null ) ) {
+			return array(
+				'type'      => 'success',
+				'emoji'     => '✅',
+				'title'     => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
+				'message'   => __( 'Your shop is connected and ready to send products.', 'algolia-woo-indexer' ),
+				'connected' => true,
+			);
+		}
+
+		if ( 404 === $code ) {
+			return $this->get_missing_index_status( $settings, $status );
+		}
+
+		return $this->get_http_error_status( $response, $code, $body, $settings, $status );
+	}
+
+	/**
+	 * Describe a transport error, such as a DNS failure or a blocked connection.
+	 *
+	 * @param \WP_Error $response Transport error from the WordPress HTTP API.
+	 * @param array     $settings Connection settings containing the keys to redact.
+	 * @param array     $status   Default error notice.
+	 * @return array Connection notice with redacted transport details.
+	 */
+	private function get_transport_error_status( $response, $settings, $status ) {
+		$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
+		$status['message'] = __( 'Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below.', 'algolia-woo-indexer' );
 		$status['details'] = $this->sanitize_connection_diagnostic(
+			sprintf(
+				/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
+				__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
+				$response->get_error_code(),
+				$response->get_error_message()
+			),
+			array( $settings['api_key'], $settings['search_api_key'] )
+		);
+		return $status;
+	}
+
+	/**
+	 * Describe a missing index, which Algolia reports after accepting the keys.
+	 *
+	 * A missing index is expected for a new shop, so there is nothing to debug and
+	 * the notice has no details.
+	 *
+	 * @param array $settings Connection settings containing the index name.
+	 * @param array $status   Default error notice.
+	 * @return array Connected warning notice.
+	 */
+	private function get_missing_index_status( $settings, $status ) {
+		$status['type']    = 'warning';
+		$status['emoji']   = '⚠️';
+		$status['title']   = __( 'Connected, but the index does not exist yet', 'algolia-woo-indexer' );
+		$status['message'] = sprintf(
+			/* translators: %s: Algolia index name. */
+			__( 'There is no index called "%s" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling.', 'algolia-woo-indexer' ),
+			$settings['index_name']
+		);
+		$status['connected'] = true;
+		return $status;
+	}
+
+	/**
+	 * Describe a failed HTTP response, with advice for the codes a shop owner can act on.
+	 *
+	 * @param array $response WordPress HTTP response.
+	 * @param mixed $code     HTTP response code.
+	 * @param mixed $body     Decoded JSON response body.
+	 * @param array $settings Connection settings containing the keys to redact.
+	 * @param array $status   Default error notice.
+	 * @return array Connection notice with redacted HTTP details.
+	 */
+	private function get_http_error_status( $response, $code, $body, $settings, $status ) {
+		$details = $this->sanitize_connection_diagnostic(
 			sprintf(
 				/* translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic. */
 				__( 'HTTP %1$d (%2$s): %3$s', 'algolia-woo-indexer' ),
@@ -175,41 +240,29 @@ final class AlgoliaConnectionStatus {
 			array( $settings['api_key'], $settings['search_api_key'] )
 		);
 
-		if ( 200 === $code && is_array( $body ) && isset( $body['hits'] ) && is_array( $body['hits'] ) ) {
-			$status = array(
-				'type'      => 'success',
-				'emoji'     => '✅',
-				'title'     => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
-				'message'   => __( 'Your shop is connected and ready to send products.', 'algolia-woo-indexer' ),
-				'connected' => true,
-			);
-		} elseif ( 400 === $code ) {
-			$status['message'] = __( 'Algolia could not use these settings. Check the Application ID and index name, then save again.', 'algolia-woo-indexer' );
-		} elseif ( 401 === $code || 403 === $code ) {
-			$status['title']   = __( 'Algolia did not accept the Search API Key', 'algolia-woo-indexer' );
-			$status['message'] = __( 'Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again.', 'algolia-woo-indexer' );
-		} elseif ( 404 === $code ) {
-			// Algolia accepted the keys; only the index is missing, which is normal for a new shop.
-			$status['connected'] = true;
-			$status['type']      = 'warning';
-			$status['emoji']     = '⚠️';
-			$status['title']     = __( 'Connected, but the index does not exist yet', 'algolia-woo-indexer' );
-			$status['message']   = sprintf(
-				/* translators: %s: Algolia index name. */
-				__( 'There is no index called "%s" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling.', 'algolia-woo-indexer' ),
-				$settings['index_name']
-			);
-			// A missing index is expected for a new shop, so there is nothing to debug.
-			unset( $status['details'] );
-		} elseif ( 429 === $code ) {
-			$status['title']   = __( 'Algolia is busy', 'algolia-woo-indexer' );
-			$status['message'] = __( 'Too many requests were sent in a short time. Wait a minute, then reload this page.', 'algolia-woo-indexer' );
-		} elseif ( $code >= 500 ) {
-			$status['title']   = __( 'Algolia is having problems', 'algolia-woo-indexer' );
-			$status['message'] = __( 'This is usually temporary. Reload this page in a few minutes.', 'algolia-woo-indexer' );
-		}
+		$rejected_key = array(
+			'title'   => __( 'Algolia did not accept the Search API Key', 'algolia-woo-indexer' ),
+			'message' => __( 'Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again.', 'algolia-woo-indexer' ),
+		);
+		$advice       = array(
+			400 => array(
+				'message' => __( 'Algolia could not use these settings. Check the Application ID and index name, then save again.', 'algolia-woo-indexer' ),
+			),
+			401 => $rejected_key,
+			403 => $rejected_key,
+			429 => array(
+				'title'   => __( 'Algolia is busy', 'algolia-woo-indexer' ),
+				'message' => __( 'Too many requests were sent in a short time. Wait a minute, then reload this page.', 'algolia-woo-indexer' ),
+			),
+			500 => array(
+				'title'   => __( 'Algolia is having problems', 'algolia-woo-indexer' ),
+				'message' => __( 'This is usually temporary. Reload this page in a few minutes.', 'algolia-woo-indexer' ),
+			),
+		);
 
-		return $status;
+		// Every 5xx response gets the same advice. Other codes keep the default notice.
+		$key = $code >= 500 ? 500 : $code;
+		return array_merge( $status, array( 'details' => $details ), $advice[ $key ] ?? array() );
 	}
 
 	/**

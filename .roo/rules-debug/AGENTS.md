@@ -32,10 +32,16 @@ and must not contradict it.
   are cached per request, and `sanitize_connection_diagnostic()` redacts
   both keys, so a diagnostic string will never show you the real key
 - A send that works manually but not automatically means the auto-send
-  option is not `'1'`. `init()` only registers the `woocommerce_new_product`
-  and `woocommerce_update_product` hooks when it is, and
-  `send_new_product_to_algolia()` additionally ignores any product whose
+  option is not `'1'`. `AlgoliaAutoSendQueue::register()` only registers the
+  `woocommerce_new_product` and `woocommerce_update_product` hooks when it
+  is, and `queue_product()` additionally ignores any product whose
   status is not `publish`
+- Automatic sends run later, as the `algowoo_send_products` Action Scheduler
+  job (group `algolia-woo-indexer`, under Tools > Scheduled Actions). The
+  result of the last one is on the Settings page under "Product indexing",
+  stored in `_algolia_woo_indexer_last_auto_send`, and failures are in the
+  WooCommerce log (source `algolia-woo-indexer`). Admin notices from the
+  sender never appear for automatic sends
 - `wp_die()` with a 403 from `Algolia_Verify_Nonces` means either an
   expired nonce or a user without `manage_options`. All three verifiers
   check both

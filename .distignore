@@ -17,6 +17,7 @@
 /.gitignore
 /.gitattributes
 /AGENTS.md
+/composer.json
 /composer.lock
 /phpcs.xml
 /phpmd.xml
@@ -24,6 +25,7 @@
 /phpstan.neon.dist
 /phpunit.xml.dist
 /renovate.json
+/.scrutinizer.yml
 /repomix.config.json
 /repomix-output.*
 .DS_Store

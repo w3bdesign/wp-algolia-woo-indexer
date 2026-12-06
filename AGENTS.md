@@ -17,6 +17,15 @@ repository.
   instead of being locked out. Do not "fix" the WordPress header up to 7.1.
   A unit test asserts the headers match the supported constants. Keep
   `readme.txt` and `README.md` in sync
+- The plugin is distributed through GitHub releases only, not WordPress.org.
+  WordPress.org-only readme rules (`Contributors` usernames, directory naming,
+  Plugin Check's `load_plugin_textdomain()` warning) do not apply. The plugin
+  is called **Algolia Woo Indexer** everywhere: the `Plugin Name` header,
+  `readme.txt`, `README.md` and the admin menu. The header also declares
+  `Requires Plugins: woocommerce`, a core feature that blocks activation
+  without WooCommerce for zip installs too. `Version_Requirements_Test`
+  asserts the readme name, `Stable tag` and `Version` match and that both
+  headers are present
 - Plugin code must stay PHP 8.5 compatible: `phpcs.xml` sets `testVersion`
   to `8.5-`, `phpstan.neon.dist` analyses for PHP 8.5 to 8.6, and
   `composer.json` declares `"php": ">=8.5"` and pins
@@ -35,7 +44,8 @@ repository.
   `Algolia_Check_Requirements::check_version()`, called by `check_versions()`
   (PHP and WordPress) and `check_woocommerce_version()` (reads `WC()->version`
   and skips when `WC()` does not exist). Both, and `check_unmet_requirements()`,
-  are hooked on `admin_init` inside the `is_admin()` block of `init()`: by then
+  are hooked on `admin_init` by `Algolia_Woo_Indexer::register_admin_hooks()`,
+  which `init()` calls only inside `is_admin()`: by then
   `load_textdomain()` has run on `plugins_loaded`, so the notices are
   translatable, and WooCommerce has loaded. Do not move them back to plugin
   load. When a minimum is raised, decide whether its supported version should
@@ -81,8 +91,16 @@ repository.
 
 - Two-phase init: `algolia-woo-indexer.php` `require_once`s every class
   file, then calls `\Algowoo\Algolia_Woo_Indexer::get_instance()` and
-  registers the activation/deactivation hooks on that instance. The
-  constructor calls the static `init()`, which registers all hooks
+  registers the activation/deactivation hooks on one
+  `AlgoliaPluginLifecycle` instance (`activate()` / `deactivate()`). The
+  main class is only a bootstrapper. Its constructor builds the
+  `AlgoliaSettingsPage`, the `AlgoliaIndexedFieldsPage` and one
+  `AlgoliaAdminScreens`, then calls the private `init()`. That registers the
+  hooks that run on every request (text domain, `AlgoliaAutoSendQueue`,
+  the excluded-fields setting). It then calls `register_admin_hooks()` inside
+  `is_admin()`. Hooks are registered on those instances, not on class names.
+  Give new feature code its own class rather than adding it to the main
+  class, which split out of 18 methods to stay under the 10-method limit
 - All classes live in namespace `Algowoo` and are loaded manually, with no
   autoloader. A new class file needs a `require_once` in the main file
 - Classes are one of two styles:
@@ -93,10 +111,14 @@ repository.
     `AlgoliaSettingsFields`, `AlgoliaFieldCatalog`,
     `AlgoliaFieldSelection`, `AlgoliaRecordFilter`, `AlgoliaIndexedFieldsPage`
     (`class-algolia-indexed-fields-page.php`), `AlgoliaSetupChecklist`
-    (`class-algolia-setup-checklist.php`) and `AlgoliaAdminScreens`.
-    The main class uses
+    (`class-algolia-setup-checklist.php`), `AlgoliaAdminScreens`,
+    `AlgoliaSettingsPage` (`class-algolia-settings-page.php`: section
+    registration, `save_settings()`, `render()` and the static
+    `get_algolia_settings()`), `AlgoliaAutoSendQueue`
+    (`class-algolia-auto-send-queue.php`) and `AlgoliaPluginLifecycle`
+    (`class-algolia-plugin-lifecycle.php`). The main class takes
     `AlgoliaConnectionStatus` as an injected, optional constructor
-    dependency. `AlgoliaSettingsFields` is called statically as Settings API
+    dependency and passes it to `AlgoliaSettingsPage`. `AlgoliaSettingsFields` is called statically as Settings API
     render callbacks
   - The field selection is three small instance classes, each taking the
     previous one in its constructor (defaulting to a new one):
@@ -137,10 +159,10 @@ repository.
   this URL
 - There is no AJAX. The settings form and the "Send products" form are
   plain POSTs to `admin.php?page=algolia-woo-indexer-settings`, handled on
-  `admin_init` by `update_settings_options()` and `maybe_send_products()`.
-  The Indexed Fields form is a plain POST to
-  `admin.php?page=algolia-woo-indexer-fields`, handled on `admin_init` by
-  the static `update_indexed_fields()`
+  `admin_init` by `AlgoliaSettingsPage::save_settings()` and
+  `Algolia_Woo_Indexer::maybe_send_products()`. The Indexed Fields form is a
+  plain POST to `admin.php?page=algolia-woo-indexer-fields`, handled on
+  `admin_init` by `AlgoliaIndexedFieldsPage::handle_submission()`
 - Styles and scripts are enqueued by hook suffix, not on every admin page.
   The Settings page suffix is `toplevel_page_algolia-woo-indexer-settings`
   and the Indexed Fields suffix is
@@ -151,18 +173,18 @@ repository.
   translated format from `data-algowoo-format`) loads only on the Indexed
   Fields page
 - Settings fields are registered in a data-driven `$fields` array in
-  `Algolia_Woo_Indexer::setup_settings_sections()`. Add a field there and a
+  `AlgoliaSettingsPage::register_sections()`. Add a field there and a
   `render_*` method in `AlgoliaSettingsFields`
 - Product sends are triggered either by the manual form, which is protected
   by both a nonce and a capability check, or automatically when the
-  auto-send option is `'1'`, by `send_new_product_to_algolia()` on
+  auto-send option is `'1'`, by `AlgoliaAutoSendQueue::queue_product()` on
   WooCommerce's `woocommerce_new_product` and `woocommerce_update_product`
-  actions (`Algolia_Woo_Indexer::AUTO_SEND_HOOKS`). They pass
+  actions (`AlgoliaAutoSendQueue::HOOKS`, hooked by its `register()`). They pass
   `( $product_id, $product )`, and only products whose `get_status()` is
   `publish` are queued
-- **Automatic sends are batched per request.** `send_new_product_to_algolia()`
-  only adds the ID to `$pending_product_ids` and, the first time, hooks
-  `send_pending_products()` on `shutdown`, which sends every queued ID in one
+- **Automatic sends are batched per request.** `queue_product()`
+  only adds the ID to the queue's `$pending_product_ids` and, the first time,
+  hooks `send_pending()` on `shutdown`, which sends every queued ID in one
   `send_products_to_algolia( $ids )` call (the sender accepts an ID, a list
   of IDs, or `''` for everything). WooCommerce fires
   `woocommerce_update_product` twice for one admin save, and sending
@@ -170,6 +192,20 @@ repository.
   product once, in its final state, and turns a bulk edit into one request.
   Do not "simplify" it back to an immediate send or to a sent-once flag,
   which would skip later saves in the same request
+- **The automatic send runs as an Action Scheduler job, not in the save
+  request.** `send_pending()` calls
+  `as_enqueue_async_action( 'algowoo_send_products', array( $ids ), 'algolia-woo-indexer' )`
+  (WooCommerce bundles Action Scheduler; the jobs show under Tools >
+  Scheduled Actions), so a save never waits on Algolia (up to 4 hosts × 30 s).
+  Only when `as_enqueue_async_action()` does not exist does it call
+  `send_now()` directly. `register()` hooks `send_now()` on the job **even
+  when auto-send is off**, so jobs queued before it was switched off run
+  instead of failing. `send_now()` stores the result in the non-autoloaded
+  option `_algolia_woo_indexer_last_auto_send`
+  (`array( 'time', 'sent', 'error' )`), which `AlgoliaSettingsPage` shows under
+  "Product indexing", and logs failures with `wc_get_logger()` (source
+  `algolia-woo-indexer`). The sender's `admin_notices` are useless here,
+  because the job runs when no admin page is being rendered
 - **Do not go back to `save_post` for automatic indexing.** It fires inside
   `wp_insert_post()`, before WooCommerce assigns the product type, prices
   and terms, so products created through the REST API, WP-CLI, imports or
@@ -193,13 +229,22 @@ repository.
 - Pass the capability to `current_user_can()` as a string literal. A class
   constant triggers `WordPress.WP.Capabilities.Undetermined` in PHPCS
 - All `$_POST` reads go through `filter_input()`, then `wp_unslash()`, then
-  `sanitize_text_field()`. `Algolia_Woo_Indexer::get_posted_setting()` is the
+  `sanitize_text_field()`. `AlgoliaSettingsPage::get_posted_setting()` is the
   helper for the array-shaped settings fields
 - **Never echo markup from `admin_init`, from `init()` or at file scope.**
   Queue it with `Algolia_Check_Requirements::queue_admin_notice( $message )`,
   or register your own `add_action( 'admin_notices', ... )` closure. The
   message passed to `queue_admin_notice()` must already be translated and
   unescaped; the helper escapes it
+- **The saved Write API Key is never sent to the browser.** Its field always
+  renders `value=''`, with a placeholder saying whether a key is saved. An
+  empty submission keeps the saved key. Do not put the key back in `value`:
+  a password field only hides it on screen, not in the page source
+- Escape for the context WordPress prints a value in. `add_menu_page()` /
+  `add_submenu_page()` menu titles and `add_settings_section()` /
+  `add_settings_field()` titles are printed raw, so they get `esc_html__()`.
+  Page titles (printed through `esc_html()` in `<title>`) and
+  `submit_button()` text (`esc_attr()`) get plain `__()`
 - `AlgoliaConnectionStatus` is cached per request, requires `manage_options`,
   validates the Application ID as `^[a-zA-Z0-9]+$`, disables redirects, and
   redacts both keys from diagnostics through
@@ -229,9 +274,9 @@ repository.
   `manage_options` and then the nonce. Action is
   `algolia_woo_indexer_fields_nonce_action` and field is
   `algolia_woo_indexer_fields_nonce_name`
-- `update_settings_options()` returns early unless
+- `AlgoliaSettingsPage::save_settings()` returns early unless
   `verify_settings_nonce()` is truthy, so the capability gate covers every
-  `update_option()` call in that method. `update_indexed_fields()` gates
+  `update_option()` call in that method. `handle_submission()` gates
   on `verify_fields_nonce()` the same way
 
 ## Options and constants
@@ -249,16 +294,20 @@ repository.
   - `CHANGE_ME` = `'change me'`, the placeholder compared
     case-insensitively
   - `ALGOWOO_EXCLUDED_FIELDS` = `_excluded_fields`
+  - `ALGOWOO_LAST_AUTO_SEND` = `_last_auto_send`, the result of the last
+    automatic send, written by `AlgoliaAutoSendQueue::send_now()`
 - These names are unprefixed globals, which is a known wart. Prefix any new
   constant you add
 - Each setting is its own option, `ALGOWOO_DB_OPTION . SUFFIX`, read through
-  `get_option()`. `Algolia_Woo_Indexer::get_algolia_settings()` returns the
+  `get_option()`. `AlgoliaSettingsPage::get_algolia_settings()` returns the
   connection settings
 - Form field names use an array shape, for example
   `algolia_woo_indexer_application_id[id]`, `..._admin_api_key[key]`,
   `..._search_api_key[key]`, `..._index_name[name]`
 - The four credential options are only written when the submitted value is
-  non-empty, so clearing a field does not clear the saved option
+  non-empty, so clearing a field does not clear the saved option. The Write
+  and Search API Keys are saved and seeded with autoload off, because only
+  admin pages, product saves and the send job read them
 - **`_algolia_woo_indexer_excluded_fields` holds an array**, the only
   non-string option. It is an exclusion list, not an inclusion list, so a
   missing option means every field is sent and attributes created later are
@@ -271,10 +320,13 @@ repository.
   outside the non-empty loop or automatic indexing becomes impossible to
   switch off
 - `uninstall.php` redefines `ALGOWOO_DB_OPTION` and deletes the options by
-  literal suffix, including the legacy `_index_in_stock`. Update it when
-  adding or renaming options
-- Activation seeds `'Change me'` defaults and sets the transient
-  `algowoo-plugin-notice`. Deactivation deletes only the transient
+  literal suffix, including the legacy `_index_in_stock` and
+  `_last_auto_send`, plus the legacy `algowoo-plugin-notice` transient.
+  Update it when adding or renaming options
+- Activation (`AlgoliaPluginLifecycle::activate()`) seeds `'Change me'`
+  defaults. It no longer sets the `algowoo-plugin-notice` transient, which
+  nothing ever read; deactivation (and uninstall) still delete it so sites
+  that activated an older version are cleaned up
 
 ## Two different Algolia keys
 
@@ -330,7 +382,7 @@ repository.
   field keys. There is no other `register_setting()`: the old unused
   `algolia_woo_options` registration and its `settings_fields()` call were
   removed, because the settings form posts to the plugin page and is saved
-  by `update_settings_options()`, not by `options.php`
+  by `AlgoliaSettingsPage::save_settings()`, not by `options.php`
 - **New stores get a getting-started checklist** at the top of the Settings
   page, below the connection notice: connect to Algolia, publish at least
   one product, and (optional) add global attributes. Each open step links to
@@ -355,6 +407,10 @@ repository.
 - Price logic in `get_product_type_price()` handles only `simple` (sale and
   regular price getters) and `variable` (min sale, max regular variation
   prices). Other product types get `0`
+- `send_products_to_algolia()` returns the number of products sent (`0` for
+  an empty catalogue) or a `WP_Error` (`algowoo_missing_settings`,
+  `algowoo_send_failed`, `algowoo_not_acknowledged`) whose message is the
+  notice text, so the automatic send can record it
 - Outcomes are all reported through `admin_notices`: a failed write
   (`save_objects()` returns `null` for a 4xx, all hosts unreachable, a
   non-JSON body or an invalid Application ID), a result that
@@ -398,7 +454,7 @@ one says nothing about the others.
    `PHPCompatibility`, excluding
    `WordPress.Files.FileName.NotHyphenatedLowercase` and
    `WordPress.Files.FileName.InvalidClassFileName`, ignoring `vendor`,
-   `node_modules`, `dev-lib`, `.github` and `algoliasearch-client-php`.
+   `node_modules`, `dev-lib` and `.github`.
    `testVersion` is `8.5-`. `tests/` is checked too. The installed
    PHPCompatibility 9.3.5 predates PHP 8, so it cannot flag 8.x issues; the
    10.0 alpha passes cleanly on `classes/` and `tests/`
@@ -408,17 +464,19 @@ one says nothing about the others.
    far: `TooManyMethods` with a maximum of 10 that also counts `test_*`
    methods, and `Superglobals`. PHPMD's own defaults are looser and hid both
    from local runs. The only rule excluded is `LongVariable`.
-   `phpmd.baseline.xml` records the 9 pre-existing findings in `classes/` so
+   `phpmd.baseline.xml` records the 6 pre-existing findings in `classes/` so
    that only new violations fail. Do not grow the baseline to hide new
    findings. If Codacy reports something `composer phpmd` did not, align
    `phpmd.xml` with it rather than only fixing the instance.
    Its `StaticAccess` rule fires on this codebase's deliberate static
    style. The accepted workaround is a
    `@SuppressWarnings("PHPMD.StaticAccess")` line in the docblock of the
-   static hook callback, not a refactor to dependency injection. It is
-   already applied to `maybe_send_products()`, `init()`,
-   `send_new_product_to_algolia()`, `update_settings_options()`,
-   `update_indexed_fields()` and
+   hook callback that calls the static classes, not a refactor to
+   dependency injection. It is already applied to
+   `Algolia_Woo_Indexer::maybe_send_products()`,
+   `AlgoliaAutoSendQueue::send_pending()`,
+   `AlgoliaSettingsPage::save_settings()`,
+   `AlgoliaIndexedFieldsPage::handle_submission()` and
    `Algolia_Send_Products::send_products_to_algolia()`.
    The only other production suppression is
    `@SuppressWarnings("PHPMD.ExitExpression")` on

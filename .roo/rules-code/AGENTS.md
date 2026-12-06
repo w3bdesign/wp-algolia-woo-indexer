@@ -23,7 +23,7 @@ must not contradict it.
   `Algolia_Check_Requirements::queue_admin_notice()`, which escapes the
   already-translated message for you
 - Read the connection settings through
-  `Algolia_Woo_Indexer::get_algolia_settings()`, not scattered
+  `AlgoliaSettingsPage::get_algolia_settings()`, not scattered
   `get_option()` calls
 - Records are built by `Algolia_Send_Products::build_records()` /
   `build_record()`, which take one `AlgoliaRecordFilter` per send. There
@@ -48,6 +48,6 @@ must not contradict it.
   `get_product_type_price()`: `simple` uses the sale and regular price
   getters, `variable` uses `get_variation_sale_price( 'min', true )` and
   `get_variation_regular_price( 'max', true )`. Everything else returns `0`
-- Add `@SuppressWarnings(PHPMD.StaticAccess)` to the docblock of any new
-  static hook callback that calls other classes statically, otherwise
+- Add `@SuppressWarnings("PHPMD.StaticAccess")` to the docblock of any new
+  hook callback that calls other classes statically, otherwise
   Codacy blocks the merge

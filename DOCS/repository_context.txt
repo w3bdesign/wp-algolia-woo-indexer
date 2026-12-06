@@ -141,6 +141,7 @@ tests/
   shims.php
 .distignore
 .gitignore
+.scrutinizer.yml
 AGENTS.md
 algolia-woo-indexer.php
 composer.json
@@ -3538,6 +3539,30 @@ uninstall.php
 478: ##### PHPUnit
 479: /.phpunit.cache/
 480: /build/
+````
+
+## File: .scrutinizer.yml
+````yaml
+ 1: build:
+ 2:   image: default-jammy # Ubuntu 22.04 - libxml2 2.9.13 satisfies PHP 8.5's >= 2.9.4 requirement
+ 3:   environment:
+ 4:     php:
+ 5:       version: "8.5"
+ 6:   nodes:
+ 7:     analysis:
+ 8:       dependencies:
+ 9:         override:
+10:           - composer install --no-interaction --prefer-dist
+11:       tests:
+12:         override:
+13:           - php-scrutinizer-run
+14: filter:
+15:   excluded_paths:
+16:     - 'tests/*'
+17:     - 'DOCS/*'
+18:     - 'vendor/*'
+19:     - 'languages/*'
+20:     - 'assets/*'
 ````
 
 ## File: phpunit.xml.dist

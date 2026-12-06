@@ -9,19 +9,13 @@
 namespace Algowoo;
 
 use Algowoo\Algolia_Check_Requirements;
+use WP_Error;
 
 /**
  * Abort if this file is called directly
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // @codeCoverageIgnore
-}
-
-/**
- * Include plugin file if function is_plugin_active does not exist
- */
-if ( ! function_exists( 'is_plugin_active' ) ) {
-	require_once ABSPATH . '/wp-admin/includes/plugin.php';
 }
 
 /**
@@ -46,6 +40,8 @@ define( 'ALGOLIA_SEARCH_API_KEY', '_search_api_key' );
 define( 'ALGOLIA_API_KEY', '_admin_api_key' );
 // Field keys the user unchecked on the Indexed Fields page. Missing or empty means every field is sent.
 define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
+// Result of the last automatic send, shown on the Settings page. Not autoloaded.
+define( 'ALGOWOO_LAST_AUTO_SEND', '_last_auto_send' );
 
 if ( ! class_exists( Algolia_Send_Products::class ) ) {
 	/**
@@ -54,9 +50,6 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 	 * @todo Rename class "Algolia_Send_Products" to match the regular expression ^[A-Z][a-zA-Z0-9]*$.
 	 */
 	class Algolia_Send_Products {
-
-		const PLUGIN_NAME      = 'Algolia Woo Indexer';
-		const PLUGIN_TRANSIENT = 'algowoo-plugin-notice';
 
 		/**
 		 * Get sale price or regular price based on product type
@@ -84,12 +77,13 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 		 * Send WooCommerce products to Algolia
 		 *
 		 * Called statically from hook callbacks, so the requirement checks have to
-		 * be reached statically.
+		 * be reached statically. Outcomes are queued as admin notices for the manual
+		 * send, and also returned, so the automatic send can record them.
 		 *
 		 * @SuppressWarnings("PHPMD.StaticAccess")
 		 *
 		 * @param int|string|int[]|null $id ID of a product, a list of IDs, or '' to send all published products.
-		 * @return void
+		 * @return int|\WP_Error Number of products sent, or the error that stopped the send.
 		 */
 		public static function send_products_to_algolia( $id = '' ) {
 			$algolia_application_id = self::get_setting( ALGOLIA_APP_ID );
@@ -98,7 +92,7 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 
 			// Queues its own admin notice when a value is missing.
 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
-				return;
+				return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
 			}
 
 			/**
@@ -128,7 +122,7 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 					);
 				}
 
-				return;
+				return 0;
 			}
 
 			$records = self::build_records( $products, new AlgoliaRecordFilter() );
@@ -137,19 +131,20 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 			$result = self::save_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $records );
 
 			// save_records() has already queued an error notice.
-			if ( null === $result ) {
-				return;
+			if ( is_wp_error( $result ) ) {
+				return $result;
 			}
 
 			if ( ! self::is_acknowledged( $result ) ) {
-				Algolia_Check_Requirements::queue_admin_notice(
-					__( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' )
-				);
+				$message = __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' );
+				Algolia_Check_Requirements::queue_admin_notice( $message );
 
-				return;
+				return new WP_Error( 'algowoo_not_acknowledged', $message );
 			}
 
 			self::queue_success_notice( count( $records ), $algolia_index_name );
+
+			return count( $records );
 		}
 
 		/**
@@ -257,23 +252,26 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 		 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
 		 * @param string                           $index_name Index to write to.
 		 * @param array<int, array<string, mixed>> $records    Records to save.
-		 * @return array<int, mixed>|null One response per batch, or null when Algolia refused or could not be reached.
+		 * @return array<int, mixed>|\WP_Error One response per batch, or an error when Algolia refused or could not be reached.
 		 */
 		private static function save_records( AlgoliaBatchWriter $writer, $index_name, $records ) {
 			$responses = $writer->save_objects( $index_name, $records );
 
-			if ( null === $responses ) {
-				add_action(
-					'admin_notices',
-					function () {
-						echo '<div class="error notice">
-							<p>' . esc_html__( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) . '</p>
-							</div>';
-					}
-				);
+			if ( null !== $responses ) {
+				return $responses;
 			}
 
-			return $responses;
+			$message = __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' );
+			add_action(
+				'admin_notices',
+				function () use ( $message ) {
+					echo '<div class="error notice">
+						<p>' . esc_html( $message ) . '</p>
+						</div>';
+				}
+			);
+
+			return new WP_Error( 'algowoo_send_failed', $message );
 		}
 
 		/**

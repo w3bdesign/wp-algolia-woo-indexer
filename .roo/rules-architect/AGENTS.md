@@ -10,12 +10,13 @@ notes and must not contradict it.
   `admin.php?page=algolia-woo-indexer-settings`, and the Indexed Fields form
   to `admin.php?page=algolia-woo-indexer-fields`, all handled on
   `admin_init`
-- Singleton on the main class exists so the activation/deactivation hooks
-  can be bound to one instance, and so `init()` registers its hooks only
-  once. Not because of AJAX
+- Singleton on the main class exists so `init()` registers its hooks only
+  once. Not because of AJAX. The activation/deactivation hooks are bound to
+  an `AlgoliaPluginLifecycle` instance
 - Mostly static methods, but not "no dependency injection":
   `Algolia_Woo_Indexer` takes `AlgoliaConnectionStatus` as an optional
-  injected constructor dependency. New collaborators should follow that
+  injected constructor dependency and hands it to `AlgoliaSettingsPage`.
+  New collaborators should follow that
   pattern rather than adding more static coupling
 - Static access is deliberate and is suppressed per-callback with
   `@SuppressWarnings(PHPMD.StaticAccess)`, because Codacy runs PHPMD and

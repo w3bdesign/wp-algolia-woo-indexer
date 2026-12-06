@@ -28,12 +28,49 @@ final class AlgoliaIndexedFieldsPage {
 	private $selection;
 
 	/**
+	 * Admin-screen helpers, used to read the posted keys and queue the notice.
+	 *
+	 * @var AlgoliaAdminScreens
+	 */
+	private $screens;
+
+	/**
 	 * Create the page renderer.
 	 *
-	 * @param AlgoliaFieldSelection $selection The saved field selection.
+	 * @param AlgoliaFieldSelection    $selection The saved field selection.
+	 * @param AlgoliaAdminScreens|null $screens   Optional admin-screen helpers.
 	 */
-	public function __construct( AlgoliaFieldSelection $selection ) {
+	public function __construct( AlgoliaFieldSelection $selection, ?AlgoliaAdminScreens $screens = null ) {
 		$this->selection = $selection;
+		$this->screens   = $screens ?? new AlgoliaAdminScreens();
+	}
+
+	/**
+	 * Save or reset the Indexed Fields selection. Hooked on admin_init.
+	 *
+	 * Both the nonce and the manage_options capability are enforced before the
+	 * option is written or deleted, for the reset button too. The nonce verifier
+	 * is static, so it has to be reached statically.
+	 *
+	 * @SuppressWarnings("PHPMD.StaticAccess")
+	 *
+	 * @return void
+	 */
+	public function handle_submission(): void {
+		if ( ! Algolia_Verify_Nonces::verify_fields_nonce() ) {
+			return;
+		}
+
+		$option = ALGOWOO_DB_OPTION . ALGOWOO_EXCLUDED_FIELDS;
+
+		if ( is_string( filter_input( INPUT_POST, 'algolia_woo_indexer_fields_reset', FILTER_DEFAULT ) ) ) {
+			delete_option( $option );
+			$this->screens->queue_success_notice( __( 'Default field selection restored. All fields will be sent.', 'algolia-woo-indexer' ) );
+			return;
+		}
+
+		update_option( $option, $this->selection->sanitize_submission( $this->screens->get_posted_field_keys() ) );
+		$this->screens->queue_success_notice( __( 'Field selection saved.', 'algolia-woo-indexer' ) );
 	}
 
 	/**
