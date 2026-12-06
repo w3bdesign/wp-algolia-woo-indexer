@@ -7,6 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
+use Algowoo\Algolia_Check_Requirements;
 use Algowoo\Algolia_Woo_Indexer;
 use Algowoo\AlgoliaAdminScreens;
 use Algowoo\AlgoliaFieldSelection;
@@ -17,7 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Covers hook registration and the requirement notices queued by init().
+ * Covers hook registration, including the requirement checks init() hooks on admin_init.
  *
  * PHPMD suppression: the plugin's API is static, so it has to be called
  * statically until the production code is refactored.
@@ -43,6 +44,8 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		self::assertFalse( has_action( 'admin_menu' ) );
 		self::assertFalse( has_action( 'admin_init' ) );
 		self::assertFalse( has_action( 'save_post' ) );
+		self::assertFalse( has_action( 'woocommerce_new_product' ) );
+		self::assertFalse( has_action( 'woocommerce_update_product' ) );
 		self::assertSame( '', $this->get_static_property( Algolia_Woo_Indexer::class, 'plugin_url' ) );
 	}
 
@@ -63,6 +66,9 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_settings_options' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'maybe_send_products' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_indexed_fields' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) ) );
 		self::assertNotFalse( has_action( 'load-toplevel_page_algolia-woo-indexer-settings', array( new AlgoliaAdminScreens(), 'redirect_legacy_settings_page' ) ) );
 		self::assertNotFalse(
 			has_filter(
@@ -86,27 +92,31 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Automatic indexing hooks save_post on every request type, not only in admin.
+	 * Automatic indexing hooks WooCommerce's product actions on every request type, never save_post.
 	 *
 	 * @param bool $is_admin Whether the request is an admin request.
 	 * @return void
 	 */
 	#[DataProvider( 'request_types' )]
-	public function test_auto_send_hooks_save_post( $is_admin ) {
+	public function test_auto_send_hooks_product_saves( $is_admin ) {
 		Functions\when( 'is_admin' )->justReturn( $is_admin );
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => '1' ) );
-		$hooks = $this->record_save_post_hooks();
+		$hooks = $this->record_auto_send_hooks();
 
 		Algolia_Woo_Indexer::init();
 
+		$callback = array( Algolia_Woo_Indexer::class, 'send_new_product_to_algolia' );
 		self::assertSame(
-			array( array( array( Algolia_Woo_Indexer::class, 'send_new_product_to_algolia' ), 10, 2 ) ),
+			array(
+				array( 'woocommerce_new_product', $callback, 10, 2 ),
+				array( 'woocommerce_update_product', $callback, 10, 2 ),
+			),
 			$hooks->getArrayCopy()
 		);
 	}
 
 	/**
-	 * Auto-send values that must not register the save_post hook.
+	 * Auto-send values that must not register the automatic indexing hooks.
 	 *
 	 * @return array<string, array{mixed}>
 	 */
@@ -125,9 +135,9 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	 * @return void
 	 */
 	#[DataProvider( 'auto_send_disabled_values' )]
-	public function test_save_post_needs_string_one( $value ) {
+	public function test_auto_send_needs_string_one( $value ) {
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => $value ) );
-		$hooks = $this->record_save_post_hooks();
+		$hooks = $this->record_auto_send_hooks();
 
 		Algolia_Woo_Indexer::init();
 
@@ -135,24 +145,28 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * An old WordPress version queues a notice naming both minimum versions.
+	 * An old WordPress version queues the WordPress version error on admin_init.
 	 *
 	 * @return void
 	 */
 	public function test_warns_when_wordpress_too_old() {
 		global $wp_version;
 		$wp_version = '6.9'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restored in tearDown().
+		Functions\when( 'is_admin' )->justReturn( true );
+		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Woo_Indexer::init();
+		self::assertCount( 0, $notices );
+		$this->run_requirement_checks( $admin_init );
 
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( 1, $rendered );
-		self::assertStringContainsString( 'requires minimum PHP version 8.5 and WordPress version 7.1', $rendered[0] );
+		self::assertStringContainsString( 'requires WordPress 7.1 or newer, but this site runs WordPress 6.9, which is not supported.', $rendered[0] );
 	}
 
 	/**
-	 * An old PHP version queues the same requirements notice.
+	 * An unsupported PHP version queues the PHP version error on admin_init.
 	 *
 	 * @return void
 	 */
@@ -163,15 +177,18 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 				return PHP_VERSION === $version ? \version_compare( '8.4.0', $minimum, $operator ) : \version_compare( $version, $minimum, $operator );
 			}
 		);
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+		Functions\when( 'is_admin' )->justReturn( true );
+		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
+		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Woo_Indexer::init();
+		$this->run_requirement_checks( $admin_init );
 
 		self::assertCount( 1, $notices );
 	}
 
 	/**
-	 * Missing PHP extensions are reported through check_unmet_requirements().
+	 * Missing PHP extensions are reported through check_unmet_requirements() on admin_init.
 	 *
 	 * @return void
 	 */
@@ -182,9 +199,12 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 				return 'curl' !== $extension;
 			}
 		);
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+		Functions\when( 'is_admin' )->justReturn( true );
+		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
+		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Woo_Indexer::init();
+		$this->run_requirement_checks( $admin_init );
 
 		self::assertStringContainsString( '&quot;cURL&quot; PHP extension', $this->render_notices( $notices )[0] );
 	}

@@ -8,7 +8,7 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\Algolia_Check_Requirements;
-use Algowoo\Tests\Support\Test_Case;
+use Algowoo\Tests\Support\Requirements_Test_Case;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -21,24 +21,24 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
 #[CoversClass( Algolia_Check_Requirements::class )]
-final class Version_Requirements_Test extends Test_Case {
+final class Version_Requirements_Test extends Requirements_Test_Case {
 
 	/**
-	 * The minimum versions match the plugin header.
+	 * The headers name the oldest supported versions, so those sites can install the plugin.
 	 *
 	 * @return void
 	 */
 	public function test_minimums_match_plugin_header() {
 		$header = implode( '', file( self::plugin_dir() . '/algolia-woo-indexer.php' ) );
 
-		self::assertSame( '8.5', ALGOLIA_MIN_PHP_VERSION );
+		self::assertSame( '8.6', ALGOLIA_MIN_PHP_VERSION );
 		self::assertSame( '7.1', ALGOLIA_MIN_WP_VERSION );
-		self::assertStringContainsString( 'Requires PHP: ' . ALGOLIA_MIN_PHP_VERSION, $header );
-		self::assertStringContainsString( 'Requires at least: ' . ALGOLIA_MIN_WP_VERSION, $header );
+		self::assertStringContainsString( 'Requires PHP: ' . ALGOWOO_MIN_SUPPORTED_PHP_VERSION, $header );
+		self::assertStringContainsString( 'Requires at least: ' . ALGOWOO_MIN_SUPPORTED_WP_VERSION, $header );
 	}
 
 	/**
-	 * The running PHP, which is 8.5 or newer, passes the PHP check.
+	 * The running PHP, which is 8.6 or newer, passes the PHP check.
 	 *
 	 * @return void
 	 */

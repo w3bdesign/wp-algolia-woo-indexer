@@ -8,7 +8,7 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\Algolia_Check_Requirements;
-use Algowoo\Tests\Support\Test_Case;
+use Algowoo\Tests\Support\Requirements_Test_Case;
 use Brain\Monkey\Actions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -22,10 +22,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
 #[CoversClass( Algolia_Check_Requirements::class )]
-final class Requirement_Notices_Test extends Test_Case {
+final class Requirement_Notices_Test extends Requirements_Test_Case {
 
 	/**
-	 * Settings combinations where one required value is empty.
+	 * Settings combinations where one required value is empty or still the placeholder.
 	 *
 	 * @return array<string, array{mixed, mixed, mixed}>
 	 */
@@ -35,11 +35,13 @@ final class Requirement_Notices_Test extends Test_Case {
 			'missing API key'        => array( 'app', '', 'index' ),
 			'missing index name'     => array( 'app', 'key', '' ),
 			'all missing'            => array( null, false, '0' ),
+			'placeholder index name' => array( 'app', 'key', 'Change me' ),
+			'placeholder app ID'     => array( ' CHANGE ME ', 'key', 'index' ),
 		);
 	}
 
 	/**
-	 * Any empty setting fails the check and queues one notice.
+	 * Any empty or placeholder setting fails the check and queues one notice.
 	 *
 	 * @param mixed $app_id     Application ID.
 	 * @param mixed $api_key    Write API key.

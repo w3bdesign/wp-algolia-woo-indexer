@@ -10,7 +10,7 @@
 *  If uninstall was not called from WordPress, then exit
 */
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
 define( 'ALGOWOO_DB_OPTION', '_algolia_woo_indexer' );

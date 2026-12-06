@@ -31,6 +31,7 @@ abstract class Test_Case extends TestCase {
 		'class-check-requirements.php',
 		'class-verify-nonces.php',
 		'class-send-products.php',
+		'class-algolia-batch-writer.php',
 		'class-algolia-connection-status.php',
 		'class-algolia-settings-fields.php',
 		'class-algolia-setup-checklist.php',
@@ -148,11 +149,11 @@ abstract class Test_Case extends TestCase {
 	 */
 	private function reset_plugin_statics() {
 		$statics = array(
-			'Algowoo\Algolia_Woo_Indexer'   => array(
-				'instance'   => null,
-				'plugin_url' => '',
+			'Algowoo\Algolia_Woo_Indexer' => array(
+				'instance'            => null,
+				'plugin_url'          => '',
+				'pending_product_ids' => array(),
 			),
-			'Algowoo\Algolia_Send_Products' => array( 'algolia' => null ),
 		);
 
 		foreach ( $statics as $class_name => $properties ) {

@@ -9,8 +9,7 @@
     }
   ],
   "require": {
-    "php": ">=8.5",
-    "algolia/algoliasearch-client-php": "^4.55"
+    "php": ">=8.6"
   },
   "config": {
     "allow-plugins": {
@@ -19,7 +18,7 @@
       "phpstan/extension-installer": true
     },
     "platform": {
-      "php": "8.5.0"
+      "php": "8.6.0"
     }
   },
   "require-dev": {

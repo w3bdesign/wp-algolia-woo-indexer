@@ -12,10 +12,10 @@ namespace Algowoo;
  * Abort if this file is called directly
  */
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
-if ( ! class_exists( 'Algolia_Verify_Nonces' ) ) {
+if ( ! class_exists( Algolia_Verify_Nonces::class ) ) {
 	/**
 	 * Verify submitted nonces
 	 */

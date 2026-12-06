@@ -16,7 +16,7 @@ use Algowoo\Algolia_Send_Products;
  * Abort if this file is called directly
  */
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
 /**
@@ -26,7 +26,7 @@ if ( ! function_exists( 'is_plugin_active' ) ) {
 	require_once ABSPATH . '/wp-admin/includes/plugin.php';
 }
 
-if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
+if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 	/**
 	 * Algolia WooIndexer main class
 	 *
@@ -36,6 +36,12 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 
 		const PLUGIN_NAME      = 'Algolia Woo Indexer';
 		const PLUGIN_TRANSIENT = 'algowoo-plugin-notice';
+
+		/**
+		 * WooCommerce actions that trigger automatic indexing. Both fire after the
+		 * product is fully saved and pass ( $product_id, $product ).
+		 */
+		const AUTO_SEND_HOOKS = array( 'woocommerce_new_product', 'woocommerce_update_product' );
 
 		/**
 		 * Class instance
@@ -50,6 +56,14 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		 * @var string
 		 */
 		private static $plugin_url = '';
+
+		/**
+		 * Published products saved during this request, keyed by ID, waiting to be
+		 * sent on shutdown.
+		 *
+		 * @var array<int, true>
+		 */
+		private static $pending_product_ids = array();
 
 		/**
 		 * Hook suffixes returned when the plugin's admin pages were registered.
@@ -158,27 +172,6 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 			 */
 			$auto_send = get_option( ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS );
 
-			/**
-			 * Check that we have the minimum versions required and all of the required PHP extensions
-			 */
-			Algolia_Check_Requirements::check_unmet_requirements();
-
-			if ( ! Algolia_Check_Requirements::algolia_wp_version_check() || ! Algolia_Check_Requirements::algolia_php_version_check() ) {
-				add_action(
-					'admin_notices',
-					function () {
-						echo '<div class="error notice">
-                                  <p>' . sprintf(
-							/* translators: 1: Minimum PHP version, 2: Minimum WordPress version. */
-							esc_html__( 'Please check the server requirements for Algolia Woo Indexer. It requires minimum PHP version %1$s and WordPress version %2$s.', 'algolia-woo-indexer' ),
-							esc_html( ALGOLIA_MIN_PHP_VERSION ),
-							esc_html( ALGOLIA_MIN_WP_VERSION )
-						) . '</p>
-                                </div>';
-					}
-				);
-			}
-
 			$ob_class = get_called_class();
 
 			/**
@@ -190,11 +183,16 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 			 * Add actions to setup admin menu
 			 */
 			/**
-			 * Register the automatic indexing hook outside of is_admin() so that products
-			 * published through the REST API, WP-CLI or a scheduled post are also indexed.
+			 * Register the automatic indexing hooks outside of is_admin() so that products
+			 * saved through the REST API, WP-CLI, imports or code are also indexed.
+			 * WooCommerce fires them after the product, its type, prices and terms are
+			 * saved. save_post fires before that for products created through the
+			 * WooCommerce API, and not at all when only prices or stock change.
 			 */
 			if ( '1' === $auto_send ) {
-				add_action( 'save_post', array( $ob_class, 'send_new_product_to_algolia' ), 10, 2 );
+				foreach ( self::AUTO_SEND_HOOKS as $hook ) {
+					add_action( $hook, array( $ob_class, 'send_new_product_to_algolia' ), 10, 2 );
+				}
 			}
 
 			/**
@@ -210,6 +208,14 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 				add_action( 'admin_init', array( $ob_class, 'update_settings_options' ) );
 				add_action( 'admin_init', array( $ob_class, 'maybe_send_products' ) );
 				add_action( 'admin_init', array( $ob_class, 'update_indexed_fields' ) );
+				/**
+				 * The requirement checks translate their notices, so they run on admin_init,
+				 * after load_textdomain() on plugins_loaded, rather than while this file loads.
+				 * WooCommerce also loads after this plugin, so its version can only be read then.
+				 */
+				add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) );
+				add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) );
+				add_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) );
 
 				$screens = new AlgoliaAdminScreens();
 				/**
@@ -235,23 +241,47 @@ if ( ! class_exists( 'Algolia_Woo_Indexer' ) ) {
 		}
 
 		/**
-		 * Send a single product to Algolia once a new product has been published
+		 * Queue a published product to be sent to Algolia at the end of the request
 		 *
-		 * Registered as a static `save_post` callback, so the sender has to be
-		 * reached statically.
+		 * Registered as a static callback on the AUTO_SEND_HOOKS, which pass the
+		 * product ID and the saved product. Products that are not published are
+		 * skipped. WooCommerce fires woocommerce_update_product more than once for
+		 * one admin save, so products are collected and sent once, in their final
+		 * state, by send_pending_products() on shutdown.
 		 *
-		 * @SuppressWarnings("PHPMD.StaticAccess")
-		 *
-		 * @param int      $post_id ID of the product.
-		 * @param \WP_Post $post    Saved post.
+		 * @param int              $product_id ID of the product.
+		 * @param \WC_Product|null $product    Saved product.
 		 *
 		 * @return void
 		 */
-		public static function send_new_product_to_algolia( $post_id, $post ) {
-			if ( 'publish' !== $post->post_status || 'product' !== $post->post_type ) {
+		public static function send_new_product_to_algolia( $product_id, $product = null ) {
+			if ( ! is_callable( array( $product, 'get_status' ) ) || 'publish' !== $product->get_status() ) {
 				return;
 			}
-			Algolia_Send_Products::send_products_to_algolia( $post_id );
+
+			if ( array() === self::$pending_product_ids ) {
+				add_action( 'shutdown', array( get_called_class(), 'send_pending_products' ) );
+			}
+			self::$pending_product_ids[ (int) $product_id ] = true;
+		}
+
+		/**
+		 * Send every product queued during this request in one batch.
+		 *
+		 * The sender only fetches products that are still published, so a product
+		 * unpublished later in the same request is left out.
+		 *
+		 * @SuppressWarnings("PHPMD.StaticAccess")
+		 *
+		 * @return void
+		 */
+		public static function send_pending_products() {
+			$product_ids               = array_keys( self::$pending_product_ids );
+			self::$pending_product_ids = array();
+
+			if ( array() !== $product_ids ) {
+				Algolia_Send_Products::send_products_to_algolia( $product_ids );
+			}
 		}
 
 		/**

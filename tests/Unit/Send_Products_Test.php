@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for Algolia_Send_Products that stop before the Algolia client is used.
+ * Tests for Algolia_Send_Products that stop before anything is sent to Algolia.
  *
  * @package algolia-woo-indexer
  */
@@ -79,32 +79,6 @@ final class Send_Products_Test extends Test_Case {
 				'regular_price' => 0,
 			),
 			Algolia_Send_Products::get_product_type_price( $product )
-		);
-	}
-
-	/**
-	 * Without the Composer autoloader a notice is queued and nothing else happens.
-	 *
-	 * @return void
-	 */
-	public function test_missing_autoloader_queues_notice() {
-		$checked_paths = array();
-		$this->override_built_in(
-			'file_exists',
-			static function ( $path ) use ( &$checked_paths ) {
-				$checked_paths[] = $path;
-				return false;
-			}
-		);
-		Functions\expect( 'get_option' )->never();
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-
-		Algolia_Send_Products::send_products_to_algolia();
-
-		self::assertSame( array( self::plugin_dir() . '//vendor/autoload.php' ), $checked_paths );
-		self::assertSame(
-			array( '<div class="notice notice-error"><p>The Algolia PHP client is missing. Run &quot;composer install&quot; in the plugin directory.</p></div>' ),
-			$this->render_notices( $notices )
 		);
 	}
 

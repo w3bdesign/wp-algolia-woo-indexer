@@ -4,10 +4,10 @@
  * Description:     Implement Algolia indexing from WooCommerce
  * Text Domain:     algolia-woo-indexer
  * Author:          Daniel Fjeldstad
- * Requires at least: 7.1
+ * Requires at least: 7.0
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
- * Version:         1.1.1
+ * Version:         1.1.2
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *
@@ -19,7 +19,7 @@
  * Abort if this file is called directly
  */
 if ( ! defined( 'ABSPATH' ) ) {
-	exit;
+	exit; // @codeCoverageIgnore
 }
 
 /**
@@ -41,6 +41,11 @@ require_once plugin_dir_path( __FILE__ ) . '/classes/class-verify-nonces.php';
  * Class for sending products
  */
 require_once plugin_dir_path( __FILE__ ) . '/classes/class-send-products.php';
+
+/**
+ * Class for writing records to Algolia through its REST batch endpoint.
+ */
+require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-batch-writer.php';
 
 /**
  * Class for checking the Algolia connection and displaying its status.

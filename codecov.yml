@@ -1,0 +1,23 @@
+# Codecov settings. Coverage is uploaded by .github/workflows/phpunit.yml.
+# The minimum is 90% line coverage (the workflow also fails below it), so
+# Codecov's status checks expect at least 90% for the whole project and for
+# each patch. The code is currently at 100%.
+coverage:
+  precision: 2
+  round: down
+  range: "90...100"
+  status:
+    project:
+      default:
+        target: 90%
+    patch:
+      default:
+        target: 90%
+
+comment:
+  layout: "condensed_header, diff, files"
+  require_changes: true
+
+ignore:
+  - "tests"
+  - "vendor"

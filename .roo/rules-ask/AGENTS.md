@@ -17,19 +17,20 @@ notes and must not contradict it.
   and `AlgoliaAdminScreens`. The split is by responsibility, not MVC
 - Class files use the WordPress `class-name.php` convention but all live in
   the `Algowoo` namespace. There is no autoloader
-- **Composer is a runtime dependency, not just tooling.**
-  `algolia/algoliasearch-client-php` is required by
-  `Algolia_Send_Products`. PHPCS is the only dev-only dependency
+- **Composer is dev tooling only.** The plugin has no runtime Composer
+  dependencies: `AlgoliaBatchWriter` and `AlgoliaConnectionStatus` call
+  Algolia's REST API with `wp_remote_post()`, so there is no `vendor/` in
+  the installed plugin
 - Translation files in `languages/` use the standard WordPress gettext
   pipeline with the text domain `algolia-woo-indexer`
 - The settings structure is documented in code comments and in the root
   `AGENTS.md`, not in any external doc
-- Version requirements are declared in four places and must agree: the
-  plugin header, `ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION` in
-  `classes/class-check-requirements.php`, `readme.txt` and `README.md`.
-  The PHP minimum is also in `composer.json` and in `phpcs.xml`'s
-  `testVersion`. Current values are WordPress 7.1+, PHP 8.5+,
-  WooCommerce 11.2.1+
+- The plugin is built for WordPress 7.1+, PHP 8.6+ and WooCommerce
+  11.2.1+ (`ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION` /
+  `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`). The
+  plugin header and `readme.txt` deliberately say `Requires PHP: 8.5` and
+  `Requires at least: 7.0`, the oldest supported versions, so those sites
+  can install it and get a warning. See the root `AGENTS.md`
 - Licence is AGPL-3.0, declared in `LICENSE`, `readme.txt`,
   `algolia-woo-indexer.php`, `composer.json` and `README.md`
 - Constants are global `define()`s at the top of

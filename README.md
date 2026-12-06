@@ -1,6 +1,7 @@
 [![Scrutinizer Code Quality](https://img.shields.io/scrutinizer/quality/g/w3bdesign/algolia-woo-indexer/master?style=flat-square&logo=scrutinizer)](https://scrutinizer-ci.com/g/w3bdesign/algolia-woo-indexer/?branch=master)
 [![Codacy Badge](https://img.shields.io/codacy/grade/bfe1f91c2d3a40e6953baabeee88f781?style=flat-square&logo=codacy)](https://app.codacy.com/gh/w3bdesign/wp-algolia-woo-indexer/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
 [![PHP Linter](https://img.shields.io/badge/Code%20checked%20with-PHPCS-green?style=flat-square&logo=php)](https://github.com/w3bdesign/wp-algolia-woo-indexer)
+[![Codecov](https://img.shields.io/codecov/c/github/w3bdesign/wp-algolia-woo-indexer/master?style=flat-square&logo=codecov&label=Coverage)](https://codecov.io/gh/w3bdesign/wp-algolia-woo-indexer)
 [![PHPUnit](https://img.shields.io/github/actions/workflow/status/w3bdesign/wp-algolia-woo-indexer/phpunit.yml?branch=master&style=flat-square&logo=github&label=PHPUnit)](https://github.com/w3bdesign/wp-algolia-woo-indexer/actions/workflows/phpunit.yml)
 [![PHPStan | PHPMD](https://img.shields.io/github/actions/workflow/status/w3bdesign/wp-algolia-woo-indexer/static-analysis.yml?branch=master&style=flat-square&logo=github&label=PHPStan%20%7C%20PHPMD)](https://github.com/w3bdesign/wp-algolia-woo-indexer/actions/workflows/static-analysis.yml)
 [![SonarCloud](https://img.shields.io/sonar/quality_gate/w3bdesign_algolia-woo-indexer?server=https%3A%2F%2Fsonarcloud.io&style=flat-square&logo=sonarcloud&label=SonarCloud)](https://sonarcloud.io/summary/new_code?id=w3bdesign_algolia-woo-indexer)
@@ -69,9 +70,9 @@ solutions.
 
 - An account at <www.algolia.com> (either free or premium)
 - Access to install and activate plugins (usually administrator rights)
-- WordPress 7.1 or newer
+- WordPress 7.1 or newer (7.0 works, with a warning)
 - WooCommerce 11.2.1 or newer
-- PHP 8.5 or newer
+- PHP 8.6 or newer (8.5 works, with a warning)
 - PHP extensions/functions enabled: `mbstring`, `mbregex` and `cURL`
 - All products MUST have a category assigned (Uncategorized is not a
   category), or they will not be submitted
@@ -79,9 +80,7 @@ solutions.
 ## Installation
 
 - Download `algolia-woo-indexer.zip` from the **Assets** of the
-  [latest release](https://github.com/w3bdesign/wp-algolia-woo-indexer/releases/latest).
-  Do not use the "Source code" zip: it does not include the bundled Algolia
-  PHP client (`vendor/`)
+  [latest release](https://github.com/w3bdesign/wp-algolia-woo-indexer/releases/latest)
 - Login to WordPress as Admin
 - Go to `Plugins → Add New Plugin → Upload Plugin` and upload the zip, or
   extract it into the `/wp-content/plugins/` directory of your application
@@ -102,15 +101,6 @@ solutions.
   to Algolia
 - Optionally, choose which fields are sent under
   `Algolia Woo Indexer → Indexed Fields`
-
-### Installing from source
-
-If you clone the repository instead of using the release zip, install the
-Composer dependencies in the plugin directory before activating it:
-
-```bash
-composer install --no-dev --optimize-autoloader
-```
 
 ## Choosing indexed fields
 

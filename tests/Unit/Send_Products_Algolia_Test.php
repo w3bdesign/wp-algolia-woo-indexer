@@ -1,30 +1,27 @@
 <?php
 /**
- * Tests for Algolia_Send_Products that reach the Algolia client.
+ * Tests for Algolia_Send_Products that send records to Algolia.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algolia\AlgoliaSearch\Exceptions\AlgoliaException;
-use Algolia\AlgoliaSearch\Exceptions\DeserializationException;
 use Algowoo\Algolia_Send_Products;
+use Algowoo\AlgoliaBatchWriter;
+use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Test_Case;
 use Brain\Monkey\Functions;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use WP_Error;
 
 /**
- * Covers record building and the outcomes of saveObjects().
+ * Covers record building and the outcomes of the batch write.
  *
- * The plugin calls the static SearchClient::create(), so each test replaces
- * that class with a Mockery alias. An alias can only be declared before the
- * real class is autoloaded, and it lasts for the whole process, so every test
- * here runs in its own process.
+ * Requests go through wp_remote_post(), which is faked with
+ * Fakes_Algolia_Http.
  *
  * PHPMD suppression: the plugin's API is static, so it has to be called
  * statically until the production code is refactored.
@@ -32,28 +29,15 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * @SuppressWarnings("PHPMD.StaticAccess")
  */
 #[CoversClass( Algolia_Send_Products::class )]
-#[RunTestsInSeparateProcesses]
-#[PreserveGlobalState( false )]
+#[CoversClass( AlgoliaBatchWriter::class )]
 final class Send_Products_Algolia_Test extends Test_Case {
 
-	/**
-	 * A saveObjects() result for one batch that Algolia accepted.
-	 *
-	 * @var array<int, array<string, mixed>>
-	 */
-	private const ACKNOWLEDGED = array(
-		array(
-			'taskID'    => 1,
-			'objectIDs' => array( '1' ),
-		),
-	);
+	use Fakes_Algolia_Http;
 
 	/**
-	 * Mocked Algolia client.
-	 *
-	 * @var MockInterface
+	 * Error notice queued when the write fails.
 	 */
-	private $client;
+	private const SEND_ERROR = 'Unable to send products to Algolia.';
 
 	/**
 	 * Number of wp_reset_postdata() calls.
@@ -63,30 +47,12 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	private $postdata_resets = 0;
 
 	/**
-	 * Arguments SearchClient::create() was called with.
-	 *
-	 * @var array
-	 */
-	private $client_args = array();
-
-	/**
-	 * Replace the Algolia client and stub complete settings.
+	 * Stub complete settings.
 	 *
 	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-
-		$this->client = mock();
-		$client       = $this->client;
-		mock( 'alias:Algolia\AlgoliaSearch\Api\SearchClient' )
-			->shouldReceive( 'create' )
-			->andReturnUsing(
-				function ( $app_id, $api_key ) use ( $client ) {
-					$this->client_args = array( $app_id, $api_key );
-					return $client;
-				}
-			);
 
 		$this->stub_options(
 			array(
@@ -110,7 +76,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	 * @param string $image      HTML returned by get_image().
 	 * @return MockInterface
 	 */
-	private function product( $product_id, $type, $image ) {
+	private function product( $product_id, $type = 'simple', $image = '' ) {
 		$product = mock();
 		$product->shouldReceive( 'is_type' )->andReturnUsing(
 			static function ( $checked_type ) use ( $type ) {
@@ -132,7 +98,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	}
 
 	/**
-	 * Sending everything fetches all published products and saves one record per product.
+	 * Sending everything fetches all published products and posts one record per product.
 	 *
 	 * @return void
 	 */
@@ -149,13 +115,16 @@ final class Send_Products_Algolia_Test extends Test_Case {
 			->andReturn(
 				array(
 					$this->product( 11, 'simple', '<img width="300" src="https://shop.test/a.jpg" class="wp-post-image" />' ),
-					$this->product( 12, 'variable', '' ),
+					$this->product( 12, 'variable' ),
 				)
 			);
-		$this->client->shouldReceive( 'saveObjects' )
-			->once()
-			->with(
-				'products',
+		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
+
+		Algolia_Send_Products::send_products_to_algolia();
+
+		self::assertSame(
+			array(
 				array(
 					array(
 						'objectID'          => 11,
@@ -175,15 +144,13 @@ final class Send_Products_Algolia_Test extends Test_Case {
 						'sale_price'        => '4',
 						'on_sale'           => true,
 					),
-				)
-			)
-			->andReturn( self::ACKNOWLEDGED );
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-
-		Algolia_Send_Products::send_products_to_algolia();
-
+				),
+			),
+			self::posted_records( $requests )
+		);
+		self::assertSame( 'https://APP.algolia.net/1/indexes/products/batch', $requests[0][0] );
+		self::assertSame( 'write-key', $requests[0][1]['headers']['X-Algolia-API-Key'] );
 		self::assertSame( 1, $this->postdata_resets );
-		self::assertSame( array( 'APP', 'write-key' ), $this->client_args );
 		self::assertSame(
 			array( '<div class="notice notice-success is-dismissible"><p>2 products sent to Algolia index &quot;products&quot;. Indexing may still be in progress.</p></div>' ),
 			$this->render_notices( $notices )
@@ -205,8 +172,8 @@ final class Send_Products_Algolia_Test extends Test_Case {
 					'paginate' => false,
 				)
 			)
-			->andReturn( array( $this->product( 42, 'grouped', '' ) ) );
-		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( self::ACKNOWLEDGED );
+			->andReturn( array( $this->product( 42, 'grouped' ) ) );
+		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia( 42 );
@@ -239,17 +206,22 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	}
 
 	/**
-	 * Non-string options fall back to the placeholder, which still passes the empty check.
+	 * Non-string options fall back to the placeholder, which counts as a missing
+	 * setting, so no products are fetched or sent to Algolia.
 	 *
 	 * @return void
 	 */
-	public function test_non_string_options_use_placeholder() {
+	public function test_placeholder_app_id_is_not_sent() {
 		$this->stub_options( array() );
-		Functions\when( 'wc_get_products' )->justReturn( array() );
+		$queries  = $this->record_calls( 'wc_get_products', array( $this->product( 1 ) ) );
+		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
 
-		self::assertSame( array( 'change me', 'change me' ), $this->client_args );
+		self::assertCount( 0, $queries );
+		self::assertCount( 0, $requests );
+		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
 	}
 
 	/**
@@ -264,11 +236,12 @@ final class Send_Products_Algolia_Test extends Test_Case {
 				return 'https://shop.test/wp-admin/' . $path;
 			}
 		);
-		$this->client->shouldReceive( 'saveObjects' )->never();
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
 
+		self::assertCount( 0, $requests );
 		self::assertSame( 0, $this->postdata_resets );
 		self::assertCount( 1, $notices );
 		$rendered = $this->render_notices( $notices );
@@ -278,13 +251,28 @@ final class Send_Products_Algolia_Test extends Test_Case {
 	}
 
 	/**
-	 * An Algolia error is caught and reported as a notice about the Write API Key.
+	 * Failed writes: a refused key, an unreachable Algolia, and a body that is not JSON.
 	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function failed_responses() {
+		return array(
+			'forbidden'   => array( self::http_response( 403, '{"message":"Method not allowed with this API key"}' ) ),
+			'unreachable' => array( new WP_Error( 'http_request_failed', 'cURL error 6' ) ),
+			'not JSON'    => array( self::http_response( 200, '<html>Proxy error</html>' ) ),
+		);
+	}
+
+	/**
+	 * A failed write is reported as a notice about the Write API Key.
+	 *
+	 * @param mixed $response Fake response from wp_remote_post().
 	 * @return void
 	 */
-	public function test_algolia_error_queues_error_notice() {
-		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new AlgoliaException( 'Forbidden' ) );
+	#[DataProvider( 'failed_responses' )]
+	public function test_failed_write_queues_error_notice( $response ) {
+		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
+		$this->fake_algolia_responses( array( $response ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
@@ -292,42 +280,33 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( 1, $rendered );
 		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
-		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
+		self::assertStringContainsString( self::SEND_ERROR, $rendered[0] );
 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
 	}
 
 	/**
-	 * Unacknowledged results are reported instead of a success message.
+	 * Successful responses without a taskID: an empty body and a body missing the field.
 	 *
-	 * An empty body decodes to null, and a client that sent no batch returns an
-	 * empty array. Neither carries a taskID.
-	 *
-	 * @return array<string, array{0: mixed}>
+	 * @return array<string, array{0: string}>
 	 */
-	public static function unacknowledged_results() {
+	public static function unacknowledged_bodies() {
 		return array(
-			'empty body'          => array( array( null ) ),
-			'no batches'          => array( array() ),
-			'missing taskID'      => array( array( array( 'objectIDs' => array( '1' ) ) ) ),
-			'one batch not acked' => array(
-				array(
-					array( 'taskID' => 1 ),
-					null,
-				),
-			),
+			'empty body'     => array( '' ),
+			'missing taskID' => array( '{"objectIDs":["1"]}' ),
+			'not an object'  => array( 'true' ),
 		);
 	}
 
 	/**
 	 * A response without a taskID is reported instead of a success message.
 	 *
-	 * @param mixed $result Value returned by saveObjects().
+	 * @param string $body Raw body of a 200 response.
 	 * @return void
 	 */
-	#[DataProvider( 'unacknowledged_results' )]
-	public function test_unacknowledged_queues_notice( $result ) {
-		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-		$this->client->shouldReceive( 'saveObjects' )->once()->andReturn( $result );
+	#[DataProvider( 'unacknowledged_bodies' )]
+	public function test_unacknowledged_queues_notice( $body ) {
+		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
+		$this->fake_algolia_responses( array( self::http_response( 200, $body ) ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Send_Products::send_products_to_algolia();
@@ -336,22 +315,5 @@ final class Send_Products_Algolia_Test extends Test_Case {
 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
 			$this->render_notices( $notices )
 		);
-	}
-
-	/**
-	 * A malformed response body is caught like any other client error.
-	 *
-	 * @return void
-	 */
-	public function test_bad_json_queues_error_notice() {
-		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1, 'simple', '' ) ) );
-		$this->client->shouldReceive( 'saveObjects' )->once()->andThrow( new DeserializationException( 'Syntax error' ) );
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-
-		Algolia_Send_Products::send_products_to_algolia();
-
-		$rendered = $this->render_notices( $notices );
-		self::assertCount( 1, $rendered );
-		self::assertStringContainsString( 'Unable to send products to Algolia.', $rendered[0] );
 	}
 }

@@ -1,6 +1,8 @@
 # Files and folders excluded from the release zip built by
 # .github/workflows/release.yml (rsync --exclude-from syntax).
-# vendor/ is intentionally NOT listed: the zip must ship it.
+# The plugin has no runtime Composer dependencies, so vendor/ (dev tools only)
+# never belongs in the zip.
+/vendor
 /.git
 /.github
 /.roo
@@ -23,5 +25,6 @@
 /phpunit.xml.dist
 /renovate.json
 /repomix.config.json
+/codecov.yml
 /repomix-output.*
 .DS_Store
