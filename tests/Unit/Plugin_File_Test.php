@@ -8,6 +8,7 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaPluginLifecycle;
 use ArrayObject;
 use Algowoo\Tests\Support\Test_Case;
 use Brain\Monkey\Functions;
@@ -49,7 +50,7 @@ final class Plugin_File_Test extends Test_Case {
 	}
 
 	/**
-	 * Activation and deactivation hooks are registered on the singleton.
+	 * The singleton is created, and the lifecycle hooks are registered on one lifecycle object.
 	 *
 	 * @return void
 	 */
@@ -66,10 +67,11 @@ final class Plugin_File_Test extends Test_Case {
 
 		$this->load_plugin_file();
 
-		$instance = $this->get_static_property( Algolia_Woo_Indexer::class, 'instance' );
-		self::assertInstanceOf( Algolia_Woo_Indexer::class, $instance );
-		self::assertSame( array( $plugin_file, array( $instance, 'activate_plugin' ) ), $registered['activation'] );
-		self::assertSame( array( $plugin_file, array( $instance, 'deactivate_plugin' ) ), $registered['deactivation'] );
+		self::assertInstanceOf( Algolia_Woo_Indexer::class, $this->get_static_property( Algolia_Woo_Indexer::class, 'instance' ) );
+		$lifecycle = $registered['activation'][1][0];
+		self::assertInstanceOf( AlgoliaPluginLifecycle::class, $lifecycle );
+		self::assertSame( array( $plugin_file, array( $lifecycle, 'activate' ) ), $registered['activation'] );
+		self::assertSame( array( $plugin_file, array( $lifecycle, 'deactivate' ) ), $registered['deactivation'] );
 	}
 
 	/**

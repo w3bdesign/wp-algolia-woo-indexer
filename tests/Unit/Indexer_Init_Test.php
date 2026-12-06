@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for Algolia_Woo_Indexer::init().
+ * Tests for the hooks Algolia_Woo_Indexer registers when it is constructed.
  *
  * @package algolia-woo-indexer
  */
@@ -10,7 +10,10 @@ namespace Algowoo\Tests\Unit;
 use Algowoo\Algolia_Check_Requirements;
 use Algowoo\Algolia_Woo_Indexer;
 use Algowoo\AlgoliaAdminScreens;
+use Algowoo\AlgoliaAutoSendQueue;
 use Algowoo\AlgoliaFieldSelection;
+use Algowoo\AlgoliaIndexedFieldsPage;
+use Algowoo\AlgoliaSettingsPage;
 use Algowoo\Tests\Support\Indexer_Test_Case;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -18,14 +21,10 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Covers hook registration, including the requirement checks init() hooks on admin_init.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
+ * Covers hook registration, including the requirement checks hooked on admin_init.
  */
 #[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaAutoSendQueue::class )]
 final class Indexer_Init_Test extends Indexer_Test_Case {
 
 	/**
@@ -37,20 +36,19 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	public function test_front_end_only_loads_textdomain() {
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		Algolia_Woo_Indexer::init();
+		$indexer = new Algolia_Woo_Indexer();
 
-		self::assertNotFalse( has_action( 'plugins_loaded', array( Algolia_Woo_Indexer::class, 'load_textdomain' ) ) );
+		self::assertNotFalse( has_action( 'plugins_loaded', array( $indexer, 'load_textdomain' ) ) );
 		self::assertNotFalse( has_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) ) );
 		self::assertFalse( has_action( 'admin_menu' ) );
 		self::assertFalse( has_action( 'admin_init' ) );
 		self::assertFalse( has_action( 'save_post' ) );
 		self::assertFalse( has_action( 'woocommerce_new_product' ) );
 		self::assertFalse( has_action( 'woocommerce_update_product' ) );
-		self::assertSame( '', $this->get_static_property( Algolia_Woo_Indexer::class, 'plugin_url' ) );
 	}
 
 	/**
-	 * Admin requests register the menu, styles, admin_init handlers and action link, and set the form URL.
+	 * Admin requests register the menu, styles, admin_init handlers and action link.
 	 *
 	 * @return void
 	 */
@@ -58,14 +56,14 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		Functions\when( 'is_admin' )->justReturn( true );
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		Algolia_Woo_Indexer::init();
+		$indexer = new Algolia_Woo_Indexer();
 
-		self::assertNotFalse( has_action( 'admin_menu', array( Algolia_Woo_Indexer::class, 'admin_menu' ) ) );
-		self::assertNotFalse( has_action( 'admin_enqueue_scripts', array( Algolia_Woo_Indexer::class, 'enqueue_settings_styles' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'setup_settings_sections' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_settings_options' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'maybe_send_products' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Woo_Indexer::class, 'update_indexed_fields' ) ) );
+		self::assertNotFalse( has_action( 'admin_menu', array( $indexer, 'admin_menu' ) ) );
+		self::assertNotFalse( has_action( 'admin_enqueue_scripts', array( $indexer, 'enqueue_settings_styles' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaSettingsPage(), 'register_sections' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaSettingsPage(), 'save_settings' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( $indexer, 'maybe_send_products' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection() ), 'handle_submission' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) ) );
@@ -76,7 +74,6 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 				array( new AlgoliaAdminScreens(), 'add_settings_action_link' )
 			)
 		);
-		self::assertSame( self::SETTINGS_URL, $this->get_static_property( Algolia_Woo_Indexer::class, 'plugin_url' ) );
 	}
 
 	/**
@@ -103,16 +100,13 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => '1' ) );
 		$hooks = $this->record_auto_send_hooks();
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 
-		$callback = array( Algolia_Woo_Indexer::class, 'send_new_product_to_algolia' );
-		self::assertSame(
-			array(
-				array( 'woocommerce_new_product', $callback, 10, 2 ),
-				array( 'woocommerce_update_product', $callback, 10, 2 ),
-			),
-			$hooks->getArrayCopy()
-		);
+		self::assertSame( array( 'woocommerce_new_product', 'woocommerce_update_product' ), array_column( $hooks->getArrayCopy(), 0 ) );
+		foreach ( $hooks as $hook ) {
+			self::assertInstanceOf( AlgoliaAutoSendQueue::class, $hook[1][0] );
+			self::assertSame( array( 'queue_product', 10, 2 ), array( $hook[1][1], $hook[2], $hook[3] ) );
+		}
 	}
 
 	/**
@@ -139,7 +133,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => $value ) );
 		$hooks = $this->record_auto_send_hooks();
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 
 		self::assertCount( 0, $hooks );
 	}
@@ -156,7 +150,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 		self::assertCount( 0, $notices );
 		$this->run_requirement_checks( $admin_init );
 
@@ -181,7 +175,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 		$this->run_requirement_checks( $admin_init );
 
 		self::assertCount( 1, $notices );
@@ -203,7 +197,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 		$this->run_requirement_checks( $admin_init );
 
 		self::assertStringContainsString( '&quot;cURL&quot; PHP extension', $this->render_notices( $notices )[0] );
@@ -225,7 +219,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		);
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Woo_Indexer::init();
+		$this->boot_plugin();
 
 		$rendered = $this->render_notices( $notices );
 		self::assertSame( array( 'woocommerce/woocommerce.php' ), $checked_plugins );

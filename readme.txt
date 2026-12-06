@@ -2,6 +2,7 @@
 Contributors: Daniel F
 Tags: algolia, woocommerce, search, algolia search, algolia indexing
 Requires at least: 7.0
+Tested up to: 7.1
 Requires PHP: 8.5
 Stable tag: 1.1.3
 License: AGPLv3 or later

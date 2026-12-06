@@ -98,8 +98,11 @@ final class Send_Products_Test extends Test_Case {
 		Functions\expect( 'wc_get_products' )->never();
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		$result = Algolia_Send_Products::send_products_to_algolia();
 
 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
+		self::assertInstanceOf( \WP_Error::class, $result );
+		self::assertSame( 'algowoo_missing_settings', $result->get_error_code() );
+		self::assertSame( 'All settings need to be set for the plugin to work.', $result->get_error_message() );
 	}
 }

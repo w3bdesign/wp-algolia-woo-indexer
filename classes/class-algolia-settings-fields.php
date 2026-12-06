@@ -46,7 +46,7 @@ final class AlgoliaSettingsFields {
 	 * @return void
 	 */
 	public static function render_search_api_key_field() {
-		$settings = Algolia_Woo_Indexer::get_algolia_settings();
+		$settings = AlgoliaSettingsPage::get_algolia_settings();
 		$api_key  = is_string( $settings['search_api_key'] ) ? $settings['search_api_key'] : '';
 		?>
 		<div class="algowoo-settings-field">
@@ -59,19 +59,27 @@ final class AlgoliaSettingsFields {
 	/**
 	 * Output for Write API Key field, retaining the legacy form and nonce identifiers.
 	 *
+	 * The saved key is a secret that can write to the index, so it is never sent
+	 * back to the browser: the field is always empty, and its placeholder says
+	 * whether a key is saved. An empty submission keeps the saved key, because
+	 * save_settings() only writes non-empty values.
+	 *
 	 * @see https://developer.wordpress.org/reference/functions/wp_nonce_field/
 	 *
 	 * @return void
 	 */
 	public static function render_write_api_key_field() {
-		$api_key = get_option( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY );
-		$api_key = is_string( $api_key ) ? $api_key : CHANGE_ME;
+		$api_key     = get_option( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY );
+		$has_key     = is_string( $api_key ) && '' !== trim( $api_key ) && 0 !== strcasecmp( trim( $api_key ), CHANGE_ME );
+		$placeholder = $has_key
+			? __( 'Saved. Leave blank to keep the current key.', 'algolia-woo-indexer' )
+			: __( 'Paste your Write API Key', 'algolia-woo-indexer' );
 
 		wp_nonce_field( 'algolia_woo_indexer_admin_api_nonce_action', 'algolia_woo_indexer_admin_api_nonce_name' );
 
 		echo '<div class="algowoo-settings-field">';
 		echo "<input id='algolia_woo_indexer_admin_api_key' name='algolia_woo_indexer_admin_api_key[key]'
-			type='password' class='regular-text' autocomplete='new-password' aria-describedby='algolia_woo_indexer_api_key_description' value='" . esc_attr( $api_key ) . "' />";
+			type='password' class='regular-text' autocomplete='new-password' aria-describedby='algolia_woo_indexer_api_key_description' value='' placeholder='" . esc_attr( $placeholder ) . "' />";
 		echo '<p class="description" id="algolia_woo_indexer_api_key_description">' . esc_html__( 'Use a dedicated key with only Add records (addObject) permission, restricted to this index. Do not use an Admin or Search API Key.', 'algolia-woo-indexer' ) . '</p>';
 		echo '</div>';
 	}

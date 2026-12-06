@@ -36,7 +36,6 @@ final class Settings_Text_Fields_Test extends Settings_Fields_Test_Case {
 	public static function text_fields() {
 		return array(
 			'application ID' => array( 'render_application_id_field', '_algolia_woo_indexer_application_id', "name='algolia_woo_indexer_application_id[id]'" ),
-			'write API key'  => array( 'render_write_api_key_field', '_algolia_woo_indexer_admin_api_key', "name='algolia_woo_indexer_admin_api_key[key]'" ),
 			'index name'     => array( 'render_index_name_field', '_algolia_woo_indexer_index_name', "name='algolia_woo_indexer_index_name[name]'" ),
 		);
 	}
@@ -81,21 +80,55 @@ final class Settings_Text_Fields_Test extends Settings_Fields_Test_Case {
 	}
 
 	/**
-	 * The Write API Key field is a password input that also emits the settings nonce.
+	 * The Write API Key field never sends the saved key to the browser, and emits the settings nonce.
 	 *
 	 * @return void
 	 */
 	public function test_write_key_is_masked_with_nonce() {
-		$this->stub_options( array( '_algolia_woo_indexer_admin_api_key' => 'secret' ) );
+		$this->stub_options( array( '_algolia_woo_indexer_admin_api_key' => 'secret-write-key' ) );
 		Functions\expect( 'wp_nonce_field' )
 			->once()
 			->with( 'algolia_woo_indexer_admin_api_nonce_action', 'algolia_woo_indexer_admin_api_nonce_name' );
 
 		$output = $this->render( 'render_write_api_key_field' );
 
+		self::assertStringContainsString( "name='algolia_woo_indexer_admin_api_key[key]'", $output );
 		self::assertStringContainsString( "type='password'", $output );
 		self::assertStringContainsString( "autocomplete='new-password'", $output );
+		self::assertStringContainsString( "value=''", $output );
+		self::assertStringContainsString( "placeholder='Saved. Leave blank to keep the current key.'", $output );
+		self::assertStringNotContainsString( 'secret-write-key', $output );
 		self::assertStringContainsString( 'Add records (addObject) permission', $output );
+	}
+
+	/**
+	 * Without a real saved key, the placeholder asks for one.
+	 *
+	 * @return array<string, array{mixed}>
+	 */
+	public static function missing_write_keys() {
+		return array(
+			'unset'       => array( false ),
+			'placeholder' => array( 'Change me' ),
+			'blank'       => array( '  ' ),
+		);
+	}
+
+	/**
+	 * An unset, placeholder or blank Write API Key is not presented as saved.
+	 *
+	 * @param mixed $saved Saved option value.
+	 * @return void
+	 */
+	#[DataProvider( 'missing_write_keys' )]
+	public function test_write_key_asks_when_missing( $saved ) {
+		$this->stub_options( array( '_algolia_woo_indexer_admin_api_key' => $saved ) );
+		Functions\when( 'wp_nonce_field' )->justReturn( '' );
+
+		$output = $this->render( 'render_write_api_key_field' );
+
+		self::assertStringContainsString( "value=''", $output );
+		self::assertStringContainsString( "placeholder='Paste your Write API Key'", $output );
 	}
 
 	/**

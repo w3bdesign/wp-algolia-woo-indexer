@@ -1,12 +1,13 @@
 <?php
 /**
- * Plugin Name:     Algolia WooCommerce Indexer
+ * Plugin Name:     Algolia Woo Indexer
  * Description:     Implement Algolia indexing from WooCommerce
  * Text Domain:     algolia-woo-indexer
  * Author:          Daniel Fjeldstad
  * Requires at least: 7.0
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
+ * Requires Plugins: woocommerce
  * Version:         1.1.3
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
@@ -25,72 +26,88 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Main class file
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-woo-indexer.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-woo-indexer.php';
 
 /**
  * Class for checking plugin requirements
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-check-requirements.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-check-requirements.php';
 
 /**
  * Class for verifying nonces
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-verify-nonces.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-verify-nonces.php';
 
 /**
  * Class for sending products
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-send-products.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-send-products.php';
 
 /**
  * Class for writing records to Algolia through its REST batch endpoint.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-batch-writer.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-batch-writer.php';
 
 /**
  * Class for checking the Algolia connection and displaying its status.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-connection-status.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-connection-status.php';
 
 /**
  * Class for rendering the settings sections and fields.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-settings-fields.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-settings-fields.php';
 
 /**
  * Class for the getting-started checklist on the Settings page.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-setup-checklist.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-setup-checklist.php';
 
 /**
  * Class describing the product fields that can be sent to Algolia.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-catalog.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-field-catalog.php';
 
 /**
  * Class storing and sanitizing which product fields are sent to Algolia.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-selection.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-field-selection.php';
 
 /**
  * Class applying the field selection to the records sent to Algolia.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-record-filter.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-filter.php';
 
 /**
  * Class for rendering the Indexed Fields admin page.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-indexed-fields-page.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-indexed-fields-page.php';
 
 /**
  * Class for the admin screen assets, legacy URL redirect and Plugins screen link.
  */
-require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-admin-screens.php';
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-admin-screens.php';
 
-$algowooindexer = \Algowoo\Algolia_Woo_Indexer::get_instance();
+/**
+ * Class for the Settings page: its sections, saving and rendering.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-settings-page.php';
 
-register_activation_hook( __FILE__, array( $algowooindexer, 'activate_plugin' ) );
-register_deactivation_hook( __FILE__, array( $algowooindexer, 'deactivate_plugin' ) );
+/**
+ * Class that queues saved products and sends them to Algolia on shutdown.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-auto-send-queue.php';
+
+/**
+ * Class for plugin activation and deactivation.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-plugin-lifecycle.php';
+
+\Algowoo\Algolia_Woo_Indexer::get_instance();
+
+$algowoo_lifecycle = new \Algowoo\AlgoliaPluginLifecycle();
+register_activation_hook( __FILE__, array( $algowoo_lifecycle, 'activate' ) );
+register_deactivation_hook( __FILE__, array( $algowoo_lifecycle, 'deactivate' ) );
 
 /**
  * Declare compatibility with WooCommerce High-Performance Order Storage and

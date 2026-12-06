@@ -93,6 +93,26 @@ final class Connection_Response_Test extends Connection_Status_Test_Case {
 	}
 
 	/**
+	 * A response without a status code keeps the default error notice, without a PHP deprecation.
+	 *
+	 * WordPress reports '' as the code of a malformed response, and a filter can
+	 * return a response whose code is null.
+	 *
+	 * @return void
+	 */
+	public function test_missing_status_code_is_default() {
+		foreach ( array( '', null ) as $code ) {
+			$this->stub_http_response( $code, '' );
+
+			$status = ( new AlgoliaConnectionStatus() )->get_algolia_connection_status( self::settings() );
+
+			self::assertSame( 'error', $status['type'] );
+			self::assertStringContainsString( 'match your Algolia dashboard', $status['message'] );
+			self::assertStringStartsWith( 'HTTP 0 (Reason): The response was not valid JSON.', $status['details'] );
+		}
+	}
+
+	/**
 	 * The 404 notice names the missing index in plain language.
 	 *
 	 * @return void

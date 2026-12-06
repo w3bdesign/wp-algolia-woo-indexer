@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared set-up for the Algolia_Woo_Indexer tests.
+ * Shared set-up for the tests of the main class and the classes it wires.
  *
  * @package algolia-woo-indexer
  */
@@ -12,6 +12,7 @@ use Algowoo\Algolia_Woo_Indexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
+use Mockery\MockInterface;
 
 /**
  * Stubs a front-end request on a server that meets every requirement.
@@ -26,6 +27,13 @@ abstract class Indexer_Test_Case extends Test_Case {
 	 * @var array<string, mixed>
 	 */
 	protected $updated_options = array();
+
+	/**
+	 * The autoload argument of each update_option() call, keyed by option name.
+	 *
+	 * @var array<string, bool|null>
+	 */
+	protected $updated_autoload = array();
 
 	/**
 	 * Stub WordPress for a front-end request with every requirement met.
@@ -49,8 +57,9 @@ abstract class Indexer_Test_Case extends Test_Case {
 			}
 		);
 		Functions\when( 'update_option' )->alias(
-			function ( $name, $value ) {
-				$this->updated_options[ $name ] = $value;
+			function ( $name, $value, $autoload = null ) {
+				$this->updated_options[ $name ]  = $value;
+				$this->updated_autoload[ $name ] = $autoload;
 				return true;
 			}
 		);
@@ -60,7 +69,6 @@ abstract class Indexer_Test_Case extends Test_Case {
 			}
 		);
 		$this->stub_options( array() );
-		$this->set_static_property( Algolia_Woo_Indexer::class, 'page_hooks', array() );
 	}
 
 	/**
@@ -126,6 +134,49 @@ abstract class Indexer_Test_Case extends Test_Case {
 		Functions\when( 'get_option' )->justReturn( '' );
 
 		return $this->capture_hook_callbacks( 'admin_notices' );
+	}
+
+	/**
+	 * Load the plugin's main class, which registers its hooks, as WordPress does on plugin load.
+	 *
+	 * @return Algolia_Woo_Indexer
+	 */
+	protected function boot_plugin() {
+		return new Algolia_Woo_Indexer();
+	}
+
+	/**
+	 * Build a mock saved product with the given status.
+	 *
+	 * @param string $status Product status.
+	 * @return MockInterface
+	 */
+	protected function saved_product( $status ) {
+		$product = mock();
+		$product->shouldReceive( 'get_status' )->andReturn( $status );
+
+		return $product;
+	}
+
+	/**
+	 * Say whether WooCommerce's Action Scheduler and logger functions exist.
+	 *
+	 * Brain Monkey defines stubbed functions for the rest of the process, so
+	 * every test that reaches the checks sets the answer explicitly.
+	 *
+	 * @param bool $available Whether as_enqueue_async_action() and wc_get_logger() exist.
+	 * @return void
+	 */
+	protected function simulate_woocommerce_jobs( $available ) {
+		$this->override_built_in(
+			'function_exists',
+			static function ( $name ) use ( $available ) {
+				if ( in_array( $name, array( 'as_enqueue_async_action', 'wc_get_logger' ), true ) ) {
+					return $available;
+				}
+				return \function_exists( $name );
+			}
+		);
 	}
 
 	/**

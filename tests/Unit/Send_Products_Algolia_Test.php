@@ -121,8 +121,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Send_Products::send_products_to_algolia();
-
+		self::assertSame( 2, Algolia_Send_Products::send_products_to_algolia() );
 		self::assertSame(
 			array(
 				array(
@@ -239,8 +238,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Send_Products::send_products_to_algolia();
-
+		self::assertSame( 0, Algolia_Send_Products::send_products_to_algolia() );
 		self::assertCount( 0, $requests );
 		self::assertSame( 0, $this->postdata_resets );
 		self::assertCount( 1, $notices );
@@ -275,8 +273,11 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$this->fake_algolia_responses( array( $response ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		$result = Algolia_Send_Products::send_products_to_algolia();
 
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'algowoo_send_failed', $result->get_error_code() );
+		self::assertStringStartsWith( self::SEND_ERROR, $result->get_error_message() );
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( 1, $rendered );
 		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
@@ -309,8 +310,10 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$this->fake_algolia_responses( array( self::http_response( 200, $body ) ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		$result = Algolia_Send_Products::send_products_to_algolia();
 
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'algowoo_not_acknowledged', $result->get_error_code() );
 		self::assertSame(
 			array( '<div class="notice notice-error"><p>No response from the server. Please check your settings and try again.</p></div>' ),
 			$this->render_notices( $notices )

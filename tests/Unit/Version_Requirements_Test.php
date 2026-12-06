@@ -38,6 +38,23 @@ final class Version_Requirements_Test extends Requirements_Test_Case {
 	}
 
 	/**
+	 * The readme and the plugin header agree on the name and version, and declare WooCommerce and the tested version.
+	 *
+	 * @return void
+	 */
+	public function test_readme_matches_plugin_header() {
+		$header = implode( '', file( self::plugin_dir() . '/algolia-woo-indexer.php' ) );
+		$readme = implode( '', file( self::plugin_dir() . '/readme.txt' ) );
+
+		self::assertSame( 1, preg_match( '/^ \* Plugin Name: +(.+)$/m', $header, $name ) );
+		self::assertSame( 1, preg_match( '/^ \* Version: +(\S+)$/m', $header, $version ) );
+		self::assertStringStartsWith( '=== ' . $name[1] . ' ===', $readme );
+		self::assertStringContainsString( "\nStable tag: " . $version[1] . "\n", $readme );
+		self::assertMatchesRegularExpression( '/^Tested up to: \d+\.\d+$/m', $readme );
+		self::assertStringContainsString( ' * Requires Plugins: woocommerce', $header );
+	}
+
+	/**
 	 * The running PHP, which is 8.5 or newer, passes the PHP check.
 	 *
 	 * @return void

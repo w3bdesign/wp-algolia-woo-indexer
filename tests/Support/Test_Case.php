@@ -40,6 +40,9 @@ abstract class Test_Case extends TestCase {
 		'class-algolia-record-filter.php',
 		'class-algolia-indexed-fields-page.php',
 		'class-algolia-admin-screens.php',
+		'class-algolia-settings-page.php',
+		'class-algolia-auto-send-queue.php',
+		'class-algolia-plugin-lifecycle.php',
 	);
 
 	/**
@@ -150,9 +153,7 @@ abstract class Test_Case extends TestCase {
 	private function reset_plugin_statics() {
 		$statics = array(
 			'Algowoo\Algolia_Woo_Indexer' => array(
-				'instance'            => null,
-				'plugin_url'          => '',
-				'pending_product_ids' => array(),
+				'instance' => null,
 			),
 		);
 
