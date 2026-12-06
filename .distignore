@@ -20,6 +20,7 @@
 /composer.json
 /composer.lock
 /phpcs.xml
+/.markdownlint-cli2.jsonc
 /phpmd.xml
 /phpmd.baseline.xml
 /phpstan.neon.dist

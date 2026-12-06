@@ -12,7 +12,7 @@
 
 # Algolia Woo Indexer
 
-- Used in production at https://flora-di-berna.ch
+- Used in production at <https://flora-di-berna.ch>
 
 ## Description
 

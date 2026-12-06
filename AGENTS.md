@@ -589,6 +589,25 @@ one says nothing about the others.
   applies automatic fixes in CI
 - Run PHPMD: `composer phpmd`
 - Run PHPStan: `composer phpstan`
+- **Lint Markdown yourself after changing any `.md` file, before handing
+  the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
+  wait for Codacy to report it after a push. The rules are in
+  `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
+  pull requests: an 80-character line limit (`MD013`; a line whose only
+  overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
+  indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
+  write `<https://example.com>`). It needs Node. If Node is not installed,
+  unpack the official Linux tarball from `https://nodejs.org/dist/` into a
+  temporary folder and put its `bin` on `PATH`; no system install is needed.
+  There is deliberately no CI workflow for this, because Codacy already
+  runs markdownlint on every pull request
+- **Read the Codacy and SonarCloud findings of a pull request from their
+  public APIs instead of asking the maintainer to paste them.** Neither
+  needs a token for this repository:
+  - Codacy:
+    `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
+  - SonarCloud:
+    `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
 - **GitHub Actions are pinned to full commit SHAs** with a trailing version
   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
   such as `@v7`, because tags can be moved. Dependabot's `github-actions`

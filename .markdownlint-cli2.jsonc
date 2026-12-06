@@ -1,0 +1,15 @@
+// Markdown rules, matching what Codacy's markdownlint reports on pull requests.
+// Run locally with: npx --yes markdownlint-cli2
+{
+  "config": {
+    "default": true,
+    // Codacy's limit. Lines whose only overflow is one unbroken URL are allowed.
+    "MD013": { "line_length": 80 },
+    // README.md starts with its badges, not a heading.
+    "MD041": false,
+    // Needs a list of required headings, which this project does not have.
+    "MD043": false
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["vendor/**", "node_modules/**", "DOCS/**", "build/**"]
+}
