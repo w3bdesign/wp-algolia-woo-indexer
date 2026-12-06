@@ -10351,102 +10351,6 @@ uninstall.php
 286: }
 ````
 
-## File: algolia-woo-indexer.php
-````php
- 1: <?php
- 2: /**
- 3:  * Plugin Name:     Algolia WooCommerce Indexer
- 4:  * Description:     Implement Algolia indexing from WooCommerce
- 5:  * Text Domain:     algolia-woo-indexer
- 6:  * Author:          Daniel Fjeldstad
- 7:  * Requires at least: 7.0
- 8:  * Requires PHP: 8.5
- 9:  * WC requires at least: 11.2.1
-10:  * Version:         1.1.3
-11:  * License:         AGPLv3 or later
-12:  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
-13:  *
-14:  * @package         algolia-woo-indexer
-15:  * @license         AGPL-3.0-or-later
-16:  */
-17: /**
-18:  * Abort if this file is called directly
-19:  */
-20: if ( ! defined( 'ABSPATH' ) ) {
-21: 	exit; // @codeCoverageIgnore
-22: }
-23: /**
-24:  * Main class file
-25:  */
-26: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-woo-indexer.php';
-27: /**
-28:  * Class for checking plugin requirements
-29:  */
-30: require_once plugin_dir_path( __FILE__ ) . '/classes/class-check-requirements.php';
-31: /**
-32:  * Class for verifying nonces
-33:  */
-34: require_once plugin_dir_path( __FILE__ ) . '/classes/class-verify-nonces.php';
-35: /**
-36:  * Class for sending products
-37:  */
-38: require_once plugin_dir_path( __FILE__ ) . '/classes/class-send-products.php';
-39: /**
-40:  * Class for writing records to Algolia through its REST batch endpoint.
-41:  */
-42: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-batch-writer.php';
-43: /**
-44:  * Class for checking the Algolia connection and displaying its status.
-45:  */
-46: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-connection-status.php';
-47: /**
-48:  * Class for rendering the settings sections and fields.
-49:  */
-50: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-settings-fields.php';
-51: /**
-52:  * Class for the getting-started checklist on the Settings page.
-53:  */
-54: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-setup-checklist.php';
-55: /**
-56:  * Class describing the product fields that can be sent to Algolia.
-57:  */
-58: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-catalog.php';
-59: /**
-60:  * Class storing and sanitizing which product fields are sent to Algolia.
-61:  */
-62: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-selection.php';
-63: /**
-64:  * Class applying the field selection to the records sent to Algolia.
-65:  */
-66: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-record-filter.php';
-67: /**
-68:  * Class for rendering the Indexed Fields admin page.
-69:  */
-70: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-indexed-fields-page.php';
-71: /**
-72:  * Class for the admin screen assets, legacy URL redirect and Plugins screen link.
-73:  */
-74: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-admin-screens.php';
-75: $algowooindexer = \Algowoo\Algolia_Woo_Indexer::get_instance();
-76: register_activation_hook( __FILE__, array( $algowooindexer, 'activate_plugin' ) );
-77: register_deactivation_hook( __FILE__, array( $algowooindexer, 'deactivate_plugin' ) );
-78: /**
-79:  * Declare compatibility with WooCommerce High-Performance Order Storage and
-80:  * Cart/Checkout Blocks. This plugin only reads products, so it is unaffected by
-81:  * the order storage backend.
-82:  */
-83: add_action(
-84: 	'before_woocommerce_init',
-85: 	function () {
-86: 		if ( ! class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
-87: 			return;
-88: 		}
-89: 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
-90: 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
-91: 	}
-92: );
-````
-
 ## File: readme.txt
 ````
   1: === Algolia Woo Indexer ===
@@ -10605,6 +10509,102 @@ uninstall.php
 154: 1.0.8 - Minor package updates
 155: 1.0.7 - Add support for premium version
 156: 1.0   - Initial version
+````
+
+## File: algolia-woo-indexer.php
+````php
+ 1: <?php
+ 2: /**
+ 3:  * Plugin Name:     Algolia WooCommerce Indexer
+ 4:  * Description:     Implement Algolia indexing from WooCommerce
+ 5:  * Text Domain:     algolia-woo-indexer
+ 6:  * Author:          Daniel Fjeldstad
+ 7:  * Requires at least: 7.0
+ 8:  * Requires PHP: 8.5
+ 9:  * WC requires at least: 11.2.1
+10:  * Version:         1.1.3
+11:  * License:         AGPLv3 or later
+12:  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
+13:  *
+14:  * @package         algolia-woo-indexer
+15:  * @license         AGPL-3.0-or-later
+16:  */
+17: /**
+18:  * Abort if this file is called directly
+19:  */
+20: if ( ! defined( 'ABSPATH' ) ) {
+21: 	exit; // @codeCoverageIgnore
+22: }
+23: /**
+24:  * Main class file
+25:  */
+26: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-woo-indexer.php';
+27: /**
+28:  * Class for checking plugin requirements
+29:  */
+30: require_once plugin_dir_path( __FILE__ ) . '/classes/class-check-requirements.php';
+31: /**
+32:  * Class for verifying nonces
+33:  */
+34: require_once plugin_dir_path( __FILE__ ) . '/classes/class-verify-nonces.php';
+35: /**
+36:  * Class for sending products
+37:  */
+38: require_once plugin_dir_path( __FILE__ ) . '/classes/class-send-products.php';
+39: /**
+40:  * Class for writing records to Algolia through its REST batch endpoint.
+41:  */
+42: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-batch-writer.php';
+43: /**
+44:  * Class for checking the Algolia connection and displaying its status.
+45:  */
+46: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-connection-status.php';
+47: /**
+48:  * Class for rendering the settings sections and fields.
+49:  */
+50: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-settings-fields.php';
+51: /**
+52:  * Class for the getting-started checklist on the Settings page.
+53:  */
+54: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-setup-checklist.php';
+55: /**
+56:  * Class describing the product fields that can be sent to Algolia.
+57:  */
+58: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-catalog.php';
+59: /**
+60:  * Class storing and sanitizing which product fields are sent to Algolia.
+61:  */
+62: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-field-selection.php';
+63: /**
+64:  * Class applying the field selection to the records sent to Algolia.
+65:  */
+66: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-record-filter.php';
+67: /**
+68:  * Class for rendering the Indexed Fields admin page.
+69:  */
+70: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-indexed-fields-page.php';
+71: /**
+72:  * Class for the admin screen assets, legacy URL redirect and Plugins screen link.
+73:  */
+74: require_once plugin_dir_path( __FILE__ ) . '/classes/class-algolia-admin-screens.php';
+75: $algowooindexer = \Algowoo\Algolia_Woo_Indexer::get_instance();
+76: register_activation_hook( __FILE__, array( $algowooindexer, 'activate_plugin' ) );
+77: register_deactivation_hook( __FILE__, array( $algowooindexer, 'deactivate_plugin' ) );
+78: /**
+79:  * Declare compatibility with WooCommerce High-Performance Order Storage and
+80:  * Cart/Checkout Blocks. This plugin only reads products, so it is unaffected by
+81:  * the order storage backend.
+82:  */
+83: add_action(
+84: 	'before_woocommerce_init',
+85: 	function () {
+86: 		if ( ! class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+87: 			return;
+88: 		}
+89: 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+90: 		\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
+91: 	}
+92: );
 ````
 
 ## File: classes/class-send-products.php
@@ -10905,7 +10905,7 @@ uninstall.php
 
 ## File: README.md
 ````markdown
-  1: [![Scrutinizer Code Quality](https://img.shields.io/scrutinizer/quality/g/w3bdesign/wp-algolia-woo-indexer/badges/quality-score.png?b=master)](https://scrutinizer-ci.com/g/w3bdesign/wp-algolia-woo-indexer/?branch=master)
+  1: [![Scrutinizer Code Quality](https://img.shields.io/scrutinizer/quality/g/w3bdesign/algolia-woo-indexer/master?style=flat-square&logo=scrutinizer)](https://scrutinizer-ci.com/g/w3bdesign/algolia-woo-indexer/?branch=master)
   2: [![Codacy Badge](https://img.shields.io/codacy/grade/bfe1f91c2d3a40e6953baabeee88f781?style=flat-square&logo=codacy)](https://app.codacy.com/gh/w3bdesign/wp-algolia-woo-indexer/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
   3: [![PHP Linter](https://img.shields.io/badge/Code%20checked%20with-PHPCS-green?style=flat-square&logo=php)](https://github.com/w3bdesign/wp-algolia-woo-indexer)
   4: [![Codecov](https://img.shields.io/codecov/c/github/w3bdesign/wp-algolia-woo-indexer/master?style=flat-square&logo=codecov&label=Coverage)](https://codecov.io/gh/w3bdesign/wp-algolia-woo-indexer)

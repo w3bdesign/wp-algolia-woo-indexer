@@ -78,7 +78,8 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 		 *
 		 * Called statically from hook callbacks, so the requirement checks have to
 		 * be reached statically. Outcomes are queued as admin notices for the manual
-		 * send, and also returned, so the automatic send can record them.
+		 * send, and also returned, so the automatic send can record them. Errors are
+		 * queued here, so this is the only method that calls the static checks.
 		 *
 		 * @SuppressWarnings("PHPMD.StaticAccess")
 		 *
@@ -103,48 +104,45 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 			$products = wc_get_products( self::build_query_arguments( $id ) );
 
 			if ( empty( $products ) ) {
-				/**
-				 * Explain an empty catalogue when an admin sends everything, for example on
-				 * a new store, instead of reloading the page silently. A single-product send
-				 * from automatic indexing has nobody waiting for a message, so it stays quiet.
-				 */
-				if ( ! isset( $id ) || '' === $id ) {
-					add_action(
-						'admin_notices',
-						function () {
-							printf(
-								'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
-								esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
-								esc_url( admin_url( 'post-new.php?post_type=product' ) ),
-								esc_html__( 'Add a product', 'algolia-woo-indexer' )
-							);
-						}
-					);
-				}
-
+				self::queue_empty_catalogue_notice( $id );
 				return 0;
 			}
 
-			$records = self::build_records( $products, new AlgoliaRecordFilter() );
-			wp_reset_postdata();
+			$result = self::send_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $products );
 
-			$result = self::save_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $records );
-
-			// save_records() has already queued an error notice.
 			if ( is_wp_error( $result ) ) {
-				return $result;
+				Algolia_Check_Requirements::queue_admin_notice( $result->get_error_message() );
 			}
 
-			if ( ! self::is_acknowledged( $result ) ) {
-				$message = __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' );
-				Algolia_Check_Requirements::queue_admin_notice( $message );
+			return $result;
+		}
 
-				return new WP_Error( 'algowoo_not_acknowledged', $message );
+		/**
+		 * Explain an empty catalogue when an admin sends everything, for example on
+		 * a new store, instead of reloading the page silently.
+		 *
+		 * A send of chosen products, from automatic indexing, has nobody waiting
+		 * for a message, so it stays quiet.
+		 *
+		 * @param int|string|int[]|null $id Argument passed to send_products_to_algolia().
+		 * @return void
+		 */
+		private static function queue_empty_catalogue_notice( $id ) {
+			if ( isset( $id ) && '' !== $id ) {
+				return;
 			}
 
-			self::queue_success_notice( count( $records ), $algolia_index_name );
-
-			return count( $records );
+			add_action(
+				'admin_notices',
+				function () {
+					printf(
+						'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
+						esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
+						esc_url( admin_url( 'post-new.php?post_type=product' ) ),
+						esc_html__( 'Add a product', 'algolia-woo-indexer' )
+					);
+				}
+			);
 		}
 
 		/**
@@ -244,34 +242,33 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 		}
 
 		/**
-		 * Save the records to the index, queueing an error notice if Algolia rejects them.
+		 * Build the products' records, save them to the index and queue the success notice.
 		 *
 		 * Access is validated through the write itself, so the key needs no key or
-		 * index listing permissions.
+		 * index listing permissions. Failures are returned for the caller to report.
 		 *
-		 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
-		 * @param string                           $index_name Index to write to.
-		 * @param array<int, array<string, mixed>> $records    Records to save.
-		 * @return array<int, mixed>|\WP_Error One response per batch, or an error when Algolia refused or could not be reached.
+		 * @param AlgoliaBatchWriter $writer     Writer holding the Application ID and Write API Key.
+		 * @param string             $index_name Index to write to.
+		 * @param \WC_Product[]      $products   Products to send.
+		 * @return int|\WP_Error Number of products sent, or an error when Algolia refused, could not be reached or did not confirm the write.
 		 */
-		private static function save_records( AlgoliaBatchWriter $writer, $index_name, $records ) {
+		private static function send_records( AlgoliaBatchWriter $writer, $index_name, $products ) {
+			$records = self::build_records( $products, new AlgoliaRecordFilter() );
+			wp_reset_postdata();
+
 			$responses = $writer->save_objects( $index_name, $records );
 
-			if ( null !== $responses ) {
-				return $responses;
+			if ( null === $responses ) {
+				return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
 			}
 
-			$message = __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' );
-			add_action(
-				'admin_notices',
-				function () use ( $message ) {
-					echo '<div class="error notice">
-						<p>' . esc_html( $message ) . '</p>
-						</div>';
-				}
-			);
+			if ( ! self::is_acknowledged( $responses ) ) {
+				return new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
+			}
 
-			return new WP_Error( 'algowoo_send_failed', $message );
+			self::queue_success_notice( count( $records ), $index_name );
+
+			return count( $records );
 		}
 
 		/**

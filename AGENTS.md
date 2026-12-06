@@ -467,7 +467,7 @@ one says nothing about the others.
    far: `TooManyMethods` with a maximum of 10 that also counts `test_*`
    methods, and `Superglobals`. PHPMD's own defaults are looser and hid both
    from local runs. The only rule excluded is `LongVariable`.
-   `phpmd.baseline.xml` records the 6 pre-existing findings in `classes/` so
+   `phpmd.baseline.xml` records the 3 pre-existing findings in `classes/` so
    that only new violations fail. Do not grow the baseline to hide new
    findings. If Codacy reports something `composer phpmd` did not, align
    `phpmd.xml` with it rather than only fixing the instance.
