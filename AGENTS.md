@@ -609,6 +609,38 @@ one says nothing about the others.
   SonarCloud's own history and reproduced every finding of PR #284 and
   #286. It knows only these four rules, so SonarCloud can still report
   others; read them from the API below after a push
+- SonarCloud uses the project's "WordPress" profile (191 rules). Besides the
+  four above, write code that keeps these, which no local tool checks:
+  - cognitive complexity of at most 15 per function (`S3776`), nesting of
+    at most 3 levels (`S2004`), at most 150 lines (`S138`) and 7
+    parameters (`S107`) per function
+  - no nested ternaries (`S3358`); merge an `if` that only holds another
+    `if` (`S1066`); return a boolean expression instead of wrapping it in
+    `if`/`else` (`S1126`)
+  - no `continue` or `return` that changes nothing (`S3626`); a `for` with
+    no init or update clause becomes a `while` (`S1264`)
+  - no commented-out code (`S125`), no methods or branches with identical
+    bodies (`S4144`, `S1871`), no hard-coded URIs or IP addresses (`S1075`,
+    `S1313`)
+  - in tests, use the dedicated assertion (`assertSame`, not
+    `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
+    reason (`S1607`)
+- For a full check with every rule, run SonarQube Community Build locally,
+  unpacked into a temporary folder. It needs about 1.2 GB of downloads and
+  3 GB of memory, so use it only when asked or before a large change. What
+  is not obvious:
+  - It needs a full JDK 21; with a JRE the search engine stops with
+    `Module jdk.jlink not found`
+  - Bind it to `127.0.0.1` (`sonar.web.host`)
+  - The default "Sonar way" profile misses rules SonarCloud reports here,
+    such as `S127` and `S1142`. Copy the project's "WordPress" profile from
+    SonarCloud's public API, with each rule's severity and parameters.
+    `activate_rule` needs the local profile's key, not its name. The 19
+    `phpsecurity` rules do not exist in the Community Build
+  - A scan with no findings proves nothing until a file that breaks `S127`
+    is reported
+  - Keep the scanner's working directory outside the plugin, and stop the
+    server and delete the folder afterwards
 - Run PHPStan: `composer phpstan`
 - **Lint Markdown yourself after changing any `.md` file, before handing
   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
