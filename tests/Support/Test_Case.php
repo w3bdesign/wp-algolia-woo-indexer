@@ -20,6 +20,24 @@ use ReflectionProperty;
  */
 abstract class Test_Case extends TestCase {
 
+	/**
+	 * Every core field key, in the order the Indexed Fields page lists them.
+	 */
+	const CORE_FIELD_KEYS = array(
+		'product_name',
+		'product_image',
+		'short_description',
+		'permalink',
+		'sku',
+		'regular_price',
+		'sale_price',
+		'on_sale',
+		'price',
+		'categories',
+		'tags',
+		'stock_status',
+	);
+
 	use MockeryPHPUnitIntegration;
 	use Overrides_Built_Ins;
 
@@ -38,10 +56,12 @@ abstract class Test_Case extends TestCase {
 		'class-algolia-field-catalog.php',
 		'class-algolia-field-selection.php',
 		'class-algolia-record-filter.php',
+		'class-algolia-record-builder.php',
 		'class-algolia-indexed-fields-page.php',
 		'class-algolia-admin-screens.php',
 		'class-algolia-settings-page.php',
 		'class-algolia-auto-send-queue.php',
+		'class-algolia-full-send.php',
 		'class-algolia-plugin-lifecycle.php',
 	);
 

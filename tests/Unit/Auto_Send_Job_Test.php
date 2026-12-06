@@ -8,6 +8,7 @@
 namespace Algowoo\Tests\Unit;
 
 use Algowoo\AlgoliaAutoSendQueue;
+use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Indexer_Test_Case;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -17,6 +18,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
  */
 #[CoversClass( AlgoliaAutoSendQueue::class )]
 final class Auto_Send_Job_Test extends Indexer_Test_Case {
+
+	use Fakes_Algolia_Http;
 
 	const LAST_SEND = '_algolia_woo_indexer_last_auto_send';
 
@@ -80,7 +83,9 @@ final class Auto_Send_Job_Test extends Indexer_Test_Case {
 	public function test_job_records_success() {
 		$this->stub_complete_settings();
 		$queries = $this->record_calls( 'wc_get_products', array() );
-		$before  = time();
+		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
+		Functions\when( 'wp_reset_postdata' )->justReturn( null );
+		$before = time();
 
 		( new AlgoliaAutoSendQueue() )->send_now( array( '7', 9 ) );
 
@@ -88,6 +93,7 @@ final class Auto_Send_Job_Test extends Indexer_Test_Case {
 		$last = $this->updated_options[ self::LAST_SEND ];
 		self::assertGreaterThanOrEqual( $before, $last['time'] );
 		self::assertSame( 0, $last['sent'] );
+		self::assertSame( 2, $last['removed'] );
 		self::assertSame( '', $last['error'] );
 		self::assertFalse( $this->updated_autoload[ self::LAST_SEND ] );
 	}

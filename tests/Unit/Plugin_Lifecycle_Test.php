@@ -110,11 +110,13 @@ final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Deactivation removes only the legacy notice transient.
+	 * Deactivation removes only the legacy notice transient, and cancels the plugin's pending jobs.
 	 *
 	 * @return void
 	 */
 	public function test_deactivation_deletes_transient() {
+		$this->simulate_woocommerce_jobs( true );
+		Functions\expect( 'as_unschedule_all_actions' )->once()->with( '', array(), 'algolia-woo-indexer' );
 		$transients = $this->record_calls( 'delete_transient' );
 		$options    = $this->record_calls( 'delete_option' );
 

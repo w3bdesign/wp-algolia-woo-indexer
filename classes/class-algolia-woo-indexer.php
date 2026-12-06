@@ -69,6 +69,13 @@ if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 		private $screens;
 
 		/**
+		 * The background "send all", started by the Send products form.
+		 *
+		 * @var AlgoliaFullSend
+		 */
+		private $full_send;
+
+		/**
 		 * Class constructor
 		 *
 		 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
@@ -78,6 +85,7 @@ if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 			$this->screens       = new AlgoliaAdminScreens();
 			$this->settings_page = new AlgoliaSettingsPage( $connection_status, $this->screens );
 			$this->fields_page   = new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection(), $this->screens );
+			$this->full_send     = new AlgoliaFullSend();
 			$this->init();
 		}
 
@@ -94,6 +102,8 @@ if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 			 * saved through the REST API, WP-CLI, imports or code are also indexed.
 			 */
 			( new AlgoliaAutoSendQueue() )->register();
+			// The send-all jobs run from cron and loopback requests, outside admin too.
+			$this->full_send->register();
 
 			/**
 			 * Register the excluded fields option outside of is_admin() so that its
@@ -149,8 +159,9 @@ if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 		/**
 		 * Check if we are going to send products by verifying send products nonce
 		 *
-		 * The nonce verifier and the sender are static, so they have to be reached
-		 * statically.
+		 * The nonce verifier is static, so it has to be reached statically. The
+		 * products are sent in the background, so the page does not wait for
+		 * Algolia.
 		 *
 		 * @SuppressWarnings("PHPMD.StaticAccess")
 		 *
@@ -158,7 +169,7 @@ if ( ! class_exists( Algolia_Woo_Indexer::class ) ) {
 		 */
 		public function maybe_send_products() {
 			if ( true === Algolia_Verify_Nonces::verify_send_products_nonce() ) {
-				Algolia_Send_Products::send_products_to_algolia();
+				$this->full_send->start();
 			}
 		}
 

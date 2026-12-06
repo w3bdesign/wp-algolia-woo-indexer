@@ -89,7 +89,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Automatic indexing hooks WooCommerce's product actions on every request type, never save_post.
+	 * Automatic indexing hooks product saves, status changes and deletes on every request type, never save_post.
 	 *
 	 * @param bool $is_admin Whether the request is an admin request.
 	 * @return void
@@ -102,10 +102,16 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 
 		$this->boot_plugin();
 
-		self::assertSame( array( 'woocommerce_new_product', 'woocommerce_update_product' ), array_column( $hooks->getArrayCopy(), 0 ) );
+		$expected = array(
+			'woocommerce_new_product'    => array( 'queue_product', 10, 2 ),
+			'woocommerce_update_product' => array( 'queue_product', 10, 2 ),
+			'transition_post_status'     => array( 'queue_status_change', 10, 3 ),
+			'before_delete_post'         => array( 'queue_deleted_post', 10, 2 ),
+		);
+		self::assertSame( array_keys( $expected ), array_column( $hooks->getArrayCopy(), 0 ) );
 		foreach ( $hooks as $hook ) {
 			self::assertInstanceOf( AlgoliaAutoSendQueue::class, $hook[1][0] );
-			self::assertSame( array( 'queue_product', 10, 2 ), array( $hook[1][1], $hook[2], $hook[3] ) );
+			self::assertSame( $expected[ $hook[0] ], array( $hook[1][1], $hook[2], $hook[3] ) );
 		}
 	}
 

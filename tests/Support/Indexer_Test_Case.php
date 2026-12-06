@@ -164,14 +164,14 @@ abstract class Indexer_Test_Case extends Test_Case {
 	 * Brain Monkey defines stubbed functions for the rest of the process, so
 	 * every test that reaches the checks sets the answer explicitly.
 	 *
-	 * @param bool $available Whether as_enqueue_async_action() and wc_get_logger() exist.
+	 * @param bool $available Whether the Action Scheduler functions and wc_get_logger() exist.
 	 * @return void
 	 */
 	protected function simulate_woocommerce_jobs( $available ) {
 		$this->override_built_in(
 			'function_exists',
 			static function ( $name ) use ( $available ) {
-				if ( in_array( $name, array( 'as_enqueue_async_action', 'wc_get_logger' ), true ) ) {
+				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
 					return $available;
 				}
 				return \function_exists( $name );
@@ -182,13 +182,14 @@ abstract class Indexer_Test_Case extends Test_Case {
 	/**
 	 * Record every automatic-indexing registration: hook name, callback, priority and accepted arguments.
 	 *
-	 * Also records save_post, which must no longer be used for automatic indexing.
+	 * Covers the product saves, status changes and deletes, and save_post, which
+	 * must no longer be used for automatic indexing.
 	 *
 	 * @return ArrayObject One array( hook, ...add_action() arguments ) per registration.
 	 */
 	protected function record_auto_send_hooks() {
 		$hooks = new ArrayObject();
-		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product' ) as $hook ) {
+		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product', 'transition_post_status', 'before_delete_post' ) as $hook ) {
 			Actions\expectAdded( $hook )
 				->zeroOrMoreTimes()
 				->whenHappen(

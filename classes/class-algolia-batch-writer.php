@@ -17,7 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Replaces the Algolia PHP client, so the plugin ships without a vendor/
  * folder. It does what SearchClient::saveObjects() did: split the records
  * into batches of 1000 and send each batch as addObject requests, which
- * create or replace records by objectID. Only addObject permission is needed.
+ * create or replace records by objectID. Removed products go in the same
+ * batches as deleteObject requests. The key needs addObject and deleteObject
+ * permission.
  *
  * @see https://www.algolia.com/doc/rest-api/search/batch
  */
@@ -59,22 +61,25 @@ final class AlgoliaBatchWriter {
 	}
 
 	/**
-	 * Save the records to the index, one request per batch of 1000.
+	 * Save records to the index and remove others, one request per batch of 1000.
 	 *
+	 * Saves and removals go in the same batch list, so a bulk edit that
+	 * publishes some products and trashes others is still one request.
 	 * Stops at the first batch Algolia rejects or cannot be reached for.
 	 *
 	 * @param string                           $index_name Index to write to.
 	 * @param array<int, array<string, mixed>> $records    Records to save, each with an objectID.
+	 * @param int[]                            $delete_ids IDs of the records to remove.
 	 * @return array<int, mixed>|null One decoded response body per batch, or null when a batch failed.
 	 */
-	public function save_objects( $index_name, array $records ) {
+	public function save_objects( $index_name, array $records, array $delete_ids = array() ) {
 		// The Application ID becomes part of the hostname, so never allow anything but letters and digits.
 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $this->application_id ) ) {
 			return null;
 		}
 
 		$responses = array();
-		foreach ( array_chunk( $records, self::BATCH_SIZE ) as $batch ) {
+		foreach ( array_chunk( $this->build_requests( $records, $delete_ids ), self::BATCH_SIZE ) as $batch ) {
 			$response = $this->send_batch( $index_name, $batch );
 			if ( null === $response ) {
 				return null;
@@ -89,11 +94,11 @@ final class AlgoliaBatchWriter {
 	 * Send one batch and decode Algolia's reply.
 	 *
 	 * @param string                           $index_name Index to write to.
-	 * @param array<int, array<string, mixed>> $batch      Records in this batch.
+	 * @param array<int, array<string, mixed>> $batch      Batch requests in this batch.
 	 * @return array{body: mixed}|null The decoded response body, or null when the batch failed.
 	 */
 	private function send_batch( $index_name, array $batch ) {
-		$body = wp_json_encode( array( 'requests' => $this->build_requests( $batch ) ) );
+		$body = wp_json_encode( array( 'requests' => $batch ) );
 		if ( false === $body ) {
 			return null;
 		}
@@ -145,17 +150,24 @@ final class AlgoliaBatchWriter {
 	}
 
 	/**
-	 * Wrap each record in an addObject batch request.
+	 * Wrap each record in an addObject request and each removed ID in a deleteObject request.
 	 *
-	 * @param array<int, array<string, mixed>> $batch Records in this batch.
+	 * @param array<int, array<string, mixed>> $records    Records to save.
+	 * @param int[]                            $delete_ids IDs of the records to remove.
 	 * @return array<int, array<string, mixed>>
 	 */
-	private function build_requests( array $batch ) {
+	private function build_requests( array $records, array $delete_ids ) {
 		$requests = array();
-		foreach ( $batch as $record ) {
+		foreach ( $records as $record ) {
 			$requests[] = array(
 				'action' => 'addObject',
 				'body'   => $record,
+			);
+		}
+		foreach ( $delete_ids as $object_id ) {
+			$requests[] = array(
+				'action' => 'deleteObject',
+				'body'   => array( 'objectID' => (string) $object_id ),
 			);
 		}
 

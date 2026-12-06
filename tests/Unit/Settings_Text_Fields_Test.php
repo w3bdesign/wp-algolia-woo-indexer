@@ -98,7 +98,7 @@ final class Settings_Text_Fields_Test extends Settings_Fields_Test_Case {
 		self::assertStringContainsString( "value=''", $output );
 		self::assertStringContainsString( "placeholder='Saved. Leave blank to keep the current key.'", $output );
 		self::assertStringNotContainsString( 'secret-write-key', $output );
-		self::assertStringContainsString( 'Add records (addObject) permission', $output );
+		self::assertStringContainsString( 'Add records (addObject) and Delete records (deleteObject) permissions', $output );
 	}
 
 	/**

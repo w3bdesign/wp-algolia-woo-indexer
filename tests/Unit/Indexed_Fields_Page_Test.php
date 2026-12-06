@@ -144,7 +144,7 @@ final class Indexed_Fields_Page_Test extends Indexed_Fields_Test_Case {
 			strpos( $output, '<div id="post-body-content">' )
 		);
 		self::assertStringContainsString(
-			'<p class="algowoo-count" aria-live="polite" data-algowoo-format="Sending %1$s of %2$s fields" data-algowoo-total="6">Sending 5 of 6 fields</p>',
+			'<p class="algowoo-count" aria-live="polite" data-algowoo-format="Sending %1$s of %2$s fields" data-algowoo-total="12">Sending 11 of 12 fields</p>',
 			$output
 		);
 		self::assertStringContainsString( 'The product ID is always sent', $output );
@@ -191,7 +191,7 @@ final class Indexed_Fields_Page_Test extends Indexed_Fields_Test_Case {
 			'<a href="https://shop.test/wp-admin/edit.php?post_type=product&page=product_attributes">Create attributes under Products → Attributes</a>',
 			$output
 		);
-		self::assertSame( 2, substr_count( $output, 'data-algowoo-action="all"' ) );
+		self::assertSame( 3, substr_count( $output, 'data-algowoo-action="all"' ) );
 	}
 
 	/**
@@ -213,8 +213,8 @@ final class Indexed_Fields_Page_Test extends Indexed_Fields_Test_Case {
 			'<button type="button" class="button-link" data-algowoo-action="none">Deselect all <span class="screen-reader-text">in Pricing</span></button>',
 			$output
 		);
-		// Only Product details and Pricing have two or more fields.
-		self::assertSame( 2, substr_count( $output, 'class="handle-actions algowoo-group-actions hide-if-no-js"' ) );
+		// Only Product details, Pricing and Catalog have two or more fields.
+		self::assertSame( 3, substr_count( $output, 'class="handle-actions algowoo-group-actions hide-if-no-js"' ) );
 		self::assertStringContainsString( 'id="algowoo-field-attribute-pa_color" value="attribute:pa_color"', $output );
 		self::assertStringContainsString( 'Sent as <code>attributes.color</code>.', $output );
 		self::assertStringNotContainsString( 'No product attributes yet.', $output );

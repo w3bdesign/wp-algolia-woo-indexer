@@ -21,8 +21,9 @@ This plugin transfers products from WooCommerce to Algolia.
 Add the Application ID, Search API Key, Write API Key, and index name.
 Copy the built-in Search API Key from Algolia for connection checks.
 
-For uploads, create a separate Write API Key with only Add records (addObject)
-permission, restricted to the exact product index.
+For uploads, create a separate Write API Key with only Add records
+(addObject) and Delete records (deleteObject) permissions, restricted to the
+exact product index.
 
 Note that this plugin is designed for developers developing headless Ecommerce
 solutions.
@@ -32,6 +33,11 @@ solutions.
 ## Basic Features
 
 - Manually or automatically submit WooCommerce products to Algolia
+- Keep the index in sync: products that are trashed, deleted, unpublished,
+  made private or hidden are removed, and sent again when they come back
+- `Send products to Algolia` runs in the background with WooCommerce's Action
+  Scheduler, 200 products per job, so large catalogs do not time out. The
+  Settings page shows the progress and the result
 - A getting-started checklist on the Settings page tells a new store what is
   still missing (connect to Algolia, publish a product, optionally add
   attributes) and hides once the store is ready
@@ -88,8 +94,8 @@ solutions.
 - Log in to Algolia, open API keys, and copy the Application ID
 - Copy the built-in Search API Key for the connection check
 - Create a dedicated custom Write API Key with only Add records (addObject)
-  permission and restrict its allowed indices to the exact product index name
-  (avoid wildcards)
+  and Delete records (deleteObject) permissions, and restrict its allowed
+  indices to the exact product index name (avoid wildcards)
 - Go back to WordPress and access plugin settings under
   `Algolia Woo Indexer → Settings` in the admin sidebar (just below
   WooCommerce and Products). The Plugins screen also has a `Settings` link
@@ -107,8 +113,12 @@ solutions.
 The `Algolia Woo Indexer → Indexed Fields` page lets you choose which data is
 sent for each product. Fields are grouped into:
 
-- **Product details**: `product_name`, `product_image`, `short_description`
-- **Pricing**: `regular_price`, `sale_price`, `on_sale`
+- **Product details**: `product_name`, `product_image`, `short_description`,
+  `permalink`, `sku`
+- **Pricing**: `regular_price`, `sale_price`, `on_sale`, and `price`, the
+  current price as a number for sorting and numeric filters
+- **Catalog**: `categories` and `tags` as lists of names, and `stock_status`
+  (`instock`, `outofstock` or `onbackorder`)
 - **Attributes**: one checkbox per global WooCommerce attribute from
   `Products → Attributes`, for example Color or Size
 
@@ -137,6 +147,12 @@ Algolia facets, for example `attributes.color`:
   "regular_price": "25",
   "sale_price": "20",
   "on_sale": true,
+  "permalink": "https://example.com/product/t-shirt/",
+  "sku": "TS-01",
+  "price": 20,
+  "categories": ["Clothing"],
+  "tags": ["Summer"],
+  "stock_status": "instock",
   "attributes": {
     "color": ["Blue", "Red"],
     "size": ["M", "L"]
@@ -146,9 +162,40 @@ Algolia facets, for example `attributes.color`:
 
 For variable products, one record is sent per parent product. It contains
 every attribute value its variations use, that is all the colours and sizes
-the product comes in. Variations are not sent as separate records, and stock
-per combination is not tracked. Only global attributes are listed; custom
-attributes added to a single product are not sent.
+the product comes in. Its `regular_price`, `sale_price` and `price` come from
+its cheapest variation, the one WooCommerce shows as the "From" price.
+Variations are not sent as separate records, and stock per combination is not
+tracked. Only global attributes are listed; custom attributes added to a
+single product are not sent.
+
+Products hidden from both the shop and search results are not indexed.
+
+## Developer filters
+
+- `algowoo_product_record( array $record, WC_Product $product )` changes the
+  record sent for a product, after the Indexed Fields selection is applied.
+  Return an array; the `objectID` is always kept
+- `algowoo_should_index_product( bool $index, WC_Product $product )` decides
+  whether a published product belongs in the index. It is `false` for hidden
+  products. A product that returns `false` is removed from the index
+- `algowoo_full_send_page_size( int $per_page )` sets how many products each
+  background job of `Send products to Algolia` sends. The default is 200
+
+```php
+add_filter(
+	'algowoo_product_record',
+	function ( $record, $product ) {
+		$record['brand'] = $product->get_attribute( 'brand' );
+		return $record;
+	},
+	10,
+	2
+);
+```
+
+Records of products deleted while the plugin was deactivated, or while
+automatic indexing was off, are not removed by `Send products to Algolia`.
+Delete them in the Algolia dashboard, or clear the index and send again.
 
 ## Licence
 
@@ -161,8 +208,8 @@ If you encounter any errors, first of all make sure that your hosting
 environment meets the requirements listed under Requirements.
 
 For upload errors, also check connectivity, the Application ID, and that
-the Write API Key has Add records (addObject) permission for the configured
-index. Read-only keys and keys restricted to a different index cannot
+the Write API Key has Add records (addObject) and Delete records
+(deleteObject) permissions for the configured index. Read-only keys and keys restricted to a different index cannot
 upload products.
 
 Feel free to [open an issue][issues] and I will do my best to troubleshoot and

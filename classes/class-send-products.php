@@ -42,111 +42,178 @@ define( 'ALGOLIA_API_KEY', '_admin_api_key' );
 define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
 // Result of the last automatic send, shown on the Settings page. Not autoloaded.
 define( 'ALGOWOO_LAST_AUTO_SEND', '_last_auto_send' );
+// Progress and result of the last "send all", shown on the Settings page. Not autoloaded.
+define( 'ALGOWOO_LAST_FULL_SEND', '_last_full_send' );
 
 if ( ! class_exists( Algolia_Send_Products::class ) ) {
 	/**
-	 * Algolia WooIndexer main class
+	 * Send WooCommerce products to Algolia, and remove the ones that no longer belong there.
 	 *
 	 * @todo Rename class "Algolia_Send_Products" to match the regular expression ^[A-Z][a-zA-Z0-9]*$.
 	 */
 	class Algolia_Send_Products {
 
 		/**
-		 * Get sale price or regular price based on product type
+		 * Read the Application ID, Write API Key and index name.
 		 *
-		 * @param  mixed $product Product to check.
-		 * @return array ['sale_price' => $sale_price,'regular_price' => $regular_price] Array with regular price and sale price
+		 * A setting that is not a string falls back to the placeholder, which the
+		 * requirement check treats as missing.
+		 *
+		 * @return array{0: string, 1: string, 2: string} Application ID, Write API Key and index name.
 		 */
-		public static function get_product_type_price( $product ) {
-			$sale_price    = 0;
-			$regular_price = 0;
-			if ( $product->is_type( 'simple' ) ) {
-				$sale_price    = $product->get_sale_price();
-				$regular_price = $product->get_regular_price();
-			} elseif ( $product->is_type( 'variable' ) ) {
-				$sale_price    = $product->get_variation_sale_price( 'min', true );
-				$regular_price = $product->get_variation_regular_price( 'max', true );
-			}
+		public static function get_connection_settings() {
 			return array(
-				'sale_price'    => $sale_price,
-				'regular_price' => $regular_price,
+				self::get_setting( ALGOLIA_APP_ID ),
+				self::get_setting( ALGOLIA_API_KEY ),
+				self::get_setting( INDEX_NAME ),
 			);
 		}
 
 		/**
-		 * Send WooCommerce products to Algolia
+		 * Bring the given products up to date in Algolia.
 		 *
-		 * Called statically from hook callbacks, so the requirement checks have to
-		 * be reached statically. Outcomes are queued as admin notices for the manual
-		 * send, and also returned, so the automatic send can record them. Errors are
-		 * queued here, so this is the only method that calls the static checks.
+		 * Published products are saved. Every other requested ID, such as a
+		 * product that was trashed, deleted, unpublished or hidden, is removed
+		 * from the index, so the index never keeps a product the shop no longer
+		 * shows.
+		 *
+		 * @param int|string|int[] $ids ID of a product, or a list of IDs.
+		 * @return array{sent: int, removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
+		 */
+		public static function send_products_to_algolia( $ids ) {
+			$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+
+			return self::send(
+				array(
+					'status'   => 'publish',
+					'include'  => $ids,
+					'limit'    => -1,
+					'paginate' => false,
+				),
+				$ids
+			);
+		}
+
+		/**
+		 * Send one page of every published product, ordered by ID.
+		 *
+		 * Used by the background "send all", so no request has to load the
+		 * whole catalogue.
+		 *
+		 * @param int $page     Page number, starting at 1.
+		 * @param int $per_page Products per page.
+		 * @return array{sent: int, removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
+		 */
+		public static function send_page( $page, $per_page ) {
+			return self::send(
+				array(
+					'status'   => 'publish',
+					'limit'    => $per_page,
+					'page'     => $page,
+					'orderby'  => 'ID',
+					'order'    => 'ASC',
+					'paginate' => false,
+				),
+				array()
+			);
+		}
+
+		/**
+		 * Fetch the products, then save and remove their records in one write.
+		 *
+		 * The requirement checks are static, so they have to be reached
+		 * statically. The check queues its own admin notice when a value is
+		 * missing. Every other outcome is returned for the caller to report.
 		 *
 		 * @SuppressWarnings("PHPMD.StaticAccess")
 		 *
-		 * @param int|string|int[]|null $id ID of a product, a list of IDs, or '' to send all published products.
-		 * @return int|\WP_Error Number of products sent, or the error that stopped the send.
+		 * @param array<string, mixed> $query         Arguments for wc_get_products().
+		 * @param int[]                $requested_ids IDs that were asked for, which are removed when not published.
+		 * @return array{sent: int, removed: int, fetched: int}|\WP_Error
 		 */
-		public static function send_products_to_algolia( $id = '' ) {
-			$algolia_application_id = self::get_setting( ALGOLIA_APP_ID );
-			$algolia_api_key        = self::get_setting( ALGOLIA_API_KEY );
-			$algolia_index_name     = self::get_setting( INDEX_NAME );
+		private static function send( array $query, array $requested_ids ) {
+			list( $algolia_application_id, $algolia_api_key, $algolia_index_name ) = self::get_connection_settings();
 
-			// Queues its own admin notice when a value is missing.
 			if ( ! Algolia_Check_Requirements::check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
 				return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
 			}
 
-			/**
-			 * Fetch the published products from WooCommerce
-			 *
-			 * @see https://docs.woocommerce.com/wc-apidocs/function-wc_get_products.html
-			 */
-			$products = wc_get_products( self::build_query_arguments( $id ) );
+			// An empty include list would fetch every product.
+			$products = isset( $query['include'] ) && array() === $requested_ids ? array() : wc_get_products( $query );
 
-			if ( empty( $products ) ) {
-				self::queue_empty_catalogue_notice( $id );
-				return 0;
+			list( $records, $delete_ids ) = self::split_products( $products, $requested_ids );
+
+			$error = self::write( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $records, $delete_ids );
+			if ( null !== $error ) {
+				return $error;
 			}
 
-			$result = self::send_records( new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key ), $algolia_index_name, $products );
-
-			if ( is_wp_error( $result ) ) {
-				Algolia_Check_Requirements::queue_admin_notice( $result->get_error_message() );
-			}
-
-			return $result;
-		}
-
-		/**
-		 * Explain an empty catalogue when an admin sends everything, for example on
-		 * a new store, instead of reloading the page silently.
-		 *
-		 * A send of chosen products, from automatic indexing, has nobody waiting
-		 * for a message, so it stays quiet.
-		 *
-		 * @param int|string|int[]|null $id Argument passed to send_products_to_algolia().
-		 * @return void
-		 */
-		private static function queue_empty_catalogue_notice( $id ) {
-			if ( isset( $id ) && '' !== $id ) {
-				return;
-			}
-
-			add_action(
-				'admin_notices',
-				function () {
-					printf(
-						'<div class="notice notice-warning is-dismissible"><p>%s <a href="%s">%s</a></p></div>',
-						esc_html__( 'There are no published products to send yet. Publish a product in WooCommerce, then send again.', 'algolia-woo-indexer' ),
-						esc_url( admin_url( 'post-new.php?post_type=product' ) ),
-						esc_html__( 'Add a product', 'algolia-woo-indexer' )
-					);
-				}
+			return array(
+				'sent'    => count( $records ),
+				'removed' => count( $delete_ids ),
+				'fetched' => count( $products ),
 			);
 		}
 
 		/**
-		 * Read a connection setting, falling back to the placeholder when it is not a string.
+		 * Build records for the products that belong in the index, and list the IDs to remove.
+		 *
+		 * @param array<int, \WC_Product> $products      Published products that were fetched.
+		 * @param int[]                   $requested_ids IDs that were asked for.
+		 * @return array{0: list<array<string, mixed>>, 1: list<int>} Records to save and IDs to remove.
+		 */
+		private static function split_products( $products, array $requested_ids ) {
+			$builder     = new AlgoliaRecordBuilder();
+			$records     = array();
+			$indexed_ids = array();
+			$fetched_ids = array();
+
+			foreach ( $products as $product ) {
+				$fetched_ids[] = $product->get_id();
+				if ( $builder->should_index( $product ) ) {
+					$records[]     = $builder->build_record( $product );
+					$indexed_ids[] = $product->get_id();
+				}
+			}
+			wp_reset_postdata();
+
+			$delete_ids = array_values( array_diff( array_unique( array_merge( $requested_ids, $fetched_ids ) ), $indexed_ids ) );
+
+			return array( $records, $delete_ids );
+		}
+
+		/**
+		 * Save and remove the records in Algolia.
+		 *
+		 * Access is validated through the write itself, so the key needs no key or
+		 * index listing permissions. Nothing is sent when there is nothing to do.
+		 *
+		 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
+		 * @param string                           $index_name Index to write to.
+		 * @param array<int, array<string, mixed>> $records    Records to save.
+		 * @param int[]                            $delete_ids IDs of the records to remove.
+		 * @return \WP_Error|null The error, or null when Algolia confirmed the write.
+		 */
+		private static function write( AlgoliaBatchWriter $writer, $index_name, array $records, array $delete_ids ) {
+			if ( array() === $records && array() === $delete_ids ) {
+				return null;
+			}
+
+			$responses = $writer->save_objects( $index_name, $records, $delete_ids );
+
+			if ( null === $responses ) {
+				return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject and deleteObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
+			}
+
+			if ( ! self::is_acknowledged( $responses ) ) {
+				return new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
+			}
+
+			return null;
+		}
+
+		/**
+		 * Read a connection setting, falling back to the placeholder.
 		 *
 		 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
 		 * @return string
@@ -155,120 +222,6 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 			$value = get_option( ALGOWOO_DB_OPTION . $suffix );
 
 			return is_string( $value ) ? $value : CHANGE_ME;
-		}
-
-		/**
-		 * Build the wc_get_products() arguments for some products or for all of them.
-		 *
-		 * Limit => -1 means every published product is fetched.
-		 *
-		 * @param int|string|int[]|null $product_id ID of a product, a list of IDs, or '' or null for all products.
-		 * @return array<string, mixed>
-		 */
-		private static function build_query_arguments( $product_id ) {
-			if ( isset( $product_id ) && '' !== $product_id ) {
-				return array(
-					'status'   => 'publish',
-					'include'  => (array) $product_id,
-					'paginate' => false,
-				);
-			}
-
-			return array(
-				'status'   => 'publish',
-				'limit'    => -1,
-				'paginate' => false,
-			);
-		}
-
-		/**
-		 * Extract the image URL from the product's image HTML.
-		 *
-		 * @param \WC_Product $product Product to read the image from.
-		 * @return string|null The image URL, or null when no image tag matches.
-		 */
-		private static function get_product_image_url( $product ) {
-			preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
-
-			return array_pop( $result );
-		}
-
-		/**
-		 * Build one Algolia record from a WooCommerce product.
-		 *
-		 * Adds the product's global attributes when it has any, then drops the
-		 * fields the user excluded from indexing.
-		 *
-		 * @param \WC_Product         $product Product to convert.
-		 * @param AlgoliaRecordFilter $fields  Field selection to apply to the record.
-		 * @return array<string, mixed>
-		 */
-		private static function build_record( $product, AlgoliaRecordFilter $fields ) {
-			$product_type_price = self::get_product_type_price( $product );
-
-			$record = array(
-				'objectID'          => $product->get_id(),
-				'product_name'      => $product->get_name(),
-				'product_image'     => self::get_product_image_url( $product ),
-				'short_description' => $product->get_short_description(),
-				'regular_price'     => $product_type_price['regular_price'],
-				'sale_price'        => $product_type_price['sale_price'],
-				'on_sale'           => $product->is_on_sale(),
-			);
-
-			$attributes = $fields->get_product_attributes( $product );
-			if ( array() !== $attributes ) {
-				$record['attributes'] = $attributes;
-			}
-
-			return $fields->filter_record( $record );
-		}
-
-		/**
-		 * Build the Algolia records for a list of WooCommerce products.
-		 *
-		 * @param array<int, \WC_Product> $products Products to convert.
-		 * @param AlgoliaRecordFilter     $fields   Field selection shared by every record in this send.
-		 * @return array<int, array<string, mixed>>
-		 */
-		private static function build_records( $products, AlgoliaRecordFilter $fields ) {
-			$records = array();
-
-			foreach ( $products as $product ) {
-				$records[] = self::build_record( $product, $fields );
-			}
-
-			return $records;
-		}
-
-		/**
-		 * Build the products' records, save them to the index and queue the success notice.
-		 *
-		 * Access is validated through the write itself, so the key needs no key or
-		 * index listing permissions. Failures are returned for the caller to report.
-		 *
-		 * @param AlgoliaBatchWriter $writer     Writer holding the Application ID and Write API Key.
-		 * @param string             $index_name Index to write to.
-		 * @param \WC_Product[]      $products   Products to send.
-		 * @return int|\WP_Error Number of products sent, or an error when Algolia refused, could not be reached or did not confirm the write.
-		 */
-		private static function send_records( AlgoliaBatchWriter $writer, $index_name, $products ) {
-			$records = self::build_records( $products, new AlgoliaRecordFilter() );
-			wp_reset_postdata();
-
-			$responses = $writer->save_objects( $index_name, $records );
-
-			if ( null === $responses ) {
-				return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
-			}
-
-			if ( ! self::is_acknowledged( $responses ) ) {
-				return new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
-			}
-
-			self::queue_success_notice( count( $records ), $index_name );
-
-			return count( $records );
 		}
 
 		/**
@@ -289,40 +242,6 @@ if ( ! class_exists( Algolia_Send_Products::class ) ) {
 			);
 
 			return array() !== $responses && array() === $unacknowledged;
-		}
-
-		/**
-		 * Queue the success message for admin_notices.
-		 *
-		 * The message is queued rather than echoed, because this runs from an
-		 * admin_init callback.
-		 *
-		 * @param int    $product_count Number of products sent.
-		 * @param string $index_name    Algolia index name.
-		 * @return void
-		 */
-		private static function queue_success_notice( $product_count, $index_name ) {
-			$message = sprintf(
-				/* translators: 1: Number of products sent, 2: Algolia index name. */
-				_n(
-					'%1$s product sent to Algolia index "%2$s". Indexing may still be in progress.',
-					'%1$s products sent to Algolia index "%2$s". Indexing may still be in progress.',
-					$product_count,
-					'algolia-woo-indexer'
-				),
-				number_format_i18n( $product_count ),
-				$index_name
-			);
-
-			add_action(
-				'admin_notices',
-				function () use ( $message ) {
-					printf(
-						'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
-						esc_html( $message )
-					);
-				}
-			);
 		}
 	}
 }

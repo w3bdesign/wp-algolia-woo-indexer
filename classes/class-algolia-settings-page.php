@@ -185,7 +185,10 @@ final class AlgoliaSettingsPage {
 			<hr />
 			<h2><?php echo esc_html__( 'Product indexing', 'algolia-woo-indexer' ); ?></h2>
 			<p><?php echo esc_html__( 'Send your products using the saved connection settings. Save any changes above before starting.', 'algolia-woo-indexer' ); ?></p>
-			<?php $this->render_last_auto_send(); ?>
+			<?php
+			$this->render_full_send_status();
+			$this->render_last_auto_send();
+			?>
 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
 				<?php wp_nonce_field( 'send_products_to_algolia_nonce_action', 'send_products_to_algolia_nonce_name' ); ?>
 				<input type="hidden" name="send_products_to_algolia" id="send_products_to_algolia" value="true" />
@@ -193,6 +196,46 @@ final class AlgoliaSettingsPage {
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Show the progress or result of the last "send all", which runs in background jobs.
+	 *
+	 * Nothing is shown before the first one.
+	 *
+	 * @return void
+	 */
+	private function render_full_send_status() {
+		$status = ( new AlgoliaFullSend() )->get_status();
+		if ( 0 === $status['started'] ) {
+			return;
+		}
+
+		/* translators: %s: Time since the send started, such as "5 mins". */
+		$when = sprintf( __( 'started %s ago', 'algolia-woo-indexer' ), human_time_diff( $status['started'] ) );
+
+		if ( '' !== $status['error'] ) {
+			$this->render_failure( __( 'The last send of all products failed', 'algolia-woo-indexer' ), $when, $status['error'], __( 'Fix the problem, then send all products again.', 'algolia-woo-indexer' ) );
+			return;
+		}
+
+		$message = $status['done']
+			/* translators: 1: Number of products sent, 2: Number of products removed, 3: Time since the send started, such as "started 5 mins ago". */
+			? _n( 'Last send of all products: %1$s product sent, %2$s removed (%3$s).', 'Last send of all products: %1$s products sent, %2$s removed (%3$s).', $status['sent'], 'algolia-woo-indexer' )
+			/* translators: 1: Number of products sent so far, 2: Number of published products, 3: Time since the send started, such as "started 5 mins ago". */
+			: __( 'Sending all products to Algolia: %1$s of %2$s sent so far (%3$s). Reload the page to update.', 'algolia-woo-indexer' );
+
+		printf(
+			'<p class="description">%s</p>',
+			esc_html(
+				sprintf(
+					$message,
+					number_format_i18n( $status['sent'] ),
+					number_format_i18n( $status['done'] ? $status['removed'] : $status['total'] ),
+					$when
+				)
+			)
+		);
 	}
 
 	/**
@@ -212,13 +255,7 @@ final class AlgoliaSettingsPage {
 		$when = sprintf( __( '%s ago', 'algolia-woo-indexer' ), human_time_diff( (int) $last['time'] ) );
 
 		if ( ! empty( $last['error'] ) ) {
-			?>
-			<div class="notice notice-error inline">
-				<p><strong><?php echo esc_html__( 'The last automatic send failed', 'algolia-woo-indexer' ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
-				<p><?php echo esc_html( $last['error'] ); ?></p>
-				<p><?php echo esc_html__( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ); ?></p>
-			</div>
-			<?php
+			$this->render_failure( __( 'The last automatic send failed', 'algolia-woo-indexer' ), $when, (string) $last['error'], __( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ) );
 			return;
 		}
 
@@ -227,12 +264,32 @@ final class AlgoliaSettingsPage {
 			'<p class="description">%s</p>',
 			esc_html(
 				sprintf(
-					/* translators: 1: Number of products, 2: Time since the send, such as "5 mins ago". */
-					_n( 'Last automatic send: %1$s product, %2$s.', 'Last automatic send: %1$s products, %2$s.', $sent, 'algolia-woo-indexer' ),
+					/* translators: 1: Number of products updated, 2: Number of products removed, 3: Time since the send, such as "5 mins ago". */
+					_n( 'Last automatic send: %1$s product updated, %2$s removed, %3$s.', 'Last automatic send: %1$s products updated, %2$s removed, %3$s.', $sent, 'algolia-woo-indexer' ),
 					number_format_i18n( $sent ),
+					number_format_i18n( (int) ( $last['removed'] ?? 0 ) ),
 					$when
 				)
 			)
 		);
+	}
+
+	/**
+	 * Show a failed background send as an inline error notice.
+	 *
+	 * @param string $heading Translated heading.
+	 * @param string $when    When the send ran, such as "5 mins ago".
+	 * @param string $error   Error message stored by the send.
+	 * @param string $advice  Translated next step.
+	 * @return void
+	 */
+	private function render_failure( $heading, $when, $error, $advice ) {
+		?>
+		<div class="notice notice-error inline">
+			<p><strong><?php echo esc_html( $heading ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
+			<p><?php echo esc_html( $error ); ?></p>
+			<p><?php echo esc_html( $advice ); ?></p>
+		</div>
+		<?php
 	}
 }

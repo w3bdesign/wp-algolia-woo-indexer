@@ -31,7 +31,7 @@ final class Uninstall_Test extends Test_Case {
 	protected static $load_plugin_classes = false;
 
 	/**
-	 * Every saved option, the legacy in-stock option and the legacy notice transient are deleted.
+	 * Every saved option, the legacy in-stock option and the legacy notice transient are deleted, and pending jobs are cancelled.
 	 *
 	 * @return void
 	 */
@@ -44,6 +44,7 @@ final class Uninstall_Test extends Test_Case {
 			}
 		);
 		$transients = $this->record_calls( 'delete_transient', true );
+		Functions\expect( 'as_unschedule_all_actions' )->once()->with( '', array(), 'algolia-woo-indexer' );
 		define( 'WP_UNINSTALL_PLUGIN', 'wp-algolia-woo-indexer/algolia-woo-indexer.php' );
 
 		require_once self::plugin_dir() . '/uninstall.php';
@@ -59,6 +60,7 @@ final class Uninstall_Test extends Test_Case {
 				'_algolia_woo_indexer_automatically_send_new_products',
 				'_algolia_woo_indexer_excluded_fields',
 				'_algolia_woo_indexer_last_auto_send',
+				'_algolia_woo_indexer_last_full_send',
 			),
 			$deleted
 		);
