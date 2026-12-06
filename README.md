@@ -201,6 +201,13 @@ Records of products deleted while the plugin was deactivated, or while
 automatic indexing was off, are not removed by `Send products to Algolia`.
 Delete them in the Algolia dashboard, or clear the index and send again.
 
+## Running SonarCloud's checks locally
+
+SonarCloud only analyses pushed code. `composer sonar` checks the SonarCloud
+rules that have fired on this project before. For a full check with every
+rule, SonarQube Community Build can run locally with the project's
+SonarCloud profile. `AGENTS.md` has the steps.
+
 ## Licence
 
 This plugin is licensed under the GNU Affero General Public License v3.0 or
