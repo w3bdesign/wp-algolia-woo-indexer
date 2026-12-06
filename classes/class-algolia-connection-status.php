@@ -260,8 +260,9 @@ final class AlgoliaConnectionStatus {
 			),
 		);
 
-		// Every 5xx response gets the same advice. Other codes keep the default notice.
-		$key = $code >= 500 ? 500 : $code;
+		// Every 5xx response gets the same advice. Other codes, and a malformed
+		// response whose code is '' or null, keep the default notice.
+		$key = (int) $code >= 500 ? 500 : (int) $code;
 		return array_merge( $status, array( 'details' => $details ), $advice[ $key ] ?? array() );
 	}
 
