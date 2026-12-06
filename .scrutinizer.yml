@@ -1,0 +1,21 @@
+build:
+  image: default-jammy # Ubuntu 22.04 - libxml2 2.9.13 satisfies PHP 8.5's >= 2.9.4 requirement
+  environment:
+    php:
+      version: "8.5"
+  nodes:
+    analysis:
+      dependencies:
+        override:
+          - composer install --no-interaction --prefer-dist
+      tests:
+        override:
+          - php-scrutinizer-run
+
+filter:
+  excluded_paths:
+    - 'tests/*'
+    - 'DOCS/*'
+    - 'vendor/*'
+    - 'languages/*'
+    - 'assets/*'
