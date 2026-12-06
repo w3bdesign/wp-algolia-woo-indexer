@@ -1102,341 +1102,6 @@ uninstall.php
 109: }
 ````
 
-## File: bin/sonar/class-sonar-literal-rule.php
-````php
-  1: <?php
-  2: /**
-  3:  * Approximates SonarCloud php:S1192, a duplicated string literal.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Dev;
-  8: /**
-  9:  * Report string literals repeated three or more times in one file.
- 10:  *
- 11:  * Follows StringLiteralDuplicatedCheck in SonarSource/sonar-php. Like it,
- 12:  * this leaves out literals shorter than five characters, array keys,
- 13:  * arguments of translation functions, everything inside a PHPUnit test case,
- 14:  * and literals that look like an identifier or an HTML fragment.
- 15:  */
- 16: final class Sonar_Literal_Rule {
- 17: 	/**
- 18: 	 * Number of repeats from which a literal is reported (the rule's "threshold").
- 19: 	 */
- 20: 	const THRESHOLD = 3;
- 21: 	/**
- 22: 	 * Shortest literal that is counted (the rule's "minimal_literal_length").
- 23: 	 */
- 24: 	const MIN_LENGTH = 5;
- 25: 	/**
- 26: 	 * Functions whose literal arguments are translatable text, not duplication.
- 27: 	 */
- 28: 	const TRANSLATION_FUNCTIONS = array( '__', '_e', 't', 'esc_html__', 'esc_html_e', 'esc_attr__', 'esc_attr_e', '_n', '_x', '_nx', '_ex' );
- 29: 	/**
- 30: 	 * Tokens before a function name that make it a method call or a declaration.
- 31: 	 */
- 32: 	const NOT_A_FUNCTION_CALL = array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION );
- 33: 	/**
- 34: 	 * Check one file.
- 35: 	 *
- 36: 	 * @param Sonar_Tokens                $tokens     Tokens of one file.
- 37: 	 * @param list<array{0: int, 1: int}> $test_cases Token ranges of the test cases in the file, which are skipped.
- 38: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
- 39: 	 */
- 40: 	public function check( Sonar_Tokens $tokens, array $test_cases ) {
- 41: 		$seen        = array();
- 42: 		$token_count = $tokens->count();
- 43: 		for ( $index = 0; $index < $token_count; $index++ ) {
- 44: 			if ( $this->counts( $tokens, $index, $test_cases ) ) {
- 45: 				$text                      = $tokens->text( $index );
- 46: 				$value                     = str_replace( '\\' . $text[0], $text[0], substr( $text, 1, -1 ) );
- 47: 				$seen[ (string) $value ][] = $tokens->line( $index );
- 48: 			}
- 49: 		}
- 50: 		$findings = array();
- 51: 		$allowed  = $this->allowed_pattern();
- 52: 		foreach ( $seen as $value => $lines ) {
- 53: 			$value = (string) $value;
- 54: 			if ( count( $lines ) >= self::THRESHOLD && strlen( $value ) >= self::MIN_LENGTH && 1 !== preg_match( $allowed, $value ) ) {
- 55: 				$findings[] = array( $lines[0], 'S1192', sprintf( 'Define a constant instead of duplicating the literal "%s" %d times.', $value, count( $lines ) ) );
- 56: 			}
- 57: 		}
- 58: 		return $findings;
- 59: 	}
- 60: 	/**
- 61: 	 * Whether the token is a string literal the rule counts.
- 62: 	 *
- 63: 	 * @param Sonar_Tokens                $tokens     Tokens of one file.
- 64: 	 * @param int                         $index      Position.
- 65: 	 * @param list<array{0: int, 1: int}> $test_cases Token ranges to skip.
- 66: 	 * @return bool
- 67: 	 */
- 68: 	private function counts( Sonar_Tokens $tokens, $index, array $test_cases ) {
- 69: 		if ( ! $tokens->matches( $index, array( T_CONSTANT_ENCAPSED_STRING ) ) ) {
- 70: 			return false;
- 71: 		}
- 72: 		foreach ( $test_cases as $range ) {
- 73: 			if ( $index > $range[0] && $index < $range[1] ) {
- 74: 				return false;
- 75: 			}
- 76: 		}
- 77: 		return ! $this->is_array_key( $tokens, $index ) && ! $this->is_translation_argument( $tokens, $index );
- 78: 	}
- 79: 	/**
- 80: 	 * Whether a literal is an array key: 'key' => value, or $array['key'].
- 81: 	 *
- 82: 	 * @param Sonar_Tokens $tokens Tokens of one file.
- 83: 	 * @param int          $index  Position of the literal.
- 84: 	 * @return bool
- 85: 	 */
- 86: 	private function is_array_key( Sonar_Tokens $tokens, $index ) {
- 87: 		if ( $tokens->matches( $index + 1, array( T_DOUBLE_ARROW ) ) ) {
- 88: 			return true;
- 89: 		}
- 90: 		return '[' === $tokens->text( $index - 1 ) && ']' === $tokens->text( $index + 1 )
- 91: 			&& $tokens->matches( $index - 2, array( T_VARIABLE, T_STRING, ']', ')', '}' ) );
- 92: 	}
- 93: 	/**
- 94: 	 * Whether a literal is, by itself, an argument of a translation function.
- 95: 	 *
- 96: 	 * @param Sonar_Tokens $tokens Tokens of one file.
- 97: 	 * @param int          $index  Position of the literal.
- 98: 	 * @return bool
- 99: 	 */
-100: 	private function is_translation_argument( Sonar_Tokens $tokens, $index ) {
-101: 		if ( ! $tokens->matches( $index - 1, array( '(', ',' ) ) || ! $tokens->matches( $index + 1, array( ',', ')' ) ) ) {
-102: 			return false;
-103: 		}
-104: 		$open = $this->opening_parenthesis( $tokens, $index );
-105: 		return $open > 0
-106: 			&& $tokens->matches( $open - 1, array( T_STRING ) )
-107: 			&& in_array( strtolower( $tokens->text( $open - 1 ) ), self::TRANSLATION_FUNCTIONS, true )
-108: 			&& ! $tokens->matches( $open - 2, self::NOT_A_FUNCTION_CALL );
-109: 	}
-110: 	/**
-111: 	 * Find the "(" of the call an argument belongs to.
-112: 	 *
-113: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-114: 	 * @param int          $index  Position of the argument.
-115: 	 * @return int The position, or -1 when the argument is not inside parentheses.
-116: 	 */
-117: 	private function opening_parenthesis( Sonar_Tokens $tokens, $index ) {
-118: 		$depth = 0;
-119: 		for ( $cursor = $index - 1; $cursor >= 0; $cursor-- ) {
-120: 			$text   = $tokens->text( $cursor );
-121: 			$depth += (int) in_array( $text, array( ')', ']' ), true ) - (int) in_array( $text, array( '(', '[' ), true );
-122: 			if ( $depth < 0 ) {
-123: 				return '(' === $text ? $cursor : -1;
-124: 			}
-125: 		}
-126: 		return -1;
-127: 	}
-128: 	/**
-129: 	 * The literals SonarCloud allows to repeat, as one pattern.
-130: 	 *
-131: 	 * A port of ALLOWED_DUPLICATED_LITERALS in sonar-php: text that looks like
-132: 	 * an identifier, such as a text domain or an option name, and HTML
-133: 	 * fragments.
-134: 	 *
-135: 	 * @return string A PCRE pattern.
-136: 	 */
-137: 	private function allowed_pattern() {
-138: 		$identifier = '[a-zA-Z][a-zA-Z0-9\-_:.]*+';
-139: 		$spacing    = '\s*+';
-140: 		$text       = '[^<>]*+';
-141: 		$unquoted   = '[a-zA-Z0-9\-_:.\/]++';
-142: 		$quoted     = '"(?:\\\\.|[^"])*+"|\'(?:\\\\.|[^\'])*+\'';
-143: 		$open_quote = '"(?:\\\\.|[^"])*+|\'(?:\\\\.|[^\'])*+';
-144: 		$attribute       = $identifier . $spacing . '(?:=' . $spacing . '(?:' . $quoted . '|' . $unquoted . '))?';
-145: 		$attribute_start = $spacing . '(?:=' . $spacing . '(?:' . $open_quote . '|' . $unquoted . ')?)?';
-146: 		$attributes      = '(?:' . $attribute . $spacing . ')*';
-147: 		$tag             = '<\/?' . $spacing . $identifier . $spacing . $attributes . '\/?+>';
-148: 		$tag_start       = $spacing . '<\/?+' . $spacing . '(?:' . $identifier . $spacing . $attributes . '(?:' . $attribute_start . ')?)?';
-149: 		$tag_end         = '["\']?+' . $spacing . $attributes . '\/?+>';
-150: 		$allowed = array(
-151: 			'(?:' . $tag_end . ')?(?:' . $text . $tag . ')+' . $text . '(?:' . $tag_start . ')?',
-152: 			$text . $tag_start,
-153: 			$tag_end . $text,
-154: 			$tag_end . $text . $tag_start,
-155: 			'[a-zA-Z_][.:,|\-\w]+',
-156: 		);
-157: 		return '/\A(?:' . implode( '|', $allowed ) . ')\z/';
-158: 	}
-159: }
-````
-
-## File: bin/sonar/class-sonar-loop-rule.php
-````php
- 1: <?php
- 2: /**
- 3:  * Approximates SonarCloud php:S127, a for loop counter changed in the body.
- 4:  *
- 5:  * @package algolia-woo-indexer
- 6:  */
- 7: namespace Algowoo\Dev;
- 8: /**
- 9:  * Report a for loop whose body assigns, increments or decrements a counter.
-10:  *
-11:  * Follows ForLoopCounterChangedCheck in SonarSource/sonar-php: the counters
-12:  * are the variables in the loop's update clause, the part after the second
-13:  * ";" in the parentheses.
-14:  */
-15: final class Sonar_Loop_Rule {
-16: 	/**
-17: 	 * Tokens that change the variable before them.
-18: 	 */
-19: 	const CHANGES_BEFORE = array( '=', T_INC, T_DEC, T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_CONCAT_EQUAL, T_MOD_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL, T_POW_EQUAL, T_COALESCE_EQUAL );
-20: 	/**
-21: 	 * Check one file.
-22: 	 *
-23: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-24: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
-25: 	 */
-26: 	public function check( Sonar_Tokens $tokens ) {
-27: 		$findings    = array();
-28: 		$token_count = $tokens->count();
-29: 		for ( $index = 0; $index < $token_count; $index++ ) {
-30: 			if ( ! $tokens->matches( $index, array( T_FOR ) ) ) {
-31: 				continue;
-32: 			}
-33: 			list( $counters, $body_start ) = $this->counters( $tokens, $index + 1 );
-34: 			foreach ( $this->changes( $tokens, $body_start, $counters ) as $change ) {
-35: 				$findings[] = array( $tokens->line( $change ), 'S127', sprintf( 'Refactor the code to avoid updating the loop counter "%s" within the loop body.', $tokens->text( $change ) ) );
-36: 			}
-37: 		}
-38: 		return $findings;
-39: 	}
-40: 	/**
-41: 	 * Read the variables of the update clause.
-42: 	 *
-43: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-44: 	 * @param int          $open   Position of the "(" after "for".
-45: 	 * @return array{0: list<string>, 1: int} The counters, and the position after the ")".
-46: 	 */
-47: 	private function counters( Sonar_Tokens $tokens, $open ) {
-48: 		$counters    = array();
-49: 		$parens      = 0;
-50: 		$clause      = 0;
-51: 		$token_count = $tokens->count();
-52: 		for ( $cursor = $open; $cursor < $token_count; $cursor++ ) {
-53: 			$parens += $tokens->paren_change( $cursor );
-54: 			if ( 0 === $parens ) {
-55: 				break;
-56: 			}
-57: 			$clause += (int) ( 1 === $parens && ';' === $tokens->text( $cursor ) );
-58: 			if ( 2 === $clause && $tokens->matches( $cursor, array( T_VARIABLE ) ) ) {
-59: 				$counters[] = $tokens->text( $cursor );
-60: 			}
-61: 		}
-62: 		return array( $counters, $cursor + 1 );
-63: 	}
-64: 	/**
-65: 	 * Find the places in the loop body that change a counter.
-66: 	 *
-67: 	 * The body is a braced block, or one statement up to its ";".
-68: 	 *
-69: 	 * @param Sonar_Tokens $tokens   Tokens of one file.
-70: 	 * @param int          $start    Position of the first token of the body.
-71: 	 * @param string[]     $counters Counter variables, such as "$index".
-72: 	 * @return list<int> Positions of the changed variables.
-73: 	 */
-74: 	private function changes( Sonar_Tokens $tokens, $start, array $counters ) {
-75: 		$changes     = array();
-76: 		$depth       = 0;
-77: 		$token_count = $tokens->count();
-78: 		for ( $cursor = $start; $cursor < $token_count && array() !== $counters; $cursor++ ) {
-79: 			$depth     += $tokens->brace_change( $cursor );
-80: 			$is_counter = $tokens->matches( $cursor, array( T_VARIABLE ) ) && in_array( $tokens->text( $cursor ), $counters, true );
-81: 			if ( $is_counter && ( $tokens->matches( $cursor + 1, self::CHANGES_BEFORE ) || $tokens->matches( $cursor - 1, array( T_INC, T_DEC ) ) ) ) {
-82: 				$changes[] = $cursor;
-83: 			}
-84: 			if ( 0 === $depth && $tokens->matches( $cursor, array( ';', '}' ) ) ) {
-85: 				break;
-86: 			}
-87: 		}
-88: 		return $changes;
-89: 	}
-90: }
-````
-
-## File: bin/sonar/class-sonar-object-rule.php
-````php
- 1: <?php
- 2: /**
- 3:  * Approximates SonarCloud php:S1848, a useless object instantiation.
- 4:  *
- 5:  * @package algolia-woo-indexer
- 6:  */
- 7: namespace Algowoo\Dev;
- 8: /**
- 9:  * Report "new Something( ... );" statements whose object is thrown away.
-10:  *
-11:  * Follows UselessObjectCreationCheck in SonarSource/sonar-php. Wrapping the
-12:  * expression, as in "( new Something() )->method();", uses the object. The
-13:  * only statement of a try block is accepted, because it tests that the
-14:  * constructor throws.
-15:  */
-16: final class Sonar_Object_Rule {
-17: 	/**
-18: 	 * Tokens that can end the statement before a "new".
-19: 	 */
-20: 	const STATEMENT_STARTS = array( ';', '{', '}', T_OPEN_TAG );
-21: 	/**
-22: 	 * Tokens a class name can be made of.
-23: 	 */
-24: 	const NAME_PARTS = array( T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_STATIC );
-25: 	/**
-26: 	 * Check one file.
-27: 	 *
-28: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-29: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
-30: 	 */
-31: 	public function check( Sonar_Tokens $tokens ) {
-32: 		$findings    = array();
-33: 		$token_count = $tokens->count();
-34: 		for ( $index = 0; $index < $token_count; $index++ ) {
-35: 			if ( ! $tokens->matches( $index, array( T_NEW ) ) || ( $index > 0 && ! $tokens->matches( $index - 1, self::STATEMENT_STARTS ) ) ) {
-36: 				continue;
-37: 			}
-38: 			$end = $this->expression_end( $tokens, $index );
-39: 			if ( ';' === $tokens->text( $end ) && ! $this->is_only_statement_of_try( $tokens, $index, $end ) ) {
-40: 				$findings[] = array( $tokens->line( $index ), 'S1848', sprintf( 'Either remove this useless object instantiation of class "%s" or use it.', $tokens->text( $index + 1 ) ) );
-41: 			}
-42: 		}
-43: 		return $findings;
-44: 	}
-45: 	/**
-46: 	 * Find the first token after the class name and its arguments.
-47: 	 *
-48: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-49: 	 * @param int          $index  Position of "new".
-50: 	 * @return int
-51: 	 */
-52: 	private function expression_end( Sonar_Tokens $tokens, $index ) {
-53: 		$parens      = 0;
-54: 		$token_count = $tokens->count();
-55: 		for ( $cursor = $index + 1; $cursor < $token_count; $cursor++ ) {
-56: 			$parens += $tokens->paren_change( $cursor );
-57: 			if ( 0 === $parens && ')' !== $tokens->text( $cursor ) && ! $tokens->matches( $cursor, self::NAME_PARTS ) ) {
-58: 				return $cursor;
-59: 			}
-60: 		}
-61: 		return $cursor;
-62: 	}
-63: 	/**
-64: 	 * Whether the statement is the only one in a try block.
-65: 	 *
-66: 	 * @param Sonar_Tokens $tokens Tokens of one file.
-67: 	 * @param int          $start  Position of "new".
-68: 	 * @param int          $end    Position of the ";" that ends the statement.
-69: 	 * @return bool
-70: 	 */
-71: 	private function is_only_statement_of_try( Sonar_Tokens $tokens, $start, $end ) {
-72: 		return '{' === $tokens->text( $start - 1 ) && $tokens->matches( $start - 2, array( T_TRY ) ) && '}' === $tokens->text( $end + 1 );
-73: 	}
-74: }
-````
-
 ## File: bin/sonar/class-sonar-tokens.php
 ````php
   1: <?php
@@ -2868,109 +2533,391 @@ uninstall.php
 89: }
 ````
 
-## File: bin/sonar/class-sonar-return-rule.php
+## File: bin/sonar/class-sonar-literal-rule.php
 ````php
   1: <?php
   2: /**
-  3:  * Approximates SonarCloud php:S1142, too many return statements.
+  3:  * Approximates SonarCloud php:S1192, a duplicated string literal.
   4:  *
   5:  * @package algolia-woo-indexer
   6:  */
   7: namespace Algowoo\Dev;
   8: /**
-  9:  * Report functions, methods and closures with more than three return statements.
+  9:  * Report string literals repeated three or more times in one file.
  10:  *
- 11:  * Follows TooManyReturnCheck in SonarSource/sonar-php: each closure is
- 12:  * counted by itself, not as part of the function around it.
- 13:  */
- 14: final class Sonar_Return_Rule {
- 15: 	/**
- 16: 	 * Most return statements allowed in one function (the rule's "max").
- 17: 	 */
- 18: 	const MAX_RETURNS = 3;
- 19: 	/**
- 20: 	 * Open function bodies, innermost last.
- 21: 	 *
- 22: 	 * @var list<array{name: string, line: int, depth: int, returns: int}>
+ 11:  * Follows StringLiteralDuplicatedCheck in SonarSource/sonar-php. Like it,
+ 12:  * this leaves out literals shorter than five characters, array keys,
+ 13:  * arguments of translation functions, everything inside a PHPUnit test case,
+ 14:  * and literals that look like an identifier or an HTML fragment.
+ 15:  */
+ 16: final class Sonar_Literal_Rule {
+ 17: 	/**
+ 18: 	 * Number of repeats from which a literal is reported (the rule's "threshold").
+ 19: 	 */
+ 20: 	const THRESHOLD = 3;
+ 21: 	/**
+ 22: 	 * Shortest literal that is counted (the rule's "minimal_literal_length").
  23: 	 */
- 24: 	private $scopes = array();
+ 24: 	const MIN_LENGTH = 5;
  25: 	/**
- 26: 	 * Check one file.
- 27: 	 *
- 28: 	 * @param Sonar_Tokens $tokens Tokens of one file.
- 29: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
- 30: 	 */
- 31: 	public function check( Sonar_Tokens $tokens ) {
- 32: 		$this->scopes = array();
- 33: 		$findings     = array();
- 34: 		$depth        = 0;
- 35: 		$token_count = $tokens->count();
- 36: 		$index       = 0;
- 37: 		while ( $index < $token_count ) {
- 38: 			if ( $tokens->matches( $index, array( T_FUNCTION, T_FN ) ) ) {
- 39: 				// Skip the declaration; the "{" of the body is already counted.
- 40: 				$index = $this->open_scope( $tokens, $index, $depth ) + 1;
- 41: 				continue;
- 42: 			}
- 43: 			if ( $tokens->matches( $index, array( T_RETURN ) ) && array() !== $this->scopes ) {
- 44: 				++$this->scopes[ array_key_last( $this->scopes ) ]['returns'];
- 45: 			}
- 46: 			$depth += $tokens->brace_change( $index );
- 47: 			$scope  = end( $this->scopes );
- 48: 			if ( '}' === $tokens->text( $index ) && false !== $scope && $scope['depth'] === $depth ) {
- 49: 				array_pop( $this->scopes );
- 50: 				$findings = array_merge( $findings, $this->judge( $scope ) );
- 51: 			}
- 52: 			++$index;
- 53: 		}
- 54: 		return $findings;
- 55: 	}
- 56: 	/**
- 57: 	 * Start counting a function, method or closure whose body opens after its parameters.
- 58: 	 *
- 59: 	 * Arrow functions and abstract methods have no braced body and are skipped.
- 60: 	 *
- 61: 	 * @param Sonar_Tokens $tokens Tokens of one file.
- 62: 	 * @param int          $index  Position of "function".
- 63: 	 * @param int          $depth  Brace depth before the body.
- 64: 	 * @return int Position to continue from: the "{" that opens the body, or the token that ends the declaration.
- 65: 	 */
- 66: 	private function open_scope( Sonar_Tokens $tokens, $index, &$depth ) {
- 67: 		$name_at = $tokens->matches( $index + 1, array( '&' ) ) ? $index + 2 : $index + 1;
- 68: 		$name    = $tokens->matches( $name_at, array( T_STRING ) ) ? $tokens->text( $name_at ) . '()' : 'closure';
- 69: 		$parens  = 0;
- 70: 		$token_count = $tokens->count();
- 71: 		for ( $cursor = $index + 1; $cursor < $token_count; $cursor++ ) {
- 72: 			$parens += $tokens->paren_change( $cursor );
- 73: 			if ( 0 === $parens && $tokens->matches( $cursor, array( ';', T_DOUBLE_ARROW ) ) ) {
- 74: 				return $cursor;
+ 26: 	 * Functions whose literal arguments are translatable text, not duplication.
+ 27: 	 */
+ 28: 	const TRANSLATION_FUNCTIONS = array( '__', '_e', 't', 'esc_html__', 'esc_html_e', 'esc_attr__', 'esc_attr_e', '_n', '_x', '_nx', '_ex' );
+ 29: 	/**
+ 30: 	 * Tokens before a function name that make it a method call or a declaration.
+ 31: 	 */
+ 32: 	const NOT_A_FUNCTION_CALL = array( T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION );
+ 33: 	/**
+ 34: 	 * Check one file.
+ 35: 	 *
+ 36: 	 * @param Sonar_Tokens                $tokens     Tokens of one file.
+ 37: 	 * @param list<array{0: int, 1: int}> $test_cases Token ranges of the test cases in the file, which are skipped.
+ 38: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
+ 39: 	 */
+ 40: 	public function check( Sonar_Tokens $tokens, array $test_cases ) {
+ 41: 		return $this->report( $this->collect( $tokens, $test_cases ) );
+ 42: 	}
+ 43: 	/**
+ 44: 	 * Collect the lines of every counted literal, by its value.
+ 45: 	 *
+ 46: 	 * @param Sonar_Tokens                $tokens     Tokens of one file.
+ 47: 	 * @param list<array{0: int, 1: int}> $test_cases Token ranges to skip.
+ 48: 	 * @return array<string, list<int>>
+ 49: 	 */
+ 50: 	private function collect( Sonar_Tokens $tokens, array $test_cases ) {
+ 51: 		$seen        = array();
+ 52: 		$token_count = $tokens->count();
+ 53: 		for ( $index = 0; $index < $token_count; $index++ ) {
+ 54: 			if ( $this->counts( $tokens, $index, $test_cases ) ) {
+ 55: 				$text                      = $tokens->text( $index );
+ 56: 				$value                     = str_replace( '\\' . $text[0], $text[0], substr( $text, 1, -1 ) );
+ 57: 				$seen[ (string) $value ][] = $tokens->line( $index );
+ 58: 			}
+ 59: 		}
+ 60: 		return $seen;
+ 61: 	}
+ 62: 	/**
+ 63: 	 * Report the literals that are repeated too often.
+ 64: 	 *
+ 65: 	 * @param array<string, list<int>> $seen Lines of every counted literal, by its value.
+ 66: 	 * @return list<array{0: int, 1: string, 2: string}>
+ 67: 	 */
+ 68: 	private function report( array $seen ) {
+ 69: 		$findings = array();
+ 70: 		$allowed  = $this->allowed_pattern();
+ 71: 		foreach ( $seen as $value => $lines ) {
+ 72: 			$value = (string) $value;
+ 73: 			if ( count( $lines ) >= self::THRESHOLD && strlen( $value ) >= self::MIN_LENGTH && 1 !== preg_match( $allowed, $value ) ) {
+ 74: 				$findings[] = array( $lines[0], 'S1192', sprintf( 'Define a constant instead of duplicating the literal "%s" %d times.', $value, count( $lines ) ) );
  75: 			}
- 76: 			if ( 0 === $parens && '{' === $tokens->text( $cursor ) ) {
- 77: 				$this->scopes[] = array(
- 78: 					'name'    => $name,
- 79: 					'line'    => $tokens->line( $index ),
- 80: 					'depth'   => $depth,
- 81: 					'returns' => 0,
- 82: 				);
- 83: 				++$depth;
- 84: 				return $cursor;
- 85: 			}
- 86: 		}
- 87: 		return $cursor;
- 88: 	}
- 89: 	/**
- 90: 	 * Report a finished function when it has too many returns.
- 91: 	 *
- 92: 	 * @param array{name: string, line: int, depth: int, returns: int} $scope The function.
- 93: 	 * @return list<array{0: int, 1: string, 2: string}>
- 94: 	 */
- 95: 	private function judge( array $scope ) {
- 96: 		if ( $scope['returns'] <= self::MAX_RETURNS ) {
- 97: 			return array();
- 98: 		}
- 99: 		return array( array( $scope['line'], 'S1142', sprintf( '%s has %d returns, which is more than the %d allowed.', $scope['name'], $scope['returns'], self::MAX_RETURNS ) ) );
-100: 	}
-101: }
+ 76: 		}
+ 77: 		return $findings;
+ 78: 	}
+ 79: 	/**
+ 80: 	 * Whether the token is a string literal the rule counts.
+ 81: 	 *
+ 82: 	 * @param Sonar_Tokens                $tokens     Tokens of one file.
+ 83: 	 * @param int                         $index      Position.
+ 84: 	 * @param list<array{0: int, 1: int}> $test_cases Token ranges to skip.
+ 85: 	 * @return bool
+ 86: 	 */
+ 87: 	private function counts( Sonar_Tokens $tokens, $index, array $test_cases ) {
+ 88: 		if ( ! $tokens->matches( $index, array( T_CONSTANT_ENCAPSED_STRING ) ) ) {
+ 89: 			return false;
+ 90: 		}
+ 91: 		foreach ( $test_cases as $range ) {
+ 92: 			if ( $index > $range[0] && $index < $range[1] ) {
+ 93: 				return false;
+ 94: 			}
+ 95: 		}
+ 96: 		return ! $this->is_array_key( $tokens, $index ) && ! $this->is_translation_argument( $tokens, $index );
+ 97: 	}
+ 98: 	/**
+ 99: 	 * Whether a literal is an array key: 'key' => value, or $array['key'].
+100: 	 *
+101: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+102: 	 * @param int          $index  Position of the literal.
+103: 	 * @return bool
+104: 	 */
+105: 	private function is_array_key( Sonar_Tokens $tokens, $index ) {
+106: 		if ( $tokens->matches( $index + 1, array( T_DOUBLE_ARROW ) ) ) {
+107: 			return true;
+108: 		}
+109: 		return '[' === $tokens->text( $index - 1 ) && ']' === $tokens->text( $index + 1 )
+110: 			&& $tokens->matches( $index - 2, array( T_VARIABLE, T_STRING, ']', ')', '}' ) );
+111: 	}
+112: 	/**
+113: 	 * Whether a literal is, by itself, an argument of a translation function.
+114: 	 *
+115: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+116: 	 * @param int          $index  Position of the literal.
+117: 	 * @return bool
+118: 	 */
+119: 	private function is_translation_argument( Sonar_Tokens $tokens, $index ) {
+120: 		if ( ! $tokens->matches( $index - 1, array( '(', ',' ) ) || ! $tokens->matches( $index + 1, array( ',', ')' ) ) ) {
+121: 			return false;
+122: 		}
+123: 		$open = $this->opening_parenthesis( $tokens, $index );
+124: 		return $open > 0
+125: 			&& $tokens->matches( $open - 1, array( T_STRING ) )
+126: 			&& in_array( strtolower( $tokens->text( $open - 1 ) ), self::TRANSLATION_FUNCTIONS, true )
+127: 			&& ! $tokens->matches( $open - 2, self::NOT_A_FUNCTION_CALL );
+128: 	}
+129: 	/**
+130: 	 * Find the "(" of the call an argument belongs to.
+131: 	 *
+132: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+133: 	 * @param int          $index  Position of the argument.
+134: 	 * @return int The position, or -1 when the argument is not inside parentheses.
+135: 	 */
+136: 	private function opening_parenthesis( Sonar_Tokens $tokens, $index ) {
+137: 		$depth = 0;
+138: 		for ( $cursor = $index - 1; $cursor >= 0; $cursor-- ) {
+139: 			$text   = $tokens->text( $cursor );
+140: 			$depth += (int) in_array( $text, array( ')', ']' ), true ) - (int) in_array( $text, array( '(', '[' ), true );
+141: 			if ( $depth < 0 ) {
+142: 				return '(' === $text ? $cursor : -1;
+143: 			}
+144: 		}
+145: 		return -1;
+146: 	}
+147: 	/**
+148: 	 * The literals SonarCloud allows to repeat, as one pattern.
+149: 	 *
+150: 	 * A port of ALLOWED_DUPLICATED_LITERALS in sonar-php: text that looks like
+151: 	 * an identifier, such as a text domain or an option name, and HTML
+152: 	 * fragments.
+153: 	 *
+154: 	 * @return string A PCRE pattern.
+155: 	 */
+156: 	private function allowed_pattern() {
+157: 		$identifier = '[a-zA-Z][a-zA-Z0-9\-_:.]*+';
+158: 		$spacing    = '\s*+';
+159: 		$text       = '[^<>]*+';
+160: 		$unquoted   = '[a-zA-Z0-9\-_:.\/]++';
+161: 		$quoted     = '"(?:\\\\.|[^"])*+"|\'(?:\\\\.|[^\'])*+\'';
+162: 		$open_quote = '"(?:\\\\.|[^"])*+|\'(?:\\\\.|[^\'])*+';
+163: 		$attribute       = $identifier . $spacing . '(?:=' . $spacing . '(?:' . $quoted . '|' . $unquoted . '))?';
+164: 		$attribute_start = $spacing . '(?:=' . $spacing . '(?:' . $open_quote . '|' . $unquoted . ')?)?';
+165: 		$attributes      = '(?:' . $attribute . $spacing . ')*';
+166: 		$tag             = '<\/?' . $spacing . $identifier . $spacing . $attributes . '\/?+>';
+167: 		$tag_start       = $spacing . '<\/?+' . $spacing . '(?:' . $identifier . $spacing . $attributes . '(?:' . $attribute_start . ')?)?';
+168: 		$tag_end         = '["\']?+' . $spacing . $attributes . '\/?+>';
+169: 		$allowed = array(
+170: 			'(?:' . $tag_end . ')?(?:' . $text . $tag . ')+' . $text . '(?:' . $tag_start . ')?',
+171: 			$text . $tag_start,
+172: 			$tag_end . $text,
+173: 			$tag_end . $text . $tag_start,
+174: 			'[a-zA-Z_][.:,|\-\w]+',
+175: 		);
+176: 		return '/\A(?:' . implode( '|', $allowed ) . ')\z/';
+177: 	}
+178: }
+````
+
+## File: bin/sonar/class-sonar-loop-rule.php
+````php
+  1: <?php
+  2: /**
+  3:  * Approximates SonarCloud php:S127, a for loop counter changed in the body.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Dev;
+  8: /**
+  9:  * Report a for loop whose body assigns, increments or decrements a counter.
+ 10:  *
+ 11:  * Follows ForLoopCounterChangedCheck in SonarSource/sonar-php: the counters
+ 12:  * are the variables in the loop's update clause, the part after the second
+ 13:  * ";" in the parentheses.
+ 14:  */
+ 15: final class Sonar_Loop_Rule {
+ 16: 	/**
+ 17: 	 * Tokens that change the variable before them.
+ 18: 	 */
+ 19: 	const CHANGES_BEFORE = array( '=', T_INC, T_DEC, T_PLUS_EQUAL, T_MINUS_EQUAL, T_MUL_EQUAL, T_DIV_EQUAL, T_CONCAT_EQUAL, T_MOD_EQUAL, T_AND_EQUAL, T_OR_EQUAL, T_XOR_EQUAL, T_SL_EQUAL, T_SR_EQUAL, T_POW_EQUAL, T_COALESCE_EQUAL );
+ 20: 	/**
+ 21: 	 * Check one file.
+ 22: 	 *
+ 23: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 24: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
+ 25: 	 */
+ 26: 	public function check( Sonar_Tokens $tokens ) {
+ 27: 		$findings    = array();
+ 28: 		$token_count = $tokens->count();
+ 29: 		for ( $index = 0; $index < $token_count; $index++ ) {
+ 30: 			if ( ! $tokens->matches( $index, array( T_FOR ) ) ) {
+ 31: 				continue;
+ 32: 			}
+ 33: 			list( $counters, $body_start ) = $this->counters( $tokens, $index + 1 );
+ 34: 			foreach ( $this->changes( $tokens, $body_start, $counters ) as $change ) {
+ 35: 				$findings[] = array( $tokens->line( $change ), 'S127', sprintf( 'Refactor the code to avoid updating the loop counter "%s" within the loop body.', $tokens->text( $change ) ) );
+ 36: 			}
+ 37: 		}
+ 38: 		return $findings;
+ 39: 	}
+ 40: 	/**
+ 41: 	 * Read the variables of the update clause.
+ 42: 	 *
+ 43: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 44: 	 * @param int          $open   Position of the "(" after "for".
+ 45: 	 * @return array{0: list<string>, 1: int} The counters, and the position after the ")".
+ 46: 	 */
+ 47: 	private function counters( Sonar_Tokens $tokens, $open ) {
+ 48: 		$counters    = array();
+ 49: 		$parens      = 0;
+ 50: 		$clause      = 0;
+ 51: 		$token_count = $tokens->count();
+ 52: 		for ( $cursor = $open; $cursor < $token_count; $cursor++ ) {
+ 53: 			$parens += $tokens->paren_change( $cursor );
+ 54: 			if ( 0 === $parens ) {
+ 55: 				break;
+ 56: 			}
+ 57: 			$clause += (int) ( 1 === $parens && ';' === $tokens->text( $cursor ) );
+ 58: 			if ( 2 === $clause && $tokens->matches( $cursor, array( T_VARIABLE ) ) ) {
+ 59: 				$counters[] = $tokens->text( $cursor );
+ 60: 			}
+ 61: 		}
+ 62: 		return array( $counters, $cursor + 1 );
+ 63: 	}
+ 64: 	/**
+ 65: 	 * Find the places in the loop body that change a counter.
+ 66: 	 *
+ 67: 	 * @param Sonar_Tokens $tokens   Tokens of one file.
+ 68: 	 * @param int          $start    Position of the first token of the body.
+ 69: 	 * @param string[]     $counters Counter variables, such as "$index".
+ 70: 	 * @return list<int> Positions of the changed variables.
+ 71: 	 */
+ 72: 	private function changes( Sonar_Tokens $tokens, $start, array $counters ) {
+ 73: 		$changes = array();
+ 74: 		$end     = $this->body_end( $tokens, $start );
+ 75: 		for ( $cursor = $start; $cursor <= $end; $cursor++ ) {
+ 76: 			if ( $this->is_change( $tokens, $cursor, $counters ) ) {
+ 77: 				$changes[] = $cursor;
+ 78: 			}
+ 79: 		}
+ 80: 		return $changes;
+ 81: 	}
+ 82: 	/**
+ 83: 	 * Find the last token of the loop body: a braced block, or one statement up to its ";".
+ 84: 	 *
+ 85: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 86: 	 * @param int          $start  Position of the first token of the body.
+ 87: 	 * @return int
+ 88: 	 */
+ 89: 	private function body_end( Sonar_Tokens $tokens, $start ) {
+ 90: 		$depth       = 0;
+ 91: 		$token_count = $tokens->count();
+ 92: 		for ( $cursor = $start; $cursor < $token_count; $cursor++ ) {
+ 93: 			$depth += $tokens->brace_change( $cursor );
+ 94: 			if ( 0 === $depth && $tokens->matches( $cursor, array( ';', '}' ) ) ) {
+ 95: 				break;
+ 96: 			}
+ 97: 		}
+ 98: 		return $cursor;
+ 99: 	}
+100: 	/**
+101: 	 * Whether the token is a counter that is assigned, incremented or decremented.
+102: 	 *
+103: 	 * @param Sonar_Tokens $tokens   Tokens of one file.
+104: 	 * @param int          $cursor   Position.
+105: 	 * @param string[]     $counters Counter variables.
+106: 	 * @return bool
+107: 	 */
+108: 	private function is_change( Sonar_Tokens $tokens, $cursor, array $counters ) {
+109: 		return $tokens->matches( $cursor, array( T_VARIABLE ) )
+110: 			&& in_array( $tokens->text( $cursor ), $counters, true )
+111: 			&& ( $tokens->matches( $cursor + 1, self::CHANGES_BEFORE ) || $tokens->matches( $cursor - 1, array( T_INC, T_DEC ) ) );
+112: 	}
+113: }
+````
+
+## File: bin/sonar/class-sonar-object-rule.php
+````php
+ 1: <?php
+ 2: /**
+ 3:  * Approximates SonarCloud php:S1848, a useless object instantiation.
+ 4:  *
+ 5:  * @package algolia-woo-indexer
+ 6:  */
+ 7: namespace Algowoo\Dev;
+ 8: /**
+ 9:  * Report "new Something( ... );" statements whose object is thrown away.
+10:  *
+11:  * Follows UselessObjectCreationCheck in SonarSource/sonar-php. Wrapping the
+12:  * expression, as in "( new Something() )->method();", uses the object. The
+13:  * only statement of a try block is accepted, because it tests that the
+14:  * constructor throws.
+15:  */
+16: final class Sonar_Object_Rule {
+17: 	/**
+18: 	 * Tokens that can end the statement before a "new".
+19: 	 */
+20: 	const STATEMENT_STARTS = array( ';', '{', '}', T_OPEN_TAG );
+21: 	/**
+22: 	 * Tokens a class name can be made of.
+23: 	 */
+24: 	const NAME_PARTS = array( T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED, T_STATIC );
+25: 	/**
+26: 	 * Check one file.
+27: 	 *
+28: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+29: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
+30: 	 */
+31: 	public function check( Sonar_Tokens $tokens ) {
+32: 		$findings    = array();
+33: 		$token_count = $tokens->count();
+34: 		for ( $index = 0; $index < $token_count; $index++ ) {
+35: 			if ( ! $this->starts_statement( $tokens, $index ) ) {
+36: 				continue;
+37: 			}
+38: 			$end = $this->expression_end( $tokens, $index );
+39: 			if ( ';' === $tokens->text( $end ) && ! $this->is_only_statement_of_try( $tokens, $index, $end ) ) {
+40: 				$findings[] = array( $tokens->line( $index ), 'S1848', sprintf( 'Either remove this useless object instantiation of class "%s" or use it.', $tokens->text( $index + 1 ) ) );
+41: 			}
+42: 		}
+43: 		return $findings;
+44: 	}
+45: 	/**
+46: 	 * Whether the token is a "new" that starts a statement.
+47: 	 *
+48: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+49: 	 * @param int          $index  Position.
+50: 	 * @return bool
+51: 	 */
+52: 	private function starts_statement( Sonar_Tokens $tokens, $index ) {
+53: 		return $tokens->matches( $index, array( T_NEW ) ) && ( 0 === $index || $tokens->matches( $index - 1, self::STATEMENT_STARTS ) );
+54: 	}
+55: 	/**
+56: 	 * Find the first token after the class name and its arguments.
+57: 	 *
+58: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+59: 	 * @param int          $index  Position of "new".
+60: 	 * @return int
+61: 	 */
+62: 	private function expression_end( Sonar_Tokens $tokens, $index ) {
+63: 		$parens      = 0;
+64: 		$token_count = $tokens->count();
+65: 		for ( $cursor = $index + 1; $cursor < $token_count; $cursor++ ) {
+66: 			$parens += $tokens->paren_change( $cursor );
+67: 			if ( 0 === $parens && ')' !== $tokens->text( $cursor ) && ! $tokens->matches( $cursor, self::NAME_PARTS ) ) {
+68: 				return $cursor;
+69: 			}
+70: 		}
+71: 		return $cursor;
+72: 	}
+73: 	/**
+74: 	 * Whether the statement is the only one in a try block.
+75: 	 *
+76: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+77: 	 * @param int          $start  Position of "new".
+78: 	 * @param int          $end    Position of the ";" that ends the statement.
+79: 	 * @return bool
+80: 	 */
+81: 	private function is_only_statement_of_try( Sonar_Tokens $tokens, $start, $end ) {
+82: 		return '{' === $tokens->text( $start - 1 ) && $tokens->matches( $start - 2, array( T_TRY ) ) && '}' === $tokens->text( $end + 1 );
+83: 	}
+84: }
 ````
 
 ## File: bin/sonar-check.php
@@ -6988,6 +6935,145 @@ uninstall.php
 57: }() );
 ````
 
+## File: bin/sonar/class-sonar-return-rule.php
+````php
+  1: <?php
+  2: /**
+  3:  * Approximates SonarCloud php:S1142, too many return statements.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Dev;
+  8: /**
+  9:  * Report functions, methods and closures with more than three return statements.
+ 10:  *
+ 11:  * Follows TooManyReturnCheck in SonarSource/sonar-php: each closure is
+ 12:  * counted by itself, not as part of the function around it.
+ 13:  */
+ 14: final class Sonar_Return_Rule {
+ 15: 	/**
+ 16: 	 * Most return statements allowed in one function (the rule's "max").
+ 17: 	 */
+ 18: 	const MAX_RETURNS = 3;
+ 19: 	/**
+ 20: 	 * Open function bodies, innermost last.
+ 21: 	 *
+ 22: 	 * @var list<array{name: string, line: int, depth: int, returns: int}>
+ 23: 	 */
+ 24: 	private $scopes = array();
+ 25: 	/**
+ 26: 	 * Curly-brace depth at the current token.
+ 27: 	 *
+ 28: 	 * @var int
+ 29: 	 */
+ 30: 	private $depth = 0;
+ 31: 	/**
+ 32: 	 * Check one file.
+ 33: 	 *
+ 34: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 35: 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
+ 36: 	 */
+ 37: 	public function check( Sonar_Tokens $tokens ) {
+ 38: 		$this->scopes = array();
+ 39: 		$this->depth  = 0;
+ 40: 		$findings     = array();
+ 41: 		$token_count = $tokens->count();
+ 42: 		$index       = 0;
+ 43: 		while ( $index < $token_count ) {
+ 44: 			if ( $tokens->matches( $index, array( T_FUNCTION, T_FN ) ) ) {
+ 45: 				// Skip the declaration; the "{" of the body is already counted.
+ 46: 				$index = $this->open_scope( $tokens, $index ) + 1;
+ 47: 				continue;
+ 48: 			}
+ 49: 			$this->count_return( $tokens, $index );
+ 50: 			$this->depth += $tokens->brace_change( $index );
+ 51: 			$findings     = array_merge( $findings, $this->close_scope( $tokens, $index ) );
+ 52: 			++$index;
+ 53: 		}
+ 54: 		return $findings;
+ 55: 	}
+ 56: 	/**
+ 57: 	 * Start counting a function, method or closure whose body opens after its parameters.
+ 58: 	 *
+ 59: 	 * Arrow functions and abstract methods have no braced body and are skipped.
+ 60: 	 *
+ 61: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 62: 	 * @param int          $index  Position of "function".
+ 63: 	 * @return int Position to continue from: the "{" that opens the body, or the token that ends the declaration.
+ 64: 	 */
+ 65: 	private function open_scope( Sonar_Tokens $tokens, $index ) {
+ 66: 		$parens      = 0;
+ 67: 		$token_count = $tokens->count();
+ 68: 		for ( $cursor = $index + 1; $cursor < $token_count; $cursor++ ) {
+ 69: 			$parens += $tokens->paren_change( $cursor );
+ 70: 			if ( 0 === $parens && $tokens->matches( $cursor, array( ';', T_DOUBLE_ARROW, '{' ) ) ) {
+ 71: 				break;
+ 72: 			}
+ 73: 		}
+ 74: 		if ( '{' === $tokens->text( $cursor ) ) {
+ 75: 			$this->scopes[] = array(
+ 76: 				'name'    => $this->scope_name( $tokens, $index ),
+ 77: 				'line'    => $tokens->line( $index ),
+ 78: 				'depth'   => $this->depth,
+ 79: 				'returns' => 0,
+ 80: 			);
+ 81: 			++$this->depth;
+ 82: 		}
+ 83: 		return $cursor;
+ 84: 	}
+ 85: 	/**
+ 86: 	 * Name of a function or method for the message, or "closure".
+ 87: 	 *
+ 88: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+ 89: 	 * @param int          $index  Position of "function".
+ 90: 	 * @return string
+ 91: 	 */
+ 92: 	private function scope_name( Sonar_Tokens $tokens, $index ) {
+ 93: 		$name_at = $tokens->matches( $index + 1, array( '&' ) ) ? $index + 2 : $index + 1;
+ 94: 		return $tokens->matches( $name_at, array( T_STRING ) ) ? $tokens->text( $name_at ) . '()' : 'closure';
+ 95: 	}
+ 96: 	/**
+ 97: 	 * Count a return statement for the innermost open function.
+ 98: 	 *
+ 99: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+100: 	 * @param int          $index  Position.
+101: 	 * @return void
+102: 	 */
+103: 	private function count_return( Sonar_Tokens $tokens, $index ) {
+104: 		if ( $tokens->matches( $index, array( T_RETURN ) ) && array() !== $this->scopes ) {
+105: 			++$this->scopes[ array_key_last( $this->scopes ) ]['returns'];
+106: 		}
+107: 	}
+108: 	/**
+109: 	 * Finish the innermost function when the token closes its body.
+110: 	 *
+111: 	 * @param Sonar_Tokens $tokens Tokens of one file.
+112: 	 * @param int          $index  Position.
+113: 	 * @return list<array{0: int, 1: string, 2: string}> The finding for that function, if any.
+114: 	 */
+115: 	private function close_scope( Sonar_Tokens $tokens, $index ) {
+116: 		$scope = end( $this->scopes );
+117: 		if ( '}' !== $tokens->text( $index ) || false === $scope || $scope['depth'] !== $this->depth ) {
+118: 			return array();
+119: 		}
+120: 		array_pop( $this->scopes );
+121: 		return $this->judge( $scope );
+122: 	}
+123: 	/**
+124: 	 * Report a finished function when it has too many returns.
+125: 	 *
+126: 	 * @param array{name: string, line: int, depth: int, returns: int} $scope The function.
+127: 	 * @return list<array{0: int, 1: string, 2: string}>
+128: 	 */
+129: 	private function judge( array $scope ) {
+130: 		if ( $scope['returns'] <= self::MAX_RETURNS ) {
+131: 			return array();
+132: 		}
+133: 		return array( array( $scope['line'], 'S1142', sprintf( '%s has %d returns, which is more than the %d allowed.', $scope['name'], $scope['returns'], self::MAX_RETURNS ) ) );
+134: 	}
+135: }
+````
+
 ## File: classes/class-algolia-field-catalog.php
 ````php
   1: <?php
@@ -8772,238 +8858,6 @@ uninstall.php
 53:   `@SuppressWarnings("PHPMD.StaticAccess")` to hide it
 ````
 
-## File: classes/class-algolia-auto-send-queue.php
-````php
-  1: <?php
-  2: /**
-  3:  * Queue saved products and send them to Algolia at the end of the request.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit; // @codeCoverageIgnore
- 10: }
- 11: /**
- 12:  * Queue changed products and bring them up to date in Algolia after the request.
- 13:  *
- 14:  * WooCommerce fires woocommerce_update_product more than once for one admin
- 15:  * save, so products are collected during the request and handed over once, in
- 16:  * their final state, on shutdown. A bulk edit becomes one send.
- 17:  *
- 18:  * The send itself runs as a WooCommerce Action Scheduler job, so a save never
- 19:  * waits for Algolia. Its result is stored for the Settings page, because no
- 20:  * admin is watching when the job runs.
- 21:  */
- 22: final class AlgoliaAutoSendQueue {
- 23: 	/**
- 24: 	 * WooCommerce actions that trigger automatic indexing. Both fire after the
- 25: 	 * product is fully saved and pass ( $product_id, $product ).
- 26: 	 */
- 27: 	const HOOKS = array( 'woocommerce_new_product', 'woocommerce_update_product' );
- 28: 	/**
- 29: 	 * Action Scheduler hook that sends a list of product IDs.
- 30: 	 */
- 31: 	const ACTION = 'algowoo_send_products';
- 32: 	/**
- 33: 	 * Action Scheduler group, so the plugin's jobs can be found under Tools > Scheduled Actions.
- 34: 	 */
- 35: 	const GROUP = 'algolia-woo-indexer';
- 36: 	/**
- 37: 	 * Seconds a send job waits before it runs, so that repeated changes to the
- 38: 	 * same products, such as stock dropping with every order, share one send.
- 39: 	 */
- 40: 	const DELAY = 30;
- 41: 	/**
- 42: 	 * Products changed during this request, keyed by ID, waiting to be handed
- 43: 	 * over on shutdown.
- 44: 	 *
- 45: 	 * @var array<int, true>
- 46: 	 */
- 47: 	private $pending_product_ids = array();
- 48: 	/**
- 49: 	 * Sender that brings the queued products up to date in Algolia.
- 50: 	 *
- 51: 	 * @var AlgoliaProductSender
- 52: 	 */
- 53: 	private $sender;
- 54: 	/**
- 55: 	 * Create the queue.
- 56: 	 *
- 57: 	 * @param AlgoliaProductSender|null $sender Optional product sender.
- 58: 	 */
- 59: 	public function __construct( ?AlgoliaProductSender $sender = null ) {
- 60: 		$this->sender = $sender ?? new AlgoliaProductSender();
- 61: 	}
- 62: 	/**
- 63: 	 * Hook the send job, and the queue on product changes when automatic indexing is on.
- 64: 	 *
- 65: 	 * Called on every request type, not only in admin, so that products saved
- 66: 	 * through the REST API, WP-CLI, imports or code are also indexed. save_post
- 67: 	 * fires before WooCommerce saves the product type, prices and terms, and not
- 68: 	 * at all when only prices or stock change, so it is not used.
- 69: 	 *
- 70: 	 * Status changes and permanent deletes are hooked as well, because trashing,
- 71: 	 * restoring or deleting a product does not fire the WooCommerce save actions.
- 72: 	 *
- 73: 	 * The job is hooked even when automatic indexing is off, so jobs queued
- 74: 	 * before it was switched off still run instead of failing.
- 75: 	 *
- 76: 	 * @return void
- 77: 	 */
- 78: 	public function register() {
- 79: 		add_action( self::ACTION, array( $this, 'send_now' ) );
- 80: 		if ( '1' !== get_option( ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS ) ) {
- 81: 			return;
- 82: 		}
- 83: 		foreach ( self::HOOKS as $hook ) {
- 84: 			add_action( $hook, array( $this, 'queue_product' ), 10, 2 );
- 85: 		}
- 86: 		add_action( 'transition_post_status', array( $this, 'queue_status_change' ), 10, 3 );
- 87: 		add_action( 'before_delete_post', array( $this, 'queue_deleted_post' ), 10, 2 );
- 88: 	}
- 89: 	/**
- 90: 	 * Queue a saved, published product to be brought up to date in Algolia after the request.
- 91: 	 *
- 92: 	 * Saves of products that are not published are skipped: a product that
- 93: 	 * stops being published is queued by queue_status_change() instead, so a
- 94: 	 * draft that was never published causes no send.
- 95: 	 *
- 96: 	 * @param int              $product_id ID of the product.
- 97: 	 * @param \WC_Product|null $product    Saved product.
- 98: 	 * @return void
- 99: 	 */
-100: 	public function queue_product( $product_id, $product = null ) {
-101: 		if ( is_callable( array( $product, 'get_status' ) ) && 'publish' === $product->get_status() ) {
-102: 			$this->queue( $product_id );
-103: 		}
-104: 	}
-105: 	/**
-106: 	 * Queue a product that was published, or stopped being published.
-107: 	 *
-108: 	 * Covers trashing, restoring, unpublishing and making a product private.
-109: 	 * Changes between two unpublished statuses, such as a draft being saved, do
-110: 	 * not affect the index and are ignored.
-111: 	 *
-112: 	 * @param string   $new_status New post status.
-113: 	 * @param string   $old_status Previous post status.
-114: 	 * @param \WP_Post $post       The post.
-115: 	 * @return void
-116: 	 */
-117: 	public function queue_status_change( $new_status, $old_status, $post ) {
-118: 		if ( $new_status === $old_status || ! in_array( 'publish', array( $new_status, $old_status ), true ) ) {
-119: 			return;
-120: 		}
-121: 		$this->queue_if_product( $post );
-122: 	}
-123: 	/**
-124: 	 * Queue a product that is about to be deleted permanently, so it is removed from the index.
-125: 	 *
-126: 	 * @param int           $post_id ID of the post.
-127: 	 * @param \WP_Post|null $post    The post.
-128: 	 * @return void
-129: 	 */
-130: 	public function queue_deleted_post( $post_id, $post = null ) {
-131: 		$this->queue_if_product( $post ?? get_post( $post_id ) );
-132: 	}
-133: 	/**
-134: 	 * Queue a post when it is a product.
-135: 	 *
-136: 	 * @param \WP_Post|object|null $post Post to check.
-137: 	 * @return void
-138: 	 */
-139: 	private function queue_if_product( $post ) {
-140: 		if ( isset( $post->post_type, $post->ID ) && 'product' === $post->post_type ) {
-141: 			$this->queue( $post->ID );
-142: 		}
-143: 	}
-144: 	/**
-145: 	 * Add a product ID to the queue, hooking the hand-over on shutdown the first time.
-146: 	 *
-147: 	 * @param int|string $product_id ID of the product.
-148: 	 * @return void
-149: 	 */
-150: 	private function queue( $product_id ) {
-151: 		if ( array() === $this->pending_product_ids ) {
-152: 			add_action( 'shutdown', array( $this, 'send_pending' ) );
-153: 		}
-154: 		$this->pending_product_ids[ (int) $product_id ] = true;
-155: 	}
-156: 	/**
-157: 	 * Hand every product queued during this request to one send job.
-158: 	 *
-159: 	 * The job runs after a short delay, and no second job is queued while one
-160: 	 * for the same products is still waiting. Front-end requests reach this
-161: 	 * too, because an order changes the stock of its products, so a burst of
-162: 	 * orders for a product becomes one send instead of one per order.
-163: 	 *
-164: 	 * Without Action Scheduler, which ships with WooCommerce, the products are
-165: 	 * sent straight away instead.
-166: 	 *
-167: 	 * @return void
-168: 	 */
-169: 	public function send_pending() {
-170: 		$product_ids               = array_keys( $this->pending_product_ids );
-171: 		$this->pending_product_ids = array();
-172: 		if ( array() === $product_ids ) {
-173: 			return;
-174: 		}
-175: 		if ( ! function_exists( 'as_schedule_single_action' ) || ! function_exists( 'as_get_scheduled_actions' ) ) {
-176: 			$this->send_now( $product_ids );
-177: 			return;
-178: 		}
-179: 		sort( $product_ids );
-180: 		$job_arguments = array( $product_ids );
-181: 		/**
-182: 		 * A job for the same products that has not started yet reads them when it
-183: 		 * runs, so it already covers this change. Only waiting jobs count: one
-184: 		 * that is running may have read the products before this change.
-185: 		 */
-186: 		$waiting = as_get_scheduled_actions(
-187: 			array(
-188: 				'hook'     => self::ACTION,
-189: 				'args'     => $job_arguments,
-190: 				'group'    => self::GROUP,
-191: 				'status'   => 'pending',
-192: 				'per_page' => 1,
-193: 			),
-194: 			'ids'
-195: 		);
-196: 		if ( array() === $waiting ) {
-197: 			as_schedule_single_action( time() + self::DELAY, self::ACTION, $job_arguments, self::GROUP );
-198: 		}
-199: 	}
-200: 	/**
-201: 	 * Send products to Algolia and record the result. The Action Scheduler job callback.
-202: 	 *
-203: 	 * The sender saves the products that are still published when the job runs
-204: 	 * and removes the others from the index. Failures also go to the
-205: 	 * WooCommerce log.
-206: 	 *
-207: 	 * @param int[] $product_ids IDs of the products to send.
-208: 	 * @return void
-209: 	 */
-210: 	public function send_now( $product_ids ) {
-211: 		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
-212: 		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
-213: 		update_option(
-214: 			ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND,
-215: 			array(
-216: 				'time'        => time(),
-217: 				'sent'        => is_array( $result ) ? $result['sent'] : 0,
-218: 				'removed'     => is_array( $result ) ? $result['removed'] : 0,
-219: 				'not_removed' => is_array( $result ) ? $result['not_removed'] : 0,
-220: 				'error'       => $error,
-221: 			),
-222: 			false
-223: 		);
-224: 		if ( '' !== $error && function_exists( 'wc_get_logger' ) ) {
-225: 			wc_get_logger()->error( 'Automatic send to Algolia failed: ' . $error, array( 'source' => 'algolia-woo-indexer' ) );
-226: 		}
-227: 	}
-228: }
-````
-
 ## File: classes/class-algolia-batch-writer.php
 ````php
   1: <?php
@@ -10558,6 +10412,243 @@ uninstall.php
 83:           name: coverage-clover
 84:           path: build/coverage/clover.xml
 85:           if-no-files-found: ignore
+````
+
+## File: classes/class-algolia-auto-send-queue.php
+````php
+  1: <?php
+  2: /**
+  3:  * Queue saved products and send them to Algolia at the end of the request.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit; // @codeCoverageIgnore
+ 10: }
+ 11: /**
+ 12:  * Queue changed products and bring them up to date in Algolia after the request.
+ 13:  *
+ 14:  * WooCommerce fires woocommerce_update_product more than once for one admin
+ 15:  * save, so products are collected during the request and handed over once, in
+ 16:  * their final state, on shutdown. A bulk edit becomes one send.
+ 17:  *
+ 18:  * The send itself runs as a WooCommerce Action Scheduler job, so a save never
+ 19:  * waits for Algolia. Its result is stored for the Settings page, because no
+ 20:  * admin is watching when the job runs.
+ 21:  */
+ 22: final class AlgoliaAutoSendQueue {
+ 23: 	/**
+ 24: 	 * WooCommerce actions that trigger automatic indexing. Both fire after the
+ 25: 	 * product is fully saved and pass ( $product_id, $product ).
+ 26: 	 */
+ 27: 	const HOOKS = array( 'woocommerce_new_product', 'woocommerce_update_product' );
+ 28: 	/**
+ 29: 	 * Action Scheduler hook that sends a list of product IDs.
+ 30: 	 */
+ 31: 	const ACTION = 'algowoo_send_products';
+ 32: 	/**
+ 33: 	 * Action Scheduler group, so the plugin's jobs can be found under Tools > Scheduled Actions.
+ 34: 	 */
+ 35: 	const GROUP = 'algolia-woo-indexer';
+ 36: 	/**
+ 37: 	 * Seconds a send job waits before it runs, so that repeated changes to the
+ 38: 	 * same products, such as stock dropping with every order, share one send.
+ 39: 	 */
+ 40: 	const DELAY = 30;
+ 41: 	/**
+ 42: 	 * Products changed during this request, keyed by ID, waiting to be handed
+ 43: 	 * over on shutdown.
+ 44: 	 *
+ 45: 	 * @var array<int, true>
+ 46: 	 */
+ 47: 	private $pending_product_ids = array();
+ 48: 	/**
+ 49: 	 * Sender that brings the queued products up to date in Algolia.
+ 50: 	 *
+ 51: 	 * @var AlgoliaProductSender
+ 52: 	 */
+ 53: 	private $sender;
+ 54: 	/**
+ 55: 	 * Create the queue.
+ 56: 	 *
+ 57: 	 * @param AlgoliaProductSender|null $sender Optional product sender.
+ 58: 	 */
+ 59: 	public function __construct( ?AlgoliaProductSender $sender = null ) {
+ 60: 		$this->sender = $sender ?? new AlgoliaProductSender();
+ 61: 	}
+ 62: 	/**
+ 63: 	 * Hook the send job, and the queue on product changes when automatic indexing is on.
+ 64: 	 *
+ 65: 	 * Called on every request type, not only in admin, so that products saved
+ 66: 	 * through the REST API, WP-CLI, imports or code are also indexed. save_post
+ 67: 	 * fires before WooCommerce saves the product type, prices and terms, and not
+ 68: 	 * at all when only prices or stock change, so it is not used.
+ 69: 	 *
+ 70: 	 * Status changes and permanent deletes are hooked as well, because trashing,
+ 71: 	 * restoring or deleting a product does not fire the WooCommerce save actions.
+ 72: 	 *
+ 73: 	 * The job is hooked even when automatic indexing is off, so jobs queued
+ 74: 	 * before it was switched off still run instead of failing.
+ 75: 	 *
+ 76: 	 * @return void
+ 77: 	 */
+ 78: 	public function register() {
+ 79: 		add_action( self::ACTION, array( $this, 'send_now' ) );
+ 80: 		if ( '1' !== get_option( ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS ) ) {
+ 81: 			return;
+ 82: 		}
+ 83: 		foreach ( self::HOOKS as $hook ) {
+ 84: 			add_action( $hook, array( $this, 'queue_product' ), 10, 2 );
+ 85: 		}
+ 86: 		add_action( 'transition_post_status', array( $this, 'queue_status_change' ), 10, 3 );
+ 87: 		add_action( 'before_delete_post', array( $this, 'queue_deleted_post' ), 10, 2 );
+ 88: 	}
+ 89: 	/**
+ 90: 	 * Queue a saved, published product to be brought up to date in Algolia after the request.
+ 91: 	 *
+ 92: 	 * Saves of products that are not published are skipped: a product that
+ 93: 	 * stops being published is queued by queue_status_change() instead, so a
+ 94: 	 * draft that was never published causes no send.
+ 95: 	 *
+ 96: 	 * @param int              $product_id ID of the product.
+ 97: 	 * @param \WC_Product|null $product    Saved product.
+ 98: 	 * @return void
+ 99: 	 */
+100: 	public function queue_product( $product_id, $product = null ) {
+101: 		if ( is_callable( array( $product, 'get_status' ) ) && 'publish' === $product->get_status() ) {
+102: 			$this->queue( $product_id );
+103: 		}
+104: 	}
+105: 	/**
+106: 	 * Queue a product that was published, or stopped being published.
+107: 	 *
+108: 	 * Covers trashing, restoring, unpublishing and making a product private.
+109: 	 * Changes between two unpublished statuses, such as a draft being saved, do
+110: 	 * not affect the index and are ignored.
+111: 	 *
+112: 	 * @param string   $new_status New post status.
+113: 	 * @param string   $old_status Previous post status.
+114: 	 * @param \WP_Post $post       The post.
+115: 	 * @return void
+116: 	 */
+117: 	public function queue_status_change( $new_status, $old_status, $post ) {
+118: 		if ( $new_status === $old_status || ! in_array( 'publish', array( $new_status, $old_status ), true ) ) {
+119: 			return;
+120: 		}
+121: 		$this->queue_if_product( $post );
+122: 	}
+123: 	/**
+124: 	 * Queue a product that is about to be deleted permanently, so it is removed from the index.
+125: 	 *
+126: 	 * @param int           $post_id ID of the post.
+127: 	 * @param \WP_Post|null $post    The post.
+128: 	 * @return void
+129: 	 */
+130: 	public function queue_deleted_post( $post_id, $post = null ) {
+131: 		$this->queue_if_product( $post ?? get_post( $post_id ) );
+132: 	}
+133: 	/**
+134: 	 * Queue a post when it is a product.
+135: 	 *
+136: 	 * @param \WP_Post|object|null $post Post to check.
+137: 	 * @return void
+138: 	 */
+139: 	private function queue_if_product( $post ) {
+140: 		if ( isset( $post->post_type, $post->ID ) && 'product' === $post->post_type ) {
+141: 			$this->queue( $post->ID );
+142: 		}
+143: 	}
+144: 	/**
+145: 	 * Add a product ID to the queue, hooking the hand-over on shutdown the first time.
+146: 	 *
+147: 	 * @param int|string $product_id ID of the product.
+148: 	 * @return void
+149: 	 */
+150: 	private function queue( $product_id ) {
+151: 		if ( array() === $this->pending_product_ids ) {
+152: 			add_action( 'shutdown', array( $this, 'send_pending' ) );
+153: 		}
+154: 		$this->pending_product_ids[ (int) $product_id ] = true;
+155: 	}
+156: 	/**
+157: 	 * Hand every product queued during this request to one send job.
+158: 	 *
+159: 	 * The job runs after a short delay, and no second job is queued while one
+160: 	 * for the same products is still waiting. Front-end requests reach this
+161: 	 * too, because an order changes the stock of its products, so a burst of
+162: 	 * orders for a product becomes one send instead of one per order.
+163: 	 *
+164: 	 * Without Action Scheduler, which ships with WooCommerce, the products are
+165: 	 * sent straight away instead.
+166: 	 *
+167: 	 * @return void
+168: 	 */
+169: 	public function send_pending() {
+170: 		$product_ids               = array_keys( $this->pending_product_ids );
+171: 		$this->pending_product_ids = array();
+172: 		if ( array() === $product_ids ) {
+173: 			return;
+174: 		}
+175: 		if ( ! function_exists( 'as_schedule_single_action' ) || ! function_exists( 'as_get_scheduled_actions' ) ) {
+176: 			$this->send_now( $product_ids );
+177: 			return;
+178: 		}
+179: 		sort( $product_ids );
+180: 		$job_arguments = array( $product_ids );
+181: 		/**
+182: 		 * A job for the same products that has not started yet reads them when it
+183: 		 * runs, so it already covers this change. Only waiting jobs count: one
+184: 		 * that is running may have read the products before this change.
+185: 		 */
+186: 		$waiting = as_get_scheduled_actions(
+187: 			array(
+188: 				'hook'     => self::ACTION,
+189: 				'args'     => $job_arguments,
+190: 				'group'    => self::GROUP,
+191: 				'status'   => 'pending',
+192: 				'per_page' => 1,
+193: 			),
+194: 			'ids'
+195: 		);
+196: 		if ( array() === $waiting ) {
+197: 			as_schedule_single_action( time() + self::DELAY, self::ACTION, $job_arguments, self::GROUP );
+198: 		}
+199: 	}
+200: 	/**
+201: 	 * Send products to Algolia and record the result. The Action Scheduler job callback.
+202: 	 *
+203: 	 * The sender saves the products that are still published when the job runs
+204: 	 * and removes the others from the index. Failures also go to the
+205: 	 * WooCommerce log.
+206: 	 *
+207: 	 * @param int[] $product_ids IDs of the products to send.
+208: 	 * @return void
+209: 	 */
+210: 	public function send_now( $product_ids ) {
+211: 		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
+212: 		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
+213: 		$counts = is_array( $result ) ? $result : array(
+214: 			'sent'        => 0,
+215: 			'removed'     => 0,
+216: 			'not_removed' => 0,
+217: 		);
+218: 		update_option(
+219: 			ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND,
+220: 			array(
+221: 				'time'        => time(),
+222: 				'sent'        => $counts['sent'],
+223: 				'removed'     => $counts['removed'],
+224: 				'not_removed' => $counts['not_removed'],
+225: 				'error'       => $error,
+226: 			),
+227: 			false
+228: 		);
+229: 		if ( '' !== $error && function_exists( 'wc_get_logger' ) ) {
+230: 			wc_get_logger()->error( 'Automatic send to Algolia failed: ' . $error, array( 'source' => 'algolia-woo-indexer' ) );
+231: 		}
+232: 	}
+233: }
 ````
 
 ## File: classes/class-algolia-connection-status.php
@@ -14541,103 +14632,110 @@ uninstall.php
 625:   - in tests, use the dedicated assertion (`assertSame`, not
 626:     `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
 627:     reason (`S1607`)
-628: - For a full check with every rule, run SonarQube Community Build locally,
-629:   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
-630:   3 GB of memory, so use it only when asked or before a large change. What
-631:   is not obvious:
-632:   - It needs a full JDK 21; with a JRE the search engine stops with
-633:     `Module jdk.jlink not found`
-634:   - Bind it to `127.0.0.1` (`sonar.web.host`)
-635:   - The default "Sonar way" profile misses rules SonarCloud reports here,
-636:     such as `S127` and `S1142`. Copy the project's "WordPress" profile from
-637:     SonarCloud's public API, with each rule's severity and parameters.
-638:     `activate_rule` needs the local profile's key, not its name. The 19
-639:     `phpsecurity` rules do not exist in the Community Build
-640:   - A scan with no findings proves nothing until a file that breaks `S127`
-641:     is reported
-642:   - Keep the scanner's working directory outside the plugin, and stop the
-643:     server and delete the folder afterwards
-644: - Run PHPStan: `composer phpstan`
-645: - **Lint Markdown yourself after changing any `.md` file, before handing
-646:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
-647:   wait for Codacy to report it after a push. The rules are in
-648:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
-649:   pull requests: an 80-character line limit (`MD013`; a line whose only
-650:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
-651:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
-652:   write `<https://example.com>`). It needs Node. If Node is not installed,
-653:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
-654:   temporary folder and put its `bin` on `PATH`; no system install is needed.
-655:   There is deliberately no CI workflow for this, because Codacy already
-656:   runs markdownlint on every pull request
-657: - **Read the Codacy and SonarCloud findings of a pull request from their
-658:   public APIs instead of asking the maintainer to paste them.** Neither
-659:   needs a token for this repository:
-660:   - Codacy:
-661:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
-662:   - SonarCloud:
-663:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
-664: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
-665:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
-666:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
-667:   entry updates the SHA and the comment together. Pin new actions the same
-668:   way. Resolve a SHA with
-669:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
-670:   falling back to `refs/tags/<tag>` for lightweight tags
-671: 
-672: ## Unit tests
-673: 
-674: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
-675:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
-676:   shared base class and helpers. Class and file names use WordPress style
-677:   (`Send_Products_Test`) so PHPCS passes without exclusions
-678: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
-679:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
-680:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
-681:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
-682:   targets; the README badge reads from Codecov) and **fails below 90% line
-683:   coverage**. The code is at 100%; keep it there where practical. The only lines
-684:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
-685:   guard's `exit;` and the one after the legacy-settings redirect carry
-686:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
-687:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
-688:   for real by including every plugin file in a child PHP process without
-689:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
-690:   remove the dead code
-691: - `tests/bootstrap.php` defines `ABSPATH` to point at
-692:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
-693:   deliberately empty. `Test_Case`
-694:   loads the class files once per process, in the main plugin file's order.
-695:   The global `define()`s mean they can never be loaded twice
-696: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
-697:   The plugin calls `filter_input()`, `extension_loaded()`,
-698:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
-699:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
-700:   versions that delegate to a `Built_In_Functions` instance held in the
-701:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
-702:   use `$this->override_built_in()` and `$this->set_post_data()` from the
-703:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
-704:   `filter_input()` never sees request data under the CLI. Shims must exist
-705:   before any plugin file loads, because PHP caches how an unqualified call
-706:   resolves. To fake another built-in, add a shim there
-707: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
-708:   in `setUp()`, a later `Functions\expect()` for that function in the test
-709:   is silently ignored, including `->never()`. Record calls in the `when()`
-710:   alias and assert on them instead, or don't stub it in `setUp()`
-711: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
-712:   `product()` stubs every getter the record builder reads (a `variable`
-713:   product is a `WC_Product_Variable` mock with two variations),
-714:   `stub_product_terms()` stubs the terms and image functions, and
-715:   `full_record()` is the record a simple product gets. The full-send tests
-716:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
-717:   written during the test, as WordPress does
-718: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
-719:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
-720:   with a queue of responses and records each request, and
-721:   `posted_records()` decodes the records that were sent.
-722:   `Batch_Writer_Test` covers the writer itself.
-723:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
-724:   error tests. `Uninstall_Test` runs in a separate
-725:   process with `$load_plugin_classes = false`, because `uninstall.php`
-726:   defines `ALGOWOO_DB_OPTION` itself
+628: - Scrutinizer rates a method B from a cyclomatic complexity of 7. Its PHP
+629:   engine only runs on Scrutinizer, but Lizard counts the same way and
+630:   flagged exactly the methods Scrutinizer rated B. Keep every method at 6
+631:   or less, and check with Lizard (`pip install lizard` in a temporary
+632:   virtual environment): `lizard -l php classes bin algolia-woo-indexer.php
+633:   uninstall.php -C 6 -w` must print nothing. Lower it by moving a
+634:   condition or a loop into a small private method with a clear name
+635: - For a full check with every rule, run SonarQube Community Build locally,
+636:   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
+637:   3 GB of memory, so use it only when asked or before a large change. What
+638:   is not obvious:
+639:   - It needs a full JDK 21; with a JRE the search engine stops with
+640:     `Module jdk.jlink not found`
+641:   - Bind it to `127.0.0.1` (`sonar.web.host`)
+642:   - The default "Sonar way" profile misses rules SonarCloud reports here,
+643:     such as `S127` and `S1142`. Copy the project's "WordPress" profile from
+644:     SonarCloud's public API, with each rule's severity and parameters.
+645:     `activate_rule` needs the local profile's key, not its name. The 19
+646:     `phpsecurity` rules do not exist in the Community Build
+647:   - A scan with no findings proves nothing until a file that breaks `S127`
+648:     is reported
+649:   - Keep the scanner's working directory outside the plugin, and stop the
+650:     server and delete the folder afterwards
+651: - Run PHPStan: `composer phpstan`
+652: - **Lint Markdown yourself after changing any `.md` file, before handing
+653:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
+654:   wait for Codacy to report it after a push. The rules are in
+655:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
+656:   pull requests: an 80-character line limit (`MD013`; a line whose only
+657:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
+658:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
+659:   write `<https://example.com>`). It needs Node. If Node is not installed,
+660:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
+661:   temporary folder and put its `bin` on `PATH`; no system install is needed.
+662:   There is deliberately no CI workflow for this, because Codacy already
+663:   runs markdownlint on every pull request
+664: - **Read the Codacy and SonarCloud findings of a pull request from their
+665:   public APIs instead of asking the maintainer to paste them.** Neither
+666:   needs a token for this repository:
+667:   - Codacy:
+668:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
+669:   - SonarCloud:
+670:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
+671: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
+672:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
+673:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
+674:   entry updates the SHA and the comment together. Pin new actions the same
+675:   way. Resolve a SHA with
+676:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
+677:   falling back to `refs/tags/<tag>` for lightweight tags
+678: 
+679: ## Unit tests
+680: 
+681: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
+682:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
+683:   shared base class and helpers. Class and file names use WordPress style
+684:   (`Send_Products_Test`) so PHPCS passes without exclusions
+685: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
+686:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
+687:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
+688:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
+689:   targets; the README badge reads from Codecov) and **fails below 90% line
+690:   coverage**. The code is at 100%; keep it there where practical. The only lines
+691:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
+692:   guard's `exit;` and the one after the legacy-settings redirect carry
+693:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
+694:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
+695:   for real by including every plugin file in a child PHP process without
+696:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
+697:   remove the dead code
+698: - `tests/bootstrap.php` defines `ABSPATH` to point at
+699:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
+700:   deliberately empty. `Test_Case`
+701:   loads the class files once per process, in the main plugin file's order.
+702:   The global `define()`s mean they can never be loaded twice
+703: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
+704:   The plugin calls `filter_input()`, `extension_loaded()`,
+705:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
+706:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
+707:   versions that delegate to a `Built_In_Functions` instance held in the
+708:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
+709:   use `$this->override_built_in()` and `$this->set_post_data()` from the
+710:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
+711:   `filter_input()` never sees request data under the CLI. Shims must exist
+712:   before any plugin file loads, because PHP caches how an unqualified call
+713:   resolves. To fake another built-in, add a shim there
+714: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
+715:   in `setUp()`, a later `Functions\expect()` for that function in the test
+716:   is silently ignored, including `->never()`. Record calls in the `when()`
+717:   alias and assert on them instead, or don't stub it in `setUp()`
+718: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
+719:   `product()` stubs every getter the record builder reads (a `variable`
+720:   product is a `WC_Product_Variable` mock with two variations),
+721:   `stub_product_terms()` stubs the terms and image functions, and
+722:   `full_record()` is the record a simple product gets. The full-send tests
+723:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
+724:   written during the test, as WordPress does
+725: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
+726:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
+727:   with a queue of responses and records each request, and
+728:   `posted_records()` decodes the records that were sent.
+729:   `Batch_Writer_Test` covers the writer itself.
+730:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
+731:   error tests. `Uninstall_Test` runs in a separate
+732:   process with `$load_plugin_classes = false`, because `uninstall.php`
+733:   defines `ALGOWOO_DB_OPTION` itself
 ````
