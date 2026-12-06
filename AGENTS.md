@@ -597,15 +597,17 @@ one says nothing about the others.
   does
 - Check SonarCloud's rules before pushing: `composer sonar`
   (`bin/sonar-check.php`). SonarCloud only analyses pushed code, so this
-  approximates the three rules that have fired on this project: `php:S1142`
+  approximates the four rules that have fired on this project: `php:S1142`
   (more than 3 `return`s in a function), `php:S1192` (a string literal of 5+
-  characters repeated 3+ times in one file) and `php:S1848` (`new X();` as a
-  statement, object unused). The rules follow their implementations in
-  SonarSource/sonar-php, including the exceptions: array keys, arguments of
-  translation functions, PHPUnit test cases, identifier-like literals and
-  HTML fragments do not count for `S1192`. It was checked against
+  characters repeated 3+ times in one file), `php:S1848` (`new X();` as a
+  statement, object unused) and `php:S127` (a `for` loop body that changes
+  the counter of the update clause; use a `while` loop instead). The rules
+  follow their implementations in SonarSource/sonar-php, including the
+  exceptions: array keys, arguments of translation functions, PHPUnit test
+  cases, identifier-like literals and HTML fragments do not count for
+  `S1192`. It was checked against
   SonarCloud's own history and reproduced every finding of PR #284 and
-  #286. It knows only these three rules, so SonarCloud can still report
+  #286. It knows only these four rules, so SonarCloud can still report
   others; read them from the API below after a push
 - Run PHPStan: `composer phpstan`
 - **Lint Markdown yourself after changing any `.md` file, before handing

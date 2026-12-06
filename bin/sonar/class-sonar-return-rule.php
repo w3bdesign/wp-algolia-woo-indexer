@@ -39,9 +39,11 @@ final class Sonar_Return_Rule {
 		$depth        = 0;
 
 		$token_count = $tokens->count();
-		for ( $index = 0; $index < $token_count; $index++ ) {
+		$index       = 0;
+		while ( $index < $token_count ) {
 			if ( $tokens->matches( $index, array( T_FUNCTION, T_FN ) ) ) {
-				$index = $this->open_scope( $tokens, $index, $depth );
+				// Skip the declaration; the "{" of the body is already counted.
+				$index = $this->open_scope( $tokens, $index, $depth ) + 1;
 				continue;
 			}
 			if ( $tokens->matches( $index, array( T_RETURN ) ) && array() !== $this->scopes ) {
@@ -54,6 +56,7 @@ final class Sonar_Return_Rule {
 				array_pop( $this->scopes );
 				$findings = array_merge( $findings, $this->judge( $scope ) );
 			}
+			++$index;
 		}
 
 		return $findings;

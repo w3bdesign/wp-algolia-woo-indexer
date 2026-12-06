@@ -68,7 +68,8 @@ final class Sonar_Check {
 		$findings = array_merge(
 			( new Sonar_Return_Rule() )->check( $tokens ),
 			( new Sonar_Literal_Rule() )->check( $tokens, $this->classes->test_case_ranges( $tokens ) ),
-			( new Sonar_Object_Rule() )->check( $tokens )
+			( new Sonar_Object_Rule() )->check( $tokens ),
+			( new Sonar_Loop_Rule() )->check( $tokens )
 		);
 		sort( $findings );
 
