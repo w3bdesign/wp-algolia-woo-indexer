@@ -72,7 +72,7 @@ solutions.
 - Access to install and activate plugins (usually administrator rights)
 - WordPress 7.1 or newer (7.0 works, with a warning)
 - WooCommerce 11.2.1 or newer
-- PHP 8.6 or newer (8.5 works, with a warning)
+- PHP 8.5 or newer
 - PHP extensions/functions enabled: `mbstring`, `mbregex` and `cURL`
 - All products MUST have a category assigned (Uncategorized is not a
   category), or they will not be submitted

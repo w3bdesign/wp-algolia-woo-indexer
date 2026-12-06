@@ -13,7 +13,7 @@ namespace Algowoo;
  * Keep these in sync with readme.txt and README.md. ALGOWOO_MIN_WC_VERSION
  * also matches the plugin's "WC requires at least" header.
  */
-define( 'ALGOLIA_MIN_PHP_VERSION', '8.6' );
+define( 'ALGOLIA_MIN_PHP_VERSION', '8.5' );
 define( 'ALGOLIA_MIN_WP_VERSION', '7.1' );
 define( 'ALGOWOO_MIN_WC_VERSION', '11.2.1' );
 
@@ -22,6 +22,8 @@ define( 'ALGOWOO_MIN_WC_VERSION', '11.2.1' );
  * error. From them up to the minimum above, the admin is warned to upgrade.
  * The PHP and WordPress values match the plugin's "Requires PHP" and
  * "Requires at least" headers, so WordPress lets those sites install it.
+ * For PHP both values are the same, so there is no warning tier: anything
+ * below the minimum gets an error.
  */
 define( 'ALGOWOO_MIN_SUPPORTED_PHP_VERSION', '8.5' );
 define( 'ALGOWOO_MIN_SUPPORTED_WP_VERSION', '7.0' );

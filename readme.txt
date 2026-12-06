@@ -3,7 +3,7 @@ Contributors: Daniel F
 Tags: algolia, woocommerce, search, algolia search, algolia indexing
 Requires at least: 7.0
 Requires PHP: 8.5
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -74,6 +74,9 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 == Changelog ==
 
+= 1.1.3 =
+* Require PHP 8.5 or newer, down from 8.6. PHP 8.5 no longer gets a warning; older PHP versions get an error notice
+
 = 1.1.2 =
 * Send products to Algolia with the WordPress HTTP API instead of the Algolia PHP client. The plugin no longer bundles a vendor/ folder, so the zip is small enough for the default 2 MB upload limit and cannot clash with other plugins that ship their own Algolia or Guzzle libraries
 * Retry on Algolia's fallback hosts when the main host cannot be reached
@@ -121,6 +124,9 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 
 == Upgrade Notice ==
+= 1.1.3 =
+Requires PHP 8.5 or newer. Sites on PHP 8.5 no longer see a version warning. Built for WordPress 7.1 and WooCommerce 11.2.1; WordPress 7.0 and WooCommerce 11.1 still work, with a warning. No settings change.
+
 = 1.1.2 =
 Built for PHP 8.6 and WordPress 7.1. Sites on PHP 8.5, WordPress 7.0 or WooCommerce 11.1 can still install and use it, with a warning; older versions get an error notice. Products are now sent without the bundled Algolia PHP client, which makes the plugin zip much smaller. No settings change.
 
@@ -140,6 +146,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 == Version history ==
 
+1.1.3 - Require PHP 8.5 or newer, without a version warning
 1.1.2 - Send products with the WordPress HTTP API; no bundled vendor/ folder
 1.1.1 - Release zip bundles the Algolia PHP client
 1.1.0 - Choose which fields are sent, attribute indexing, own admin menu and a getting-started checklist
