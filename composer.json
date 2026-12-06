@@ -44,7 +44,7 @@
     "test:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text --coverage-clover=build/coverage/clover.xml",
     "phpcs": "phpcs .",
     "phpcbf": "phpcbf .",
-    "phpmd": "status=0; for file in classes/*.php algolia-woo-indexer.php uninstall.php bin/*.php bin/sonar/*.php $(find tests -name '*.php' -not -path '*/fixtures/*' | sort); do php -d error_reporting=24567 vendor/bin/phpmd analyze \"$file\" --ruleset phpmd.xml --no-progress || status=1; done; exit $status",
+    "phpmd": "status=0; for file in classes/*.php algolia-woo-indexer.php uninstall.php bin/*.php bin/sonar/*.php $(find tests -name '*.php' -not -path '*/fixtures/*' | sort); do [ -e \"$file\" ] || continue; php -d error_reporting=24567 vendor/bin/phpmd analyze \"$file\" --ruleset phpmd.xml --no-progress || status=1; done; exit $status",
     "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
     "sonar": "@php bin/sonar-check.php classes tests algolia-woo-indexer.php uninstall.php bin"
   },

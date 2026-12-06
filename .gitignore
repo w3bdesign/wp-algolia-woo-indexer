@@ -478,3 +478,8 @@ composer.phar
 ##### PHPUnit
 /.phpunit.cache/
 /build/
+
+##### Project
+# The project's own developer scripts live in bin/ (composer sonar). The
+# Eclipse rule above ignores every bin/ folder, so take this one back.
+!/bin/
