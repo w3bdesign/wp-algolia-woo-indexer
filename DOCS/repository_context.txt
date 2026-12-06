@@ -8715,6 +8715,63 @@ uninstall.php
 55:         run: gh release upload "$TAG" "build/${PLUGIN_SLUG}.zip" --clobber --repo "$GITHUB_REPOSITORY"
 ````
 
+## File: .roo/rules-code/AGENTS.md
+````markdown
+ 1: # Project Coding Rules (Non-Obvious Only)
+ 2: 
+ 3: The root `AGENTS.md` is the authority. This file only adds coding notes and
+ 4: must not contradict it.
+ 5: 
+ 6: - The plugin file builds the main class once with
+ 7:   `( new \Algowoo\AlgoliaWooIndexer() )->register()`. Do not build it
+ 8:   anywhere else, and do
+ 9:   not add a singleton or other static state
+10: - **There is no AJAX in this plugin.** Do not add `wp_send_json_error()`,
+11:   `wp_ajax_*` hooks or an AJAX nonce helper. Writes are plain admin POSTs
+12:   handled on `admin_init`
+13: - Every write path pairs a nonce check from `AlgoliaNonces` with
+14:   `current_user_can( 'manage_options' )`. Both are required. Pass the
+15:   capability as a string literal, because a class constant trips
+16:   `WordPress.WP.Capabilities.Undetermined` in PHPCS
+17: - Use `AlgoliaNonces::verify_settings_nonce()`,
+18:   `verify_send_products_nonce()` and `verify_fields_nonce()` rather than
+19:   calling `wp_verify_nonce()` directly. All return `bool` and all
+20:   `wp_die()` with a 403 on failure
+21: - Read `$_POST` via `filter_input()`, then `wp_unslash()`, then
+22:   `sanitize_text_field()`. For the array-shaped settings fields, use
+23:   `AlgoliaSettingsPage::get_posted_setting()`
+24: - Never echo markup from `admin_init`, from `register()` or at file scope. Use
+25:   `AlgoliaRequirements::queue_admin_notice()`, which escapes the
+26:   already-translated message for you
+27: - Read the connection settings through
+28:   `AlgoliaSettingsPage::get_algolia_settings()`, not scattered
+29:   `get_option()` calls
+30: - Records are built by `AlgoliaRecordBuilder::build_record()`, one builder
+31:   per send. There is no `prepare_product_data()` method. The fields are
+32:   listed in the root `AGENTS.md`, minus any the user excluded. `objectID`
+33:   is always sent
+34: - Plugin text domain is `algolia-woo-indexer` everywhere, and must match
+35:   the plugin directory name for translations to load
+36: - Constants are **global** `define()`s at the top of
+37:   `classes/class-send-products.php`, not class constants:
+38:   `ALGOWOO_DB_OPTION`, `ALGOLIA_API_KEY`, `ALGOLIA_APP_ID`,
+39:   `ALGOLIA_SEARCH_API_KEY`, `INDEX_NAME`,
+40:   `AUTOMATICALLY_SEND_NEW_PRODUCTS`, `CHANGE_ME`,
+41:   `ALGOWOO_EXCLUDED_FIELDS`, `ALGOWOO_LAST_AUTO_SEND`,
+42:   `ALGOWOO_LAST_FULL_SEND`. Prefix any new constant you add
+43: - `ALGOLIA_API_KEY` is `_admin_api_key` and holds the **Write** key. The
+44:   legacy suffix is kept so saved keys keep working. Do not rename it
+45: - Database options use the prefix pattern `ALGOWOO_DB_OPTION . SUFFIX`, for
+46:   example `_algolia_woo_indexer_application_id`
+47: - Core functionality assumes WooCommerce is active. There are no fallbacks
+48: - Prices come from `AlgoliaRecordBuilder::get_prices()`: `simple` uses its
+49:   own getters, a `WC_Product_Variable` takes all three prices from its
+50:   cheapest variation, everything else gets `0` regular and sale prices
+51: - Pass collaborators in through the constructor, as an optional argument
+52:   with a default. Do not call another class statically, and do not add a
+53:   `@SuppressWarnings("PHPMD.StaticAccess")` to hide it
+````
+
 ## File: classes/class-algolia-auto-send-queue.php
 ````php
   1: <?php
@@ -10503,63 +10560,6 @@ uninstall.php
 85:           if-no-files-found: ignore
 ````
 
-## File: .roo/rules-code/AGENTS.md
-````markdown
- 1: # Project Coding Rules (Non-Obvious Only)
- 2: 
- 3: The root `AGENTS.md` is the authority. This file only adds coding notes and
- 4: must not contradict it.
- 5: 
- 6: - The plugin file builds the main class once with
- 7:   `( new \Algowoo\AlgoliaWooIndexer() )->register()`. Do not build it
- 8:   anywhere else, and do
- 9:   not add a singleton or other static state
-10: - **There is no AJAX in this plugin.** Do not add `wp_send_json_error()`,
-11:   `wp_ajax_*` hooks or an AJAX nonce helper. Writes are plain admin POSTs
-12:   handled on `admin_init`
-13: - Every write path pairs a nonce check from `AlgoliaNonces` with
-14:   `current_user_can( 'manage_options' )`. Both are required. Pass the
-15:   capability as a string literal, because a class constant trips
-16:   `WordPress.WP.Capabilities.Undetermined` in PHPCS
-17: - Use `AlgoliaNonces::verify_settings_nonce()`,
-18:   `verify_send_products_nonce()` and `verify_fields_nonce()` rather than
-19:   calling `wp_verify_nonce()` directly. All return `bool` and all
-20:   `wp_die()` with a 403 on failure
-21: - Read `$_POST` via `filter_input()`, then `wp_unslash()`, then
-22:   `sanitize_text_field()`. For the array-shaped settings fields, use
-23:   `AlgoliaSettingsPage::get_posted_setting()`
-24: - Never echo markup from `admin_init`, from `register()` or at file scope. Use
-25:   `AlgoliaRequirements::queue_admin_notice()`, which escapes the
-26:   already-translated message for you
-27: - Read the connection settings through
-28:   `AlgoliaSettingsPage::get_algolia_settings()`, not scattered
-29:   `get_option()` calls
-30: - Records are built by `AlgoliaRecordBuilder::build_record()`, one builder
-31:   per send. There is no `prepare_product_data()` method. The fields are
-32:   listed in the root `AGENTS.md`, minus any the user excluded. `objectID`
-33:   is always sent
-34: - Plugin text domain is `algolia-woo-indexer` everywhere, and must match
-35:   the plugin directory name for translations to load
-36: - Constants are **global** `define()`s at the top of
-37:   `classes/class-send-products.php`, not class constants:
-38:   `ALGOWOO_DB_OPTION`, `ALGOLIA_API_KEY`, `ALGOLIA_APP_ID`,
-39:   `ALGOLIA_SEARCH_API_KEY`, `INDEX_NAME`,
-40:   `AUTOMATICALLY_SEND_NEW_PRODUCTS`, `CHANGE_ME`,
-41:   `ALGOWOO_EXCLUDED_FIELDS`, `ALGOWOO_LAST_AUTO_SEND`,
-42:   `ALGOWOO_LAST_FULL_SEND`. Prefix any new constant you add
-43: - `ALGOLIA_API_KEY` is `_admin_api_key` and holds the **Write** key. The
-44:   legacy suffix is kept so saved keys keep working. Do not rename it
-45: - Database options use the prefix pattern `ALGOWOO_DB_OPTION . SUFFIX`, for
-46:   example `_algolia_woo_indexer_application_id`
-47: - Core functionality assumes WooCommerce is active. There are no fallbacks
-48: - Prices come from `AlgoliaRecordBuilder::get_prices()`: `simple` uses its
-49:   own getters, a `WC_Product_Variable` takes all three prices from its
-50:   cheapest variation, everything else gets `0` regular and sale prices
-51: - Pass collaborators in through the constructor, as an optional argument
-52:   with a default. Do not call another class statically, and do not add a
-53:   `@SuppressWarnings("PHPMD.StaticAccess")` to hide it
-````
-
 ## File: classes/class-algolia-connection-status.php
 ````php
   1: <?php
@@ -11281,6 +11281,100 @@ uninstall.php
 5: </phpmd-baseline>
 ````
 
+## File: .roo/rules-architect/AGENTS.md
+````markdown
+ 1: # Project Architecture Rules (Non-Obvious Only)
+ 2: 
+ 3: The root `AGENTS.md` is the authority. This file only adds architecture
+ 4: notes and must not contradict it.
+ 5: 
+ 6: - Plugin follows WordPress plugin architecture, not MVC. All classes are
+ 7:   utility/service classes
+ 8: - **There is no AJAX anywhere in this plugin.** The settings form and the
+ 9:   "Send products" form are plain POSTs to
+10:   `admin.php?page=algolia-woo-indexer-settings`, and the Indexed Fields form
+11:   to `admin.php?page=algolia-woo-indexer-fields`, all handled on
+12:   `admin_init`
+13: - There is no singleton. The plugin file builds `AlgoliaWooIndexer` once,
+14:   and its constructor builds every service once and passes each class the
+15:   services it needs. The activation/deactivation hooks are bound to an
+16:   `AlgoliaPluginLifecycle` instance
+17: - Constructor injection with optional, defaulted arguments is the pattern
+18:   for every collaborator. Do not reintroduce static methods or static
+19:   properties. The only static code left is the Settings API field renderers
+20:   in `AlgoliaSettingsFields`
+21: - Plugin settings stored as individual prefixed options, not a single
+22:   serialized array. The one exception in shape is the excluded-fields
+23:   option, whose value is itself an array
+24: - Activation/deactivation hooks in the main file, but the actual logic is
+25:   delegated to class methods
+26: - No autoloader. Classes are included manually via `require_once` in the
+27:   main file
+28: - WordPress hooks are the integration points, not observer patterns or
+29:   events
+30: - The auto-index hooks (`woocommerce_new_product` and
+31:   `woocommerce_update_product`, not `save_post`) are registered outside
+32:   `is_admin()` on purpose so REST, WP-CLI and import saves are indexed. Do
+33:   not move them inside, and do not switch back to `save_post`, which fires
+34:   before WooCommerce has saved the product
+35: - All admin output is deferred to `admin_notices`, usually through
+36:   `AlgoliaRequirements::queue_admin_notice()`. Never echo from
+37:   `admin_init` or at file scope
+38: - `AlgoliaBatchWriter` is instantiated fresh on each send. No connection
+39:   pooling or reuse
+40: - Product data transformation happens in loops without caching. "Send all"
+41:   is paginated into Action Scheduler jobs of 200 products
+42:   (`AlgoliaFullSend`), so no request builds the whole catalog; automatic
+43:   sends build only the products changed in one request
+````
+
+## File: .roo/rules-ask/AGENTS.md
+````markdown
+ 1: # Project Documentation Rules (Non-Obvious Only)
+ 2: 
+ 3: The root `AGENTS.md` is the authority. This file only adds documentation
+ 4: notes and must not contradict it.
+ 5: 
+ 6: - `algolia-woo-indexer.php` holds only the plugin headers, the
+ 7:   `require_once` list, the WooCommerce HPOS/Blocks declaration and the
+ 8:   `( new \Algowoo\AlgoliaWooIndexer() )->register()` bootstrap. All logic
+ 9:   lives in
+10:   `classes/`
+11: - `DOCS/repository_context.txt` is generated by the Repomix GitHub workflow
+12:   on pushes to `main`. Do not edit it by hand, and treat it as a snapshot
+13:   that may lag the code
+14: - Every class is a `final` instance class, listed in the root `AGENTS.md`.
+15:   The split is by responsibility, not MVC. The old static classes
+16:   (`Algolia_Woo_Indexer`, `Algolia_Send_Products`, `Algolia_Verify_Nonces`,
+17:   `Algolia_Check_Requirements`) are now `AlgoliaWooIndexer`,
+18:   `AlgoliaProductSender`, `AlgoliaNonces` and `AlgoliaRequirements`
+19: - Class files use the WordPress `class-name.php` convention but all live in
+20:   the `Algowoo` namespace. There is no autoloader
+21: - **Composer is dev tooling only.** The plugin has no runtime Composer
+22:   dependencies: `AlgoliaBatchWriter` and `AlgoliaConnectionStatus` call
+23:   Algolia's REST API with `wp_remote_post()`, so there is no `vendor/` in
+24:   the installed plugin
+25: - Translation files in `languages/` use the standard WordPress gettext
+26:   pipeline with the text domain `algolia-woo-indexer`
+27: - The settings structure is documented in code comments and in the root
+28:   `AGENTS.md`, not in any external doc
+29: - The plugin requires WordPress 7.1+, PHP 8.5+ and WooCommerce
+30:   11.2.1+ (`ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION` /
+31:   `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`). The
+32:   plugin header and `readme.txt` say `Requires PHP: 8.5`, the PHP minimum,
+33:   and deliberately say `Requires at least: 7.0`, the oldest supported
+34:   WordPress version, so those sites can install it and get a warning. See
+35:   the root `AGENTS.md`
+36: - Licence is AGPL-3.0, declared in `LICENSE`, `readme.txt`,
+37:   `algolia-woo-indexer.php`, `composer.json` and `README.md`
+38: - Constants are global `define()`s at the top of
+39:   `classes/class-send-products.php`, not class constants, and they are
+40:   unprefixed. This is a known wart
+41: - `README.md` claims products without a category are skipped. **No code in
+42:   `classes/` filters on categories.** Treat that README line as unverified
+43:   and do not repeat it as fact
+````
+
 ## File: tests/Unit/Indexer_Admin_Page_Test.php
 ````php
   1: <?php
@@ -11659,100 +11753,6 @@ uninstall.php
 31: /repomix.config.json
 32: /repomix-output.*
 33: .DS_Store
-````
-
-## File: .roo/rules-architect/AGENTS.md
-````markdown
- 1: # Project Architecture Rules (Non-Obvious Only)
- 2: 
- 3: The root `AGENTS.md` is the authority. This file only adds architecture
- 4: notes and must not contradict it.
- 5: 
- 6: - Plugin follows WordPress plugin architecture, not MVC. All classes are
- 7:   utility/service classes
- 8: - **There is no AJAX anywhere in this plugin.** The settings form and the
- 9:   "Send products" form are plain POSTs to
-10:   `admin.php?page=algolia-woo-indexer-settings`, and the Indexed Fields form
-11:   to `admin.php?page=algolia-woo-indexer-fields`, all handled on
-12:   `admin_init`
-13: - There is no singleton. The plugin file builds `AlgoliaWooIndexer` once,
-14:   and its constructor builds every service once and passes each class the
-15:   services it needs. The activation/deactivation hooks are bound to an
-16:   `AlgoliaPluginLifecycle` instance
-17: - Constructor injection with optional, defaulted arguments is the pattern
-18:   for every collaborator. Do not reintroduce static methods or static
-19:   properties. The only static code left is the Settings API field renderers
-20:   in `AlgoliaSettingsFields`
-21: - Plugin settings stored as individual prefixed options, not a single
-22:   serialized array. The one exception in shape is the excluded-fields
-23:   option, whose value is itself an array
-24: - Activation/deactivation hooks in the main file, but the actual logic is
-25:   delegated to class methods
-26: - No autoloader. Classes are included manually via `require_once` in the
-27:   main file
-28: - WordPress hooks are the integration points, not observer patterns or
-29:   events
-30: - The auto-index hooks (`woocommerce_new_product` and
-31:   `woocommerce_update_product`, not `save_post`) are registered outside
-32:   `is_admin()` on purpose so REST, WP-CLI and import saves are indexed. Do
-33:   not move them inside, and do not switch back to `save_post`, which fires
-34:   before WooCommerce has saved the product
-35: - All admin output is deferred to `admin_notices`, usually through
-36:   `AlgoliaRequirements::queue_admin_notice()`. Never echo from
-37:   `admin_init` or at file scope
-38: - `AlgoliaBatchWriter` is instantiated fresh on each send. No connection
-39:   pooling or reuse
-40: - Product data transformation happens in loops without caching. "Send all"
-41:   is paginated into Action Scheduler jobs of 200 products
-42:   (`AlgoliaFullSend`), so no request builds the whole catalog; automatic
-43:   sends build only the products changed in one request
-````
-
-## File: .roo/rules-ask/AGENTS.md
-````markdown
- 1: # Project Documentation Rules (Non-Obvious Only)
- 2: 
- 3: The root `AGENTS.md` is the authority. This file only adds documentation
- 4: notes and must not contradict it.
- 5: 
- 6: - `algolia-woo-indexer.php` holds only the plugin headers, the
- 7:   `require_once` list, the WooCommerce HPOS/Blocks declaration and the
- 8:   `( new \Algowoo\AlgoliaWooIndexer() )->register()` bootstrap. All logic
- 9:   lives in
-10:   `classes/`
-11: - `DOCS/repository_context.txt` is generated by the Repomix GitHub workflow
-12:   on pushes to `main`. Do not edit it by hand, and treat it as a snapshot
-13:   that may lag the code
-14: - Every class is a `final` instance class, listed in the root `AGENTS.md`.
-15:   The split is by responsibility, not MVC. The old static classes
-16:   (`Algolia_Woo_Indexer`, `Algolia_Send_Products`, `Algolia_Verify_Nonces`,
-17:   `Algolia_Check_Requirements`) are now `AlgoliaWooIndexer`,
-18:   `AlgoliaProductSender`, `AlgoliaNonces` and `AlgoliaRequirements`
-19: - Class files use the WordPress `class-name.php` convention but all live in
-20:   the `Algowoo` namespace. There is no autoloader
-21: - **Composer is dev tooling only.** The plugin has no runtime Composer
-22:   dependencies: `AlgoliaBatchWriter` and `AlgoliaConnectionStatus` call
-23:   Algolia's REST API with `wp_remote_post()`, so there is no `vendor/` in
-24:   the installed plugin
-25: - Translation files in `languages/` use the standard WordPress gettext
-26:   pipeline with the text domain `algolia-woo-indexer`
-27: - The settings structure is documented in code comments and in the root
-28:   `AGENTS.md`, not in any external doc
-29: - The plugin requires WordPress 7.1+, PHP 8.5+ and WooCommerce
-30:   11.2.1+ (`ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION` /
-31:   `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`). The
-32:   plugin header and `readme.txt` say `Requires PHP: 8.5`, the PHP minimum,
-33:   and deliberately say `Requires at least: 7.0`, the oldest supported
-34:   WordPress version, so those sites can install it and get a warning. See
-35:   the root `AGENTS.md`
-36: - Licence is AGPL-3.0, declared in `LICENSE`, `readme.txt`,
-37:   `algolia-woo-indexer.php`, `composer.json` and `README.md`
-38: - Constants are global `define()`s at the top of
-39:   `classes/class-send-products.php`, not class constants, and they are
-40:   unprefixed. This is a known wart
-41: - `README.md` claims products without a category are skipped. **No code in
-42:   `classes/` filters on categories.** Treat that README line as unverified
-43:   and do not repeat it as fact
 ````
 
 ## File: tests/Unit/Send_Products_Test.php
@@ -13884,25 +13884,32 @@ uninstall.php
 201: automatic indexing was off, are not removed by `Send products to Algolia`.
 202: Delete them in the Algolia dashboard, or clear the index and send again.
 203: 
-204: ## Licence
+204: ## Running SonarCloud's checks locally
 205: 
-206: This plugin is licensed under the GNU Affero General Public License v3.0 or
-207: later (AGPLv3 or later). See the [LICENSE](LICENSE) file for the full text.
-208: 
-209: ## Troubleshooting
+206: SonarCloud only analyses pushed code. `composer sonar` checks the SonarCloud
+207: rules that have fired on this project before. For a full check with every
+208: rule, SonarQube Community Build can run locally with the project's
+209: SonarCloud profile. `AGENTS.md` has the steps.
 210: 
-211: If you encounter any errors, first of all make sure that your hosting
-212: environment meets the requirements listed under Requirements.
-213: 
-214: For upload errors, also check connectivity, the Application ID, and that
-215: the Write API Key has Add records (addObject) permission for the configured
-216: index. Read-only keys and keys restricted to a different index cannot
-217: upload products.
-218: 
-219: Feel free to [open an issue][issues] and I will do my best to troubleshoot and
-220: assist.
-221: 
-222: [issues]: https://github.com/w3bdesign/wp-algolia-woo-indexer/issues
+211: ## Licence
+212: 
+213: This plugin is licensed under the GNU Affero General Public License v3.0 or
+214: later (AGPLv3 or later). See the [LICENSE](LICENSE) file for the full text.
+215: 
+216: ## Troubleshooting
+217: 
+218: If you encounter any errors, first of all make sure that your hosting
+219: environment meets the requirements listed under Requirements.
+220: 
+221: For upload errors, also check connectivity, the Application ID, and that
+222: the Write API Key has Add records (addObject) permission for the configured
+223: index. Read-only keys and keys restricted to a different index cannot
+224: upload products.
+225: 
+226: Feel free to [open an issue][issues] and I will do my best to troubleshoot and
+227: assist.
+228: 
+229: [issues]: https://github.com/w3bdesign/wp-algolia-woo-indexer/issues
 ````
 
 ## File: AGENTS.md
@@ -14518,87 +14525,119 @@ uninstall.php
 609:   SonarCloud's own history and reproduced every finding of PR #284 and
 610:   #286. It knows only these four rules, so SonarCloud can still report
 611:   others; read them from the API below after a push
-612: - Run PHPStan: `composer phpstan`
-613: - **Lint Markdown yourself after changing any `.md` file, before handing
-614:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
-615:   wait for Codacy to report it after a push. The rules are in
-616:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
-617:   pull requests: an 80-character line limit (`MD013`; a line whose only
-618:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
-619:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
-620:   write `<https://example.com>`). It needs Node. If Node is not installed,
-621:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
-622:   temporary folder and put its `bin` on `PATH`; no system install is needed.
-623:   There is deliberately no CI workflow for this, because Codacy already
-624:   runs markdownlint on every pull request
-625: - **Read the Codacy and SonarCloud findings of a pull request from their
-626:   public APIs instead of asking the maintainer to paste them.** Neither
-627:   needs a token for this repository:
-628:   - Codacy:
-629:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
-630:   - SonarCloud:
-631:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
-632: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
-633:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
-634:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
-635:   entry updates the SHA and the comment together. Pin new actions the same
-636:   way. Resolve a SHA with
-637:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
-638:   falling back to `refs/tags/<tag>` for lightweight tags
-639: 
-640: ## Unit tests
-641: 
-642: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
-643:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
-644:   shared base class and helpers. Class and file names use WordPress style
-645:   (`Send_Products_Test`) so PHPCS passes without exclusions
-646: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
-647:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
-648:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
-649:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
-650:   targets; the README badge reads from Codecov) and **fails below 90% line
-651:   coverage**. The code is at 100%; keep it there where practical. The only lines
-652:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
-653:   guard's `exit;` and the one after the legacy-settings redirect carry
-654:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
-655:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
-656:   for real by including every plugin file in a child PHP process without
-657:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
-658:   remove the dead code
-659: - `tests/bootstrap.php` defines `ABSPATH` to point at
-660:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
-661:   deliberately empty. `Test_Case`
-662:   loads the class files once per process, in the main plugin file's order.
-663:   The global `define()`s mean they can never be loaded twice
-664: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
-665:   The plugin calls `filter_input()`, `extension_loaded()`,
-666:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
-667:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
-668:   versions that delegate to a `Built_In_Functions` instance held in the
-669:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
-670:   use `$this->override_built_in()` and `$this->set_post_data()` from the
-671:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
-672:   `filter_input()` never sees request data under the CLI. Shims must exist
-673:   before any plugin file loads, because PHP caches how an unqualified call
-674:   resolves. To fake another built-in, add a shim there
-675: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
-676:   in `setUp()`, a later `Functions\expect()` for that function in the test
-677:   is silently ignored, including `->never()`. Record calls in the `when()`
-678:   alias and assert on them instead, or don't stub it in `setUp()`
-679: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
-680:   `product()` stubs every getter the record builder reads (a `variable`
-681:   product is a `WC_Product_Variable` mock with two variations),
-682:   `stub_product_terms()` stubs the terms and image functions, and
-683:   `full_record()` is the record a simple product gets. The full-send tests
-684:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
-685:   written during the test, as WordPress does
-686: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
-687:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
-688:   with a queue of responses and records each request, and
-689:   `posted_records()` decodes the records that were sent.
-690:   `Batch_Writer_Test` covers the writer itself.
-691:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
-692:   error tests. `Uninstall_Test` runs in a separate
-693:   process with `$load_plugin_classes = false`, because `uninstall.php`
-694:   defines `ALGOWOO_DB_OPTION` itself
+612: - SonarCloud uses the project's "WordPress" profile (191 rules). Besides the
+613:   four above, write code that keeps these, which no local tool checks:
+614:   - cognitive complexity of at most 15 per function (`S3776`), nesting of
+615:     at most 3 levels (`S2004`), at most 150 lines (`S138`) and 7
+616:     parameters (`S107`) per function
+617:   - no nested ternaries (`S3358`); merge an `if` that only holds another
+618:     `if` (`S1066`); return a boolean expression instead of wrapping it in
+619:     `if`/`else` (`S1126`)
+620:   - no `continue` or `return` that changes nothing (`S3626`); a `for` with
+621:     no init or update clause becomes a `while` (`S1264`)
+622:   - no commented-out code (`S125`), no methods or branches with identical
+623:     bodies (`S4144`, `S1871`), no hard-coded URIs or IP addresses (`S1075`,
+624:     `S1313`)
+625:   - in tests, use the dedicated assertion (`assertSame`, not
+626:     `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
+627:     reason (`S1607`)
+628: - For a full check with every rule, run SonarQube Community Build locally,
+629:   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
+630:   3 GB of memory, so use it only when asked or before a large change. What
+631:   is not obvious:
+632:   - It needs a full JDK 21; with a JRE the search engine stops with
+633:     `Module jdk.jlink not found`
+634:   - Bind it to `127.0.0.1` (`sonar.web.host`)
+635:   - The default "Sonar way" profile misses rules SonarCloud reports here,
+636:     such as `S127` and `S1142`. Copy the project's "WordPress" profile from
+637:     SonarCloud's public API, with each rule's severity and parameters.
+638:     `activate_rule` needs the local profile's key, not its name. The 19
+639:     `phpsecurity` rules do not exist in the Community Build
+640:   - A scan with no findings proves nothing until a file that breaks `S127`
+641:     is reported
+642:   - Keep the scanner's working directory outside the plugin, and stop the
+643:     server and delete the folder afterwards
+644: - Run PHPStan: `composer phpstan`
+645: - **Lint Markdown yourself after changing any `.md` file, before handing
+646:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
+647:   wait for Codacy to report it after a push. The rules are in
+648:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
+649:   pull requests: an 80-character line limit (`MD013`; a line whose only
+650:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
+651:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
+652:   write `<https://example.com>`). It needs Node. If Node is not installed,
+653:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
+654:   temporary folder and put its `bin` on `PATH`; no system install is needed.
+655:   There is deliberately no CI workflow for this, because Codacy already
+656:   runs markdownlint on every pull request
+657: - **Read the Codacy and SonarCloud findings of a pull request from their
+658:   public APIs instead of asking the maintainer to paste them.** Neither
+659:   needs a token for this repository:
+660:   - Codacy:
+661:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
+662:   - SonarCloud:
+663:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
+664: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
+665:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
+666:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
+667:   entry updates the SHA and the comment together. Pin new actions the same
+668:   way. Resolve a SHA with
+669:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
+670:   falling back to `refs/tags/<tag>` for lightweight tags
+671: 
+672: ## Unit tests
+673: 
+674: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
+675:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
+676:   shared base class and helpers. Class and file names use WordPress style
+677:   (`Send_Products_Test`) so PHPCS passes without exclusions
+678: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
+679:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
+680:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
+681:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
+682:   targets; the README badge reads from Codecov) and **fails below 90% line
+683:   coverage**. The code is at 100%; keep it there where practical. The only lines
+684:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
+685:   guard's `exit;` and the one after the legacy-settings redirect carry
+686:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
+687:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
+688:   for real by including every plugin file in a child PHP process without
+689:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
+690:   remove the dead code
+691: - `tests/bootstrap.php` defines `ABSPATH` to point at
+692:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
+693:   deliberately empty. `Test_Case`
+694:   loads the class files once per process, in the main plugin file's order.
+695:   The global `define()`s mean they can never be loaded twice
+696: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
+697:   The plugin calls `filter_input()`, `extension_loaded()`,
+698:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
+699:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
+700:   versions that delegate to a `Built_In_Functions` instance held in the
+701:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
+702:   use `$this->override_built_in()` and `$this->set_post_data()` from the
+703:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
+704:   `filter_input()` never sees request data under the CLI. Shims must exist
+705:   before any plugin file loads, because PHP caches how an unqualified call
+706:   resolves. To fake another built-in, add a shim there
+707: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
+708:   in `setUp()`, a later `Functions\expect()` for that function in the test
+709:   is silently ignored, including `->never()`. Record calls in the `when()`
+710:   alias and assert on them instead, or don't stub it in `setUp()`
+711: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
+712:   `product()` stubs every getter the record builder reads (a `variable`
+713:   product is a `WC_Product_Variable` mock with two variations),
+714:   `stub_product_terms()` stubs the terms and image functions, and
+715:   `full_record()` is the record a simple product gets. The full-send tests
+716:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
+717:   written during the test, as WordPress does
+718: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
+719:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
+720:   with a queue of responses and records each request, and
+721:   `posted_records()` decodes the records that were sent.
+722:   `Batch_Writer_Test` covers the writer itself.
+723:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
+724:   error tests. `Uninstall_Test` runs in a separate
+725:   process with `$load_plugin_classes = false`, because `uninstall.php`
+726:   defines `ALGOWOO_DB_OPTION` itself
 ````
