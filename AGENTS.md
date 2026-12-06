@@ -625,6 +625,13 @@ one says nothing about the others.
   - in tests, use the dedicated assertion (`assertSame`, not
     `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
     reason (`S1607`)
+- Scrutinizer rates a method B from a cyclomatic complexity of 7. Its PHP
+  engine only runs on Scrutinizer, but Lizard counts the same way and
+  flagged exactly the methods Scrutinizer rated B. Keep every method at 6
+  or less, and check with Lizard (`pip install lizard` in a temporary
+  virtual environment): `lizard -l php classes bin algolia-woo-indexer.php
+  uninstall.php -C 6 -w` must print nothing. Lower it by moving a
+  condition or a loop into a small private method with a clear name
 - For a full check with every rule, run SonarQube Community Build locally,
   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
   3 GB of memory, so use it only when asked or before a large change. What

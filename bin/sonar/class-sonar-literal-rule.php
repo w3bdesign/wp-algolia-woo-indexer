@@ -45,6 +45,17 @@ final class Sonar_Literal_Rule {
 	 * @return list<array{0: int, 1: string, 2: string}> Line, rule and message of each finding.
 	 */
 	public function check( Sonar_Tokens $tokens, array $test_cases ) {
+		return $this->report( $this->collect( $tokens, $test_cases ) );
+	}
+
+	/**
+	 * Collect the lines of every counted literal, by its value.
+	 *
+	 * @param Sonar_Tokens                $tokens     Tokens of one file.
+	 * @param list<array{0: int, 1: int}> $test_cases Token ranges to skip.
+	 * @return array<string, list<int>>
+	 */
+	private function collect( Sonar_Tokens $tokens, array $test_cases ) {
 		$seen        = array();
 		$token_count = $tokens->count();
 		for ( $index = 0; $index < $token_count; $index++ ) {
@@ -55,6 +66,16 @@ final class Sonar_Literal_Rule {
 			}
 		}
 
+		return $seen;
+	}
+
+	/**
+	 * Report the literals that are repeated too often.
+	 *
+	 * @param array<string, list<int>> $seen Lines of every counted literal, by its value.
+	 * @return list<array{0: int, 1: string, 2: string}>
+	 */
+	private function report( array $seen ) {
 		$findings = array();
 		$allowed  = $this->allowed_pattern();
 		foreach ( $seen as $value => $lines ) {
