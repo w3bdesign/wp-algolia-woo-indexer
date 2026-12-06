@@ -80,7 +80,7 @@ final class AlgoliaSettingsFields {
 		echo '<div class="algowoo-settings-field">';
 		echo "<input id='algolia_woo_indexer_admin_api_key' name='algolia_woo_indexer_admin_api_key[key]'
 			type='password' class='regular-text' autocomplete='new-password' aria-describedby='algolia_woo_indexer_api_key_description' value='' placeholder='" . esc_attr( $placeholder ) . "' />";
-		echo '<p class="description" id="algolia_woo_indexer_api_key_description">' . esc_html__( 'Use a dedicated key with only Add records (addObject) and Delete records (deleteObject) permissions, restricted to this index. Do not use an Admin or Search API Key.', 'algolia-woo-indexer' ) . '</p>';
+		echo '<p class="description" id="algolia_woo_indexer_api_key_description">' . esc_html__( 'Use a dedicated key restricted to this index, with Add records (addObject) permission. Add Delete records (deleteObject) to also remove products that leave the shop. Do not use an Admin or Search API Key.', 'algolia-woo-indexer' ) . '</p>';
 		echo '</div>';
 	}
 

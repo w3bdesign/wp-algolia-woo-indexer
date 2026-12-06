@@ -8,7 +8,7 @@
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
  * Requires Plugins: woocommerce
- * Version:         1.2.0
+ * Version:         1.1.4
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *
@@ -113,7 +113,7 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-full-send.php'
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-plugin-lifecycle.php';
 
-\Algowoo\Algolia_Woo_Indexer::get_instance();
+new \Algowoo\AlgoliaWooIndexer();
 
 $algowoo_lifecycle = new \Algowoo\AlgoliaPluginLifecycle();
 register_activation_hook( __FILE__, array( $algowoo_lifecycle, 'activate' ) );

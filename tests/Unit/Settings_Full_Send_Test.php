@@ -122,4 +122,55 @@ final class Settings_Full_Send_Test extends Indexer_Test_Case {
 		self::assertStringContainsString( 'Fix the problem, then send all products again.', $output );
 		self::assertStringNotContainsString( 'Last send of all products:', $output );
 	}
+
+	/**
+	 * Products the Write API Key could not remove are explained, as a warning, after a finished send.
+	 *
+	 * @return void
+	 */
+	public function test_not_removed_explained() {
+		$output = $this->render_with_status(
+			self::progress(
+				array(
+					'sent'        => 448,
+					'not_removed' => 2,
+					'done'        => true,
+				)
+			)
+		);
+
+		self::assertStringContainsString( 'Last send of all products: 448 products sent, 0 removed', $output );
+		self::assertStringContainsString( '<div class="notice notice-warning inline"><p>2 products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia.', $output );
+	}
+
+	/**
+	 * The warning is shown after an automatic send too, and not when every removal worked.
+	 *
+	 * @return void
+	 */
+	public function test_auto_send_not_removed_shown() {
+		Functions\when( 'human_time_diff' )->justReturn( '2 mins' );
+		$this->stub_options(
+			array(
+				'_algolia_woo_indexer_last_auto_send' => array(
+					'time'        => time(),
+					'sent'        => 1,
+					'removed'     => 0,
+					'not_removed' => 1,
+					'error'       => '',
+				),
+			)
+		);
+		Functions\when( 'current_user_can' )->justReturn( true );
+		Functions\when( 'do_settings_sections' )->justReturn( null );
+		Functions\when( 'submit_button' )->justReturn( null );
+		Functions\when( 'wp_nonce_field' )->justReturn( null );
+		Functions\when( 'wp_count_posts' )->justReturn( (object) array( 'publish' => 3 ) );
+		Functions\when( 'wc_get_attribute_taxonomies' )->justReturn( array() );
+
+		$output = $this->capture_output( array( new AlgoliaSettingsPage(), 'render' ) );
+
+		self::assertStringContainsString( '1 product that left the shop is still in Algolia.', $output );
+		self::assertSame( 1, substr_count( $output, 'left the shop' ) );
+	}
 }

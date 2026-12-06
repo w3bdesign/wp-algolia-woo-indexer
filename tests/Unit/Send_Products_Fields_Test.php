@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for the indexed field selection applied by Algolia_Send_Products.
+ * Tests for the indexed field selection applied by AlgoliaProductSender.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Send_Products;
+use Algowoo\AlgoliaProductSender;
 use Algowoo\AlgoliaRecordBuilder;
 use Algowoo\Tests\Support\Builds_Products;
 use Algowoo\Tests\Support\Fakes_Algolia_Http;
@@ -21,13 +21,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
  *
  * Requests to Algolia are faked with Fakes_Algolia_Http, which records the
  * posted records.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Send_Products::class )]
+#[CoversClass( AlgoliaProductSender::class )]
 #[CoversClass( AlgoliaRecordBuilder::class )]
 final class Send_Products_Fields_Test extends Test_Case {
 
@@ -112,7 +107,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( false );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 5 ) ) );
 
-		Algolia_Send_Products::send_page( 1, 200 );
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		self::assertSame( array( array( self::sent_record( 5 ) ) ), self::posted_records( $this->requests ) );
 	}
@@ -126,7 +121,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( array( 'short_description', 'attribute:pa_size' ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 5 ) ) );
 
-		Algolia_Send_Products::send_page( 1, 200 );
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		$expected = self::sent_record( 5 );
 		unset( $expected['short_description'] );
@@ -151,7 +146,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		);
 		Functions\when( 'wc_get_products' )->justReturn( array( $product ) );
 
-		Algolia_Send_Products::send_page( 1, 200 );
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		$expected               = self::sent_record( 7 );
 		$expected['attributes'] = array(
@@ -171,7 +166,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$product = $this->product( 7, 'simple', array( $this->attribute( 'pa_color' ), $this->attribute( 'pa_size' ) ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $product ) );
 
-		Algolia_Send_Products::send_page( 1, 200 );
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		self::assertSame( array( 'color' => array( 'Blue', 'Red' ) ), self::posted_records( $this->requests )[0][0]['attributes'] );
 	}
@@ -185,7 +180,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( array( 'on_sale' ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ), $this->product( 2 ) ) );
 
-		Algolia_Send_Products::send_page( 1, 200 );
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		self::assertSame( array( self::EXCLUDED_OPTION ), array_values( array_intersect( $this->option_reads, array( self::EXCLUDED_OPTION ) ) ) );
 		self::assertCount( 2, self::posted_records( $this->requests )[0] );

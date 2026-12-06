@@ -152,15 +152,23 @@ final class AlgoliaRecordBuilder {
 	}
 
 	/**
-	 * Extract the image URL from the product's image HTML.
+	 * Get the URL of the product's main image, at WooCommerce's catalog thumbnail size.
+	 *
+	 * A product without an image gets the WooCommerce placeholder, as the shop
+	 * shows it. A variable product uses its own image.
 	 *
 	 * @param \WC_Product $product Product to read the image from.
-	 * @return string|null The image URL, or null when no image tag matches.
+	 * @return string|null The image URL, or null when the attachment has no file.
 	 */
 	private function get_image_url( $product ) {
-		preg_match( '/<img(.*)src(.*)=(.*)"(.*)"/U', $product->get_image(), $result );
+		$image_id = (int) $product->get_image_id();
+		if ( 0 === $image_id ) {
+			return wc_placeholder_img_src( 'woocommerce_thumbnail' );
+		}
 
-		return array_pop( $result );
+		$url = wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' );
+
+		return false === $url ? null : $url;
 	}
 
 	/**

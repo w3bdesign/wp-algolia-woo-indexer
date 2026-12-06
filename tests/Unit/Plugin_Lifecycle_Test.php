@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaConnectionStatus;
 use Algowoo\AlgoliaPluginLifecycle;
 use Algowoo\AlgoliaSettingsPage;
@@ -18,28 +18,20 @@ use ReflectionProperty;
 
 /**
  * Covers construction, the singleton, activation and deactivation.
- *
- * PHPMD suppression: the singleton accessor is static, so it has to be called
- * statically.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaPluginLifecycle::class )]
 final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 
 	/**
-	 * The singleton is created once and runs init().
+	 * Building the plugin registers its hooks on that instance.
 	 *
 	 * @return void
 	 */
-	public function test_get_instance_is_singleton() {
-		$first  = Algolia_Woo_Indexer::get_instance();
-		$second = Algolia_Woo_Indexer::get_instance();
+	public function test_constructor_registers_hooks() {
+		$plugin = new AlgoliaWooIndexer();
 
-		self::assertInstanceOf( Algolia_Woo_Indexer::class, $first );
-		self::assertSame( $first, $second );
-		self::assertNotFalse( has_action( 'plugins_loaded', array( $first, 'load_textdomain' ) ) );
+		self::assertNotFalse( has_action( 'plugins_loaded', array( $plugin, 'load_textdomain' ) ) );
 	}
 
 	/**
@@ -48,8 +40,8 @@ final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 	 * @return void
 	 */
 	public function test_constructor_creates_status() {
-		$indexer       = new Algolia_Woo_Indexer();
-		$settings_page = ( new ReflectionProperty( Algolia_Woo_Indexer::class, 'settings_page' ) )->getValue( $indexer );
+		$indexer       = new AlgoliaWooIndexer();
+		$settings_page = ( new ReflectionProperty( AlgoliaWooIndexer::class, 'settings_page' ) )->getValue( $indexer );
 
 		self::assertInstanceOf(
 			AlgoliaConnectionStatus::class,

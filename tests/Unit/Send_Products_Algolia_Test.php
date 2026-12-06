@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for Algolia_Send_Products that write to Algolia.
+ * Tests for AlgoliaProductSender that write to Algolia.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Send_Products;
+use Algowoo\AlgoliaProductSender;
 use Algowoo\AlgoliaBatchWriter;
 use Algowoo\AlgoliaRecordBuilder;
 use Algowoo\Tests\Support\Builds_Products;
@@ -25,13 +25,8 @@ use WP_Error;
  *
  * Requests go through wp_remote_post(), which is faked with
  * Fakes_Algolia_Http.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Send_Products::class )]
+#[CoversClass( AlgoliaProductSender::class )]
 #[CoversClass( AlgoliaBatchWriter::class )]
 #[CoversClass( AlgoliaRecordBuilder::class )]
 final class Send_Products_Algolia_Test extends Test_Case {
@@ -97,13 +92,14 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 7 ), $this->product( 9, 'variable' ) ) );
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( array( 7, 8, 9 ) );
+		$result = ( new AlgoliaProductSender() )->send_products( array( 7, 8, 9 ) );
 
 		self::assertSame(
 			array(
-				'sent'    => 2,
-				'removed' => 1,
-				'fetched' => 2,
+				'sent'        => 2,
+				'removed'     => 1,
+				'not_removed' => 0,
+				'fetched'     => 2,
 			),
 			$result
 		);
@@ -131,13 +127,14 @@ final class Send_Products_Algolia_Test extends Test_Case {
 			);
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
-		$result = Algolia_Send_Products::send_page( 1, 3 );
+		$result = ( new AlgoliaProductSender() )->send_page( 1, 3 );
 
 		self::assertSame(
 			array(
-				'sent'    => 1,
-				'removed' => 2,
-				'fetched' => 3,
+				'sent'        => 1,
+				'removed'     => 2,
+				'not_removed' => 0,
+				'fetched'     => 3,
 			),
 			$result
 		);
@@ -153,14 +150,14 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		Functions\when( 'wc_get_products' )->justReturn( array() );
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
-		$result = Algolia_Send_Products::send_page( 4, 200 );
+		$result = ( new AlgoliaProductSender() )->send_page( 4, 200 );
 
 		self::assertSame( 0, $result['fetched'] );
 		self::assertCount( 0, $requests );
 	}
 
 	/**
-	 * More than 1000 changes are split into batches of 1000.
+	 * Saves and removals are separate requests, each split into batches of 1000.
 	 *
 	 * @return void
 	 */
@@ -168,11 +165,13 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( range( 1, 1001 ) );
+		$result = ( new AlgoliaProductSender() )->send_products( range( 1, 1002 ) );
 
-		self::assertSame( 1000, $result['removed'] );
-		self::assertCount( 2, $requests );
-		self::assertCount( 1, self::posted_actions( new ArrayObject( array( $requests[1] ) ) ) );
+		self::assertSame( 1001, $result['removed'] );
+		self::assertCount( 3, $requests );
+		self::assertSame( array( array( 'addObject', 1 ) ), self::posted_actions( new ArrayObject( array( $requests[0] ) ) ) );
+		self::assertCount( 1000, self::posted_actions( new ArrayObject( array( $requests[1] ) ) ) );
+		self::assertCount( 1, self::posted_actions( new ArrayObject( array( $requests[2] ) ) ) );
 	}
 
 	/**
@@ -187,7 +186,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 		$notices  = $this->capture_hook_callbacks( 'admin_notices' );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( 1 );
+		$result = ( new AlgoliaProductSender() )->send_products( 1 );
 
 		self::assertSame( 'algowoo_missing_settings', $result->get_error_code() );
 		self::assertCount( 0, $queries );
@@ -220,12 +219,12 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		$this->fake_algolia_responses( array( $response ) );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( 1 );
+		$result = ( new AlgoliaProductSender() )->send_products( 1 );
 
 		self::assertInstanceOf( WP_Error::class, $result );
 		self::assertSame( 'algowoo_send_failed', $result->get_error_code() );
 		self::assertStringStartsWith( 'Unable to send products to Algolia.', $result->get_error_message() );
-		self::assertStringContainsString( 'addObject and deleteObject permission', $result->get_error_message() );
+		self::assertStringContainsString( 'The key must have addObject permission', $result->get_error_message() );
 		self::assertCount( 0, $notices );
 	}
 
@@ -253,7 +252,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ) ) );
 		$this->fake_algolia_responses( array( self::http_response( 200, $body ) ) );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( 1 );
+		$result = ( new AlgoliaProductSender() )->send_products( 1 );
 
 		self::assertInstanceOf( WP_Error::class, $result );
 		self::assertSame( 'algowoo_not_acknowledged', $result->get_error_code() );

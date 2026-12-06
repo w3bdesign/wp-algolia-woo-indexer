@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Check_Requirements;
+use Algowoo\AlgoliaRequirements;
 use Algowoo\Tests\Support\Requirements_Test_Case;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,13 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Covers check_versions(): an error below the oldest supported version, a
  * warning from there up to the minimum, and nothing from the minimum on.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Check_Requirements::class )]
+#[CoversClass( AlgoliaRequirements::class )]
 final class Version_Notices_Test extends Requirements_Test_Case {
 
 	/**
@@ -70,7 +65,7 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 		$this->$simulate( $version );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_versions();
+		( new AlgoliaRequirements() )->check_versions();
 
 		$rendered = $this->render_notices( $notices );
 		if ( null === $expected ) {
@@ -92,7 +87,7 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 		$this->simulate_php( '8.4.12' );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_versions();
+		( new AlgoliaRequirements() )->check_versions();
 
 		self::assertSame(
 			array( '<div class="notice notice-error"><p>Algolia Woo Indexer requires PHP 8.5 or newer, but this site runs PHP 8.4.12, which is not supported. Ask your hosting provider to upgrade PHP.</p></div>' ),
@@ -109,7 +104,7 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 		$this->simulate_wordpress( '6.9.4' );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_versions();
+		( new AlgoliaRequirements() )->check_versions();
 
 		self::assertSame(
 			array( '<div class="notice notice-error"><p>Algolia Woo Indexer requires WordPress 7.1 or newer, but this site runs WordPress 6.9.4, which is not supported. Update WordPress under Dashboard &gt; Updates.</p></div>' ),
@@ -127,7 +122,7 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 		$this->simulate_wordpress( '7.0.9' );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_versions();
+		( new AlgoliaRequirements() )->check_versions();
 
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( 2, $rendered );

@@ -21,9 +21,9 @@ This plugin transfers products from WooCommerce to Algolia.
 Add the Application ID, Search API Key, Write API Key, and index name.
 Copy the built-in Search API Key from Algolia for connection checks.
 
-For uploads, create a separate Write API Key with only Add records
-(addObject) and Delete records (deleteObject) permissions, restricted to the
-exact product index.
+For uploads, create a separate Write API Key with Add records (addObject)
+permission, restricted to the exact product index. Optionally add Delete
+records (deleteObject), so products that leave the shop are removed too.
 
 Note that this plugin is designed for developers developing headless Ecommerce
 solutions.
@@ -34,7 +34,9 @@ solutions.
 
 - Manually or automatically submit WooCommerce products to Algolia
 - Keep the index in sync: products that are trashed, deleted, unpublished,
-  made private or hidden are removed, and sent again when they come back
+  made private or hidden are removed, and sent again when they come back.
+  This needs Delete records (deleteObject) permission on the Write API Key;
+  without it, products are still sent and the removals are skipped
 - `Send products to Algolia` runs in the background with WooCommerce's Action
   Scheduler, 200 products per job, so large catalogs do not time out. The
   Settings page shows the progress and the result
@@ -93,9 +95,9 @@ solutions.
 - Activate the plugin through the `Plugins` menu in WordPress
 - Log in to Algolia, open API keys, and copy the Application ID
 - Copy the built-in Search API Key for the connection check
-- Create a dedicated custom Write API Key with only Add records (addObject)
-  and Delete records (deleteObject) permissions, and restrict its allowed
-  indices to the exact product index name (avoid wildcards)
+- Create a dedicated custom Write API Key with Add records (addObject)
+  permission, and optionally Delete records (deleteObject), and restrict its
+  allowed indices to the exact product index name (avoid wildcards)
 - Go back to WordPress and access plugin settings under
   `Algolia Woo Indexer → Settings` in the admin sidebar (just below
   WooCommerce and Products). The Plugins screen also has a `Settings` link
@@ -208,8 +210,8 @@ If you encounter any errors, first of all make sure that your hosting
 environment meets the requirements listed under Requirements.
 
 For upload errors, also check connectivity, the Application ID, and that
-the Write API Key has Add records (addObject) and Delete records
-(deleteObject) permissions for the configured index. Read-only keys and keys restricted to a different index cannot
+the Write API Key has Add records (addObject) permission for the configured
+index. Read-only keys and keys restricted to a different index cannot
 upload products.
 
 Feel free to [open an issue][issues] and I will do my best to troubleshoot and

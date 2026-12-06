@@ -34,14 +34,23 @@ final class AlgoliaSettingsPage {
 	private $screens;
 
 	/**
+	 * Nonce and capability checks for the settings form.
+	 *
+	 * @var AlgoliaNonces
+	 */
+	private $nonces;
+
+	/**
 	 * Create the Settings page.
 	 *
 	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
 	 * @param AlgoliaAdminScreens|null     $screens           Optional admin-screen helpers.
+	 * @param AlgoliaNonces|null           $nonces            Optional nonce checks.
 	 */
-	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null ) {
+	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null, ?AlgoliaNonces $nonces = null ) {
 		$this->connection_status = $connection_status ?? new AlgoliaConnectionStatus();
 		$this->screens           = $screens ?? new AlgoliaAdminScreens();
+		$this->nonces            = $nonces ?? new AlgoliaNonces();
 	}
 
 	/**
@@ -99,10 +108,6 @@ final class AlgoliaSettingsPage {
 	/**
 	 * Save a submitted settings form. Hooked on admin_init.
 	 *
-	 * The nonce verifier is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
-	 *
 	 * @return void
 	 */
 	public function save_settings() {
@@ -110,7 +115,7 @@ final class AlgoliaSettingsPage {
 		 * Both the nonce and the manage_options capability are enforced here before
 		 * anything is written to the database.
 		 */
-		if ( ! Algolia_Verify_Nonces::verify_settings_nonce() ) {
+		if ( ! $this->nonces->verify_settings_nonce() ) {
 			return;
 		}
 
@@ -236,6 +241,7 @@ final class AlgoliaSettingsPage {
 				)
 			)
 		);
+		$this->render_not_removed( $status['not_removed'] );
 	}
 
 	/**
@@ -269,6 +275,38 @@ final class AlgoliaSettingsPage {
 					number_format_i18n( $sent ),
 					number_format_i18n( (int) ( $last['removed'] ?? 0 ) ),
 					$when
+				)
+			)
+		);
+		$this->render_not_removed( (int) ( $last['not_removed'] ?? 0 ) );
+	}
+
+	/**
+	 * Explain that products could not be removed from Algolia, because the Write API Key lacks the permission.
+	 *
+	 * Removal is optional, so this is a warning and the send still counts as
+	 * successful. Nothing is shown when every removal worked.
+	 *
+	 * @param int $count Number of products that could not be removed.
+	 * @return void
+	 */
+	private function render_not_removed( $count ) {
+		if ( $count < 1 ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning inline"><p>%s</p></div>',
+			esc_html(
+				sprintf(
+					/* translators: %s: Number of products. */
+					_n(
+						'%s product that left the shop is still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+						'%s products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+						$count,
+						'algolia-woo-indexer'
+					),
+					number_format_i18n( $count )
 				)
 			)
 		);

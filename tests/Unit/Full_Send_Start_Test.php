@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaFullSend;
 use Algowoo\Tests\Support\Full_Send_Test_Case;
 use Brain\Monkey\Filters;
@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Covers the checks before a send starts, queueing the first page, and the synchronous fallback.
  */
 #[CoversClass( AlgoliaFullSend::class )]
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 final class Full_Send_Start_Test extends Full_Send_Test_Case {
 
 	/**
@@ -107,11 +107,12 @@ final class Full_Send_Start_Test extends Full_Send_Test_Case {
 		unset( $status['started'] );
 		self::assertSame(
 			array(
-				'total'   => 5,
-				'sent'    => 0,
-				'removed' => 0,
-				'done'    => false,
-				'error'   => '',
+				'total'       => 5,
+				'sent'        => 0,
+				'removed'     => 0,
+				'not_removed' => 0,
+				'done'        => false,
+				'error'       => '',
 			),
 			$status
 		);

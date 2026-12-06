@@ -17,9 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Replaces the Algolia PHP client, so the plugin ships without a vendor/
  * folder. It does what SearchClient::saveObjects() did: split the records
  * into batches of 1000 and send each batch as addObject requests, which
- * create or replace records by objectID. Removed products go in the same
- * batches as deleteObject requests. The key needs addObject and deleteObject
- * permission.
+ * create or replace records by objectID. Removed products are sent as
+ * deleteObject requests. The key needs addObject permission, and deleteObject
+ * permission for removals, which the sender treats as optional.
  *
  * @see https://www.algolia.com/doc/rest-api/search/batch
  */

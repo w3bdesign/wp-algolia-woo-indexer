@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for the Algolia_Woo_Indexer admin menu, styles and translations.
+ * Tests for the AlgoliaWooIndexer admin menu, styles and translations.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaAdminScreens;
 use Algowoo\AlgoliaIndexedFieldsPage;
 use Algowoo\AlgoliaSettingsPage;
@@ -19,7 +19,7 @@ use ReflectionProperty;
 /**
  * Covers the plugin's menu, the assets of both admin pages and the text domain.
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaAdminScreens::class )]
 final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 
@@ -31,7 +31,7 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 	public function test_admin_menu_adds_plugin_pages() {
 		$menus    = $this->record_calls( 'add_menu_page', 'toplevel_page_algolia-woo-indexer-settings' );
 		$submenus = $this->record_calls( 'add_submenu_page', 'translated_page_algolia-woo-indexer-fields' );
-		$indexer  = new Algolia_Woo_Indexer();
+		$indexer  = new AlgoliaWooIndexer();
 
 		$indexer->admin_menu();
 
@@ -62,12 +62,12 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 	/**
 	 * Read a private property of the main class.
 	 *
-	 * @param Algolia_Woo_Indexer $indexer  Main class instance.
-	 * @param string              $property Property name.
+	 * @param AlgoliaWooIndexer $indexer  Main class instance.
+	 * @param string            $property Property name.
 	 * @return mixed
 	 */
-	private function get_property( Algolia_Woo_Indexer $indexer, $property ) {
-		return ( new ReflectionProperty( Algolia_Woo_Indexer::class, $property ) )->getValue( $indexer );
+	private function get_property( AlgoliaWooIndexer $indexer, $property ) {
+		return ( new ReflectionProperty( AlgoliaWooIndexer::class, $property ) )->getValue( $indexer );
 	}
 
 	/**
@@ -94,7 +94,7 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 		$styles  = $this->record_calls( 'wp_enqueue_style' );
 		$scripts = $this->record_calls( 'wp_enqueue_script' );
 
-		( new Algolia_Woo_Indexer() )->enqueue_settings_styles( $hook_suffix );
+		( new AlgoliaWooIndexer() )->enqueue_settings_styles( $hook_suffix );
 
 		self::assertCount( 0, $styles );
 		self::assertCount( 0, $scripts );
@@ -111,7 +111,7 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 		$styles     = $this->record_calls( 'wp_enqueue_style' );
 		$scripts    = $this->record_calls( 'wp_enqueue_script' );
 
-		( new Algolia_Woo_Indexer() )->enqueue_settings_styles( 'toplevel_page_algolia-woo-indexer-settings' );
+		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'toplevel_page_algolia-woo-indexer-settings' );
 
 		self::assertSame(
 			array( array( '/assets/css/admin.css', $plugin_dir . '/algolia-woo-indexer.php' ) ),
@@ -142,7 +142,7 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 		$styles  = $this->record_calls( 'wp_enqueue_style' );
 		$scripts = $this->record_calls( 'wp_enqueue_script' );
 
-		( new Algolia_Woo_Indexer() )->enqueue_settings_styles( 'algolia-woo-indexer_page_algolia-woo-indexer-fields' );
+		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'algolia-woo-indexer_page_algolia-woo-indexer-fields' );
 
 		self::assertCount( 1, $styles );
 		self::assertSame(
@@ -165,8 +165,8 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 	 * @return void
 	 */
 	public function test_assets_match_stored_hook_suffixes() {
-		$indexer = new Algolia_Woo_Indexer();
-		( new ReflectionProperty( Algolia_Woo_Indexer::class, 'page_hooks' ) )->setValue(
+		$indexer = new AlgoliaWooIndexer();
+		( new ReflectionProperty( AlgoliaWooIndexer::class, 'page_hooks' ) )->setValue(
 			$indexer,
 			array(
 				'settings' => 'toplevel_page_custom',
@@ -192,7 +192,7 @@ final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
 	public function test_load_textdomain_path() {
 		$loads = $this->record_calls( 'load_plugin_textdomain' );
 
-		( new Algolia_Woo_Indexer() )->load_textdomain();
+		( new AlgoliaWooIndexer() )->load_textdomain();
 
 		self::assertSame(
 			array( array( 'algolia-woo-indexer', false, basename( self::plugin_dir() ) . '/languages/' ) ),

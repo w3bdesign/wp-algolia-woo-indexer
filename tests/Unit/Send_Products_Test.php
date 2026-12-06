@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for the products Algolia_Send_Products asks WooCommerce for.
+ * Tests for the products AlgoliaProductSender asks WooCommerce for.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Send_Products;
+use Algowoo\AlgoliaProductSender;
 use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Test_Case;
 use Brain\Monkey\Functions;
@@ -15,13 +15,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * Covers the settings check and the wc_get_products() queries.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Send_Products::class )]
+#[CoversClass( AlgoliaProductSender::class )]
 final class Send_Products_Test extends Test_Case {
 
 	use Fakes_Algolia_Http;
@@ -61,7 +56,7 @@ final class Send_Products_Test extends Test_Case {
 		Functions\expect( 'wc_get_products' )->never();
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( 7 );
+		$result = ( new AlgoliaProductSender() )->send_products( 7 );
 
 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
 		self::assertInstanceOf( \WP_Error::class, $result );
@@ -79,7 +74,7 @@ final class Send_Products_Test extends Test_Case {
 	public function test_ids_are_fetched_without_a_limit() {
 		$queries = $this->record_calls( 'wc_get_products', array() );
 
-		Algolia_Send_Products::send_products_to_algolia( array( '7', 9, 7, 0 ) );
+		( new AlgoliaProductSender() )->send_products( array( '7', 9, 7, 0 ) );
 
 		self::assertSame(
 			array(
@@ -100,14 +95,15 @@ final class Send_Products_Test extends Test_Case {
 	public function test_empty_id_list_fetches_nothing() {
 		$queries = $this->record_calls( 'wc_get_products', array() );
 
-		$result = Algolia_Send_Products::send_products_to_algolia( array() );
+		$result = ( new AlgoliaProductSender() )->send_products( array() );
 
 		self::assertCount( 0, $queries );
 		self::assertSame(
 			array(
-				'sent'    => 0,
-				'removed' => 0,
-				'fetched' => 0,
+				'sent'        => 0,
+				'removed'     => 0,
+				'not_removed' => 0,
+				'fetched'     => 0,
 			),
 			$result
 		);
@@ -121,7 +117,7 @@ final class Send_Products_Test extends Test_Case {
 	public function test_page_query_is_ordered_by_id() {
 		$queries = $this->record_calls( 'wc_get_products', array() );
 
-		Algolia_Send_Products::send_page( 3, 50 );
+		( new AlgoliaProductSender() )->send_page( 3, 50 );
 
 		self::assertSame(
 			array(
@@ -144,6 +140,6 @@ final class Send_Products_Test extends Test_Case {
 	public function test_connection_settings_placeholder() {
 		$this->stub_options( array( '_algolia_woo_indexer_index_name' => 'products' ) );
 
-		self::assertSame( array( 'change me', 'change me', 'products' ), Algolia_Send_Products::get_connection_settings() );
+		self::assertSame( array( 'change me', 'change me', 'products' ), ( new AlgoliaProductSender() )->get_connection_settings() );
 	}
 }

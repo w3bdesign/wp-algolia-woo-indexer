@@ -35,29 +35,35 @@ final class AlgoliaIndexedFieldsPage {
 	private $screens;
 
 	/**
+	 * Nonce and capability checks for the Indexed Fields form.
+	 *
+	 * @var AlgoliaNonces
+	 */
+	private $nonces;
+
+	/**
 	 * Create the page renderer.
 	 *
 	 * @param AlgoliaFieldSelection    $selection The saved field selection.
 	 * @param AlgoliaAdminScreens|null $screens   Optional admin-screen helpers.
+	 * @param AlgoliaNonces|null       $nonces    Optional nonce checks.
 	 */
-	public function __construct( AlgoliaFieldSelection $selection, ?AlgoliaAdminScreens $screens = null ) {
+	public function __construct( AlgoliaFieldSelection $selection, ?AlgoliaAdminScreens $screens = null, ?AlgoliaNonces $nonces = null ) {
 		$this->selection = $selection;
 		$this->screens   = $screens ?? new AlgoliaAdminScreens();
+		$this->nonces    = $nonces ?? new AlgoliaNonces();
 	}
 
 	/**
 	 * Save or reset the Indexed Fields selection. Hooked on admin_init.
 	 *
 	 * Both the nonce and the manage_options capability are enforced before the
-	 * option is written or deleted, for the reset button too. The nonce verifier
-	 * is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
+	 * option is written or deleted, for the reset button too.
 	 *
 	 * @return void
 	 */
 	public function handle_submission(): void {
-		if ( ! Algolia_Verify_Nonces::verify_fields_nonce() ) {
+		if ( ! $this->nonces->verify_fields_nonce() ) {
 			return;
 		}
 

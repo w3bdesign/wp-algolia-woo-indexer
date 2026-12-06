@@ -7,8 +7,8 @@
 
 namespace Algowoo\Tests\Support;
 
-use Algowoo\Algolia_Check_Requirements;
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaRequirements;
+use Algowoo\AlgoliaWooIndexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -139,10 +139,10 @@ abstract class Indexer_Test_Case extends Test_Case {
 	/**
 	 * Load the plugin's main class, which registers its hooks, as WordPress does on plugin load.
 	 *
-	 * @return Algolia_Woo_Indexer
+	 * @return AlgoliaWooIndexer
 	 */
 	protected function boot_plugin() {
-		return new Algolia_Woo_Indexer();
+		return new AlgoliaWooIndexer();
 	}
 
 	/**
@@ -212,7 +212,7 @@ abstract class Indexer_Test_Case extends Test_Case {
 	 */
 	protected function run_requirement_checks( ArrayObject $admin_init ) {
 		foreach ( $admin_init as $callback ) {
-			if ( is_array( $callback ) && Algolia_Check_Requirements::class === $callback[0] ) {
+			if ( is_array( $callback ) && $callback[0] instanceof AlgoliaRequirements ) {
 				$callback();
 			}
 		}

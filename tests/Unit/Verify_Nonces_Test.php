@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for Algolia_Verify_Nonces.
+ * Tests for AlgoliaNonces.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Verify_Nonces;
+use Algowoo\AlgoliaNonces;
 use Algowoo\Tests\Support\Test_Case;
 use Algowoo\Tests\Support\Wp_Die_Exception;
 use Brain\Monkey\Functions;
@@ -16,13 +16,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Covers the settings and send-products form verification.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Verify_Nonces::class )]
+#[CoversClass( AlgoliaNonces::class )]
 final class Verify_Nonces_Test extends Test_Case {
 
 	const SETTINGS_FIELD  = 'algolia_woo_indexer_admin_api_nonce_name';
@@ -76,7 +71,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\expect( 'current_user_can' )->never();
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		self::assertFalse( Algolia_Verify_Nonces::verify_settings_nonce() );
+		self::assertFalse( ( new AlgoliaNonces() )->verify_settings_nonce() );
 	}
 
 	/**
@@ -89,7 +84,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_settings_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
 	}
 
 	/**
@@ -102,7 +97,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SETTINGS_ACTION )->andReturn( false );
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_settings_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
 	}
 
 	/**
@@ -115,7 +110,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc123', self::SETTINGS_ACTION )->andReturn( 1 );
 
-		self::assertTrue( Algolia_Verify_Nonces::verify_settings_nonce() );
+		self::assertTrue( ( new AlgoliaNonces() )->verify_settings_nonce() );
 	}
 
 	/**
@@ -128,7 +123,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\expect( 'current_user_can' )->never();
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		self::assertFalse( Algolia_Verify_Nonces::verify_send_products_nonce() );
+		self::assertFalse( ( new AlgoliaNonces() )->verify_send_products_nonce() );
 	}
 
 	/**
@@ -146,7 +141,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_send_products_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
 	}
 
 	/**
@@ -159,7 +154,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_send_products_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
 	}
 
 	/**
@@ -177,7 +172,7 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SEND_ACTION )->andReturn( false );
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_send_products_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
 	}
 
 	/**
@@ -195,6 +190,6 @@ final class Verify_Nonces_Test extends Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc', self::SEND_ACTION )->andReturn( 2 );
 
-		self::assertTrue( Algolia_Verify_Nonces::verify_send_products_nonce() );
+		self::assertTrue( ( new AlgoliaNonces() )->verify_send_products_nonce() );
 	}
 }

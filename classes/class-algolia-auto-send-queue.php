@@ -49,6 +49,22 @@ final class AlgoliaAutoSendQueue {
 	private $pending_product_ids = array();
 
 	/**
+	 * Sender that brings the queued products up to date in Algolia.
+	 *
+	 * @var AlgoliaProductSender
+	 */
+	private $sender;
+
+	/**
+	 * Create the queue.
+	 *
+	 * @param AlgoliaProductSender|null $sender Optional product sender.
+	 */
+	public function __construct( ?AlgoliaProductSender $sender = null ) {
+		$this->sender = $sender ?? new AlgoliaProductSender();
+	}
+
+	/**
 	 * Hook the send job, and the queue on product changes when automatic indexing is on.
 	 *
 	 * Called on every request type, not only in admin, so that products saved
@@ -180,24 +196,23 @@ final class AlgoliaAutoSendQueue {
 	 *
 	 * The sender saves the products that are still published when the job runs
 	 * and removes the others from the index. Failures also go to the
-	 * WooCommerce log. The sender is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
+	 * WooCommerce log.
 	 *
 	 * @param int[] $product_ids IDs of the products to send.
 	 * @return void
 	 */
 	public function send_now( $product_ids ) {
-		$result = Algolia_Send_Products::send_products_to_algolia( array_map( 'intval', (array) $product_ids ) );
+		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
 		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
 
 		update_option(
 			ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND,
 			array(
-				'time'    => time(),
-				'sent'    => is_array( $result ) ? $result['sent'] : 0,
-				'removed' => is_array( $result ) ? $result['removed'] : 0,
-				'error'   => $error,
+				'time'        => time(),
+				'sent'        => is_array( $result ) ? $result['sent'] : 0,
+				'removed'     => is_array( $result ) ? $result['removed'] : 0,
+				'not_removed' => is_array( $result ) ? $result['not_removed'] : 0,
+				'error'       => $error,
 			),
 			false
 		);

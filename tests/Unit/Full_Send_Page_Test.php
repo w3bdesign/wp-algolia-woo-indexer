@@ -27,12 +27,13 @@ final class Full_Send_Page_Test extends Full_Send_Test_Case {
 	 */
 	private static function progress() {
 		return array(
-			'started' => 1000,
-			'total'   => 5,
-			'sent'    => 2,
-			'removed' => 0,
-			'done'    => false,
-			'error'   => '',
+			'started'     => 1000,
+			'total'       => 5,
+			'sent'        => 2,
+			'removed'     => 0,
+			'not_removed' => 0,
+			'done'        => false,
+			'error'       => '',
 		);
 	}
 
@@ -120,12 +121,13 @@ final class Full_Send_Page_Test extends Full_Send_Test_Case {
 
 		self::assertSame(
 			array(
-				'started' => 0,
-				'total'   => 0,
-				'sent'    => 0,
-				'removed' => 0,
-				'done'    => false,
-				'error'   => '',
+				'started'     => 0,
+				'total'       => 0,
+				'sent'        => 0,
+				'removed'     => 0,
+				'not_removed' => 0,
+				'done'        => false,
+				'error'       => '',
 			),
 			( new AlgoliaFullSend() )->get_status()
 		);

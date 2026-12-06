@@ -164,4 +164,17 @@ final class Record_Builder_Test extends Test_Case {
 		self::assertTrue( $this->builder->should_index( $this->product( 2, 'simple', array(), 'catalog' ) ) );
 		self::assertTrue( $this->builder->should_index( $this->product( 3, 'simple', array(), 'search' ) ) );
 	}
+
+	/**
+	 * A product without an image gets the WooCommerce placeholder, and an image without a file gets null.
+	 *
+	 * @return void
+	 */
+	public function test_image_url_fallbacks() {
+		$this->image_id = 0;
+		self::assertSame( 'https://shop.test/placeholder.png', $this->builder->build_record( $this->product( 1 ) )['product_image'] );
+
+		$this->image_id = 99;
+		self::assertNull( $this->builder->build_record( $this->product( 2 ) )['product_image'] );
+	}
 }

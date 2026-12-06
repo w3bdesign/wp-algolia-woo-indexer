@@ -16,6 +16,13 @@ use Mockery\MockInterface;
 trait Builds_Products {
 
 	/**
+	 * Attachment ID that product() reports as the main image. 0 means no image.
+	 *
+	 * @var int
+	 */
+	protected $image_id = 55;
+
+	/**
 	 * Build a mock WooCommerce product.
 	 *
 	 * Products of type 'variable' are WC_Product_Variable mocks, whose cheapest
@@ -54,7 +61,11 @@ trait Builds_Products {
 		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
 		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
 		$product->shouldReceive( 'get_price' )->andReturn( '8' );
-		$product->shouldReceive( 'get_image' )->andReturn( '<img src="https://shop.test/a.jpg" />' );
+		$product->shouldReceive( 'get_image_id' )->andReturnUsing(
+			function () {
+				return $this->image_id;
+			}
+		);
 		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
 		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
 		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
@@ -88,7 +99,9 @@ trait Builds_Products {
 	}
 
 	/**
-	 * Stub get_the_terms() with the same categories and tags for every product.
+	 * Stub get_the_terms() with the same categories and tags for every product, and the image URL functions.
+	 *
+	 * Attachment 55 has an image at https://shop.test/a.jpg; any other attachment has no file.
 	 *
 	 * @param string[] $categories Category names.
 	 * @param string[] $tags       Tag names.
@@ -99,6 +112,12 @@ trait Builds_Products {
 			'product_cat' => array() === $categories ? false : self::terms( $categories ),
 			'product_tag' => array() === $tags ? false : self::terms( $tags ),
 		);
+		Functions\when( 'wp_get_attachment_image_url' )->alias(
+			static function ( $attachment_id, $size ) {
+				return 55 === $attachment_id && 'woocommerce_thumbnail' === $size ? 'https://shop.test/a.jpg' : false;
+			}
+		);
+		Functions\when( 'wc_placeholder_img_src' )->justReturn( 'https://shop.test/placeholder.png' );
 		Functions\when( 'get_the_terms' )->alias(
 			static function ( ...$args ) use ( $terms ) {
 				return $terms[ $args[1] ];

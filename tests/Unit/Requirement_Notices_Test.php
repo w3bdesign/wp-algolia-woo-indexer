@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Check_Requirements;
+use Algowoo\AlgoliaRequirements;
 use Algowoo\Tests\Support\Requirements_Test_Case;
 use Brain\Monkey\Actions;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,13 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Covers the settings check, the extension checks and the notices they queue.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Check_Requirements::class )]
+#[CoversClass( AlgoliaRequirements::class )]
 final class Requirement_Notices_Test extends Requirements_Test_Case {
 
 	/**
@@ -52,7 +47,7 @@ final class Requirement_Notices_Test extends Requirements_Test_Case {
 	public function test_incomplete_settings_queue_notice( $app_id, $api_key, $index_name ) {
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		self::assertFalse( Algolia_Check_Requirements::check_algolia_input_values( $app_id, $api_key, $index_name ) );
+		self::assertFalse( ( new AlgoliaRequirements() )->check_algolia_input_values( $app_id, $api_key, $index_name ) );
 		self::assertSame(
 			array( '<div class="notice notice-error"><p>All settings need to be set for the plugin to work.</p></div>' ),
 			$this->render_notices( $notices )
@@ -67,7 +62,7 @@ final class Requirement_Notices_Test extends Requirements_Test_Case {
 	public function test_complete_settings_pass() {
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		self::assertTrue( Algolia_Check_Requirements::check_algolia_input_values( 'app', 'key', 'index' ) );
+		self::assertTrue( ( new AlgoliaRequirements() )->check_algolia_input_values( 'app', 'key', 'index' ) );
 	}
 
 	/**
@@ -78,7 +73,7 @@ final class Requirement_Notices_Test extends Requirements_Test_Case {
 	public function test_queued_notice_is_escaped() {
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::queue_admin_notice( 'Use <b>this</b> & that' );
+		( new AlgoliaRequirements() )->queue_admin_notice( 'Use <b>this</b> & that' );
 
 		self::assertSame(
 			array( '<div class="notice notice-error"><p>Use &lt;b&gt;this&lt;/b&gt; &amp; that</p></div>' ),
@@ -126,7 +121,7 @@ final class Requirement_Notices_Test extends Requirements_Test_Case {
 		);
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_unmet_requirements();
+		( new AlgoliaRequirements() )->check_unmet_requirements();
 
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( count( $expected_fragments ), $rendered );

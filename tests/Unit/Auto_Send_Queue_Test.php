@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaAutoSendQueue;
 use Algowoo\AlgoliaFullSend;
 use Algowoo\Tests\Support\Fakes_Algolia_Http;
@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Covers the manual send form and the queue of changed products.
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaAutoSendQueue::class )]
 #[CoversClass( AlgoliaFullSend::class )]
 final class Auto_Send_Queue_Test extends Indexer_Test_Case {
@@ -34,7 +34,7 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 	public function test_maybe_send_without_form() {
 		$notices = $this->stop_sender_at_settings();
 
-		( new Algolia_Woo_Indexer() )->maybe_send_products();
+		( new AlgoliaWooIndexer() )->maybe_send_products();
 
 		self::assertCount( 0, $notices );
 	}
@@ -55,7 +55,7 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
 		$notices = $this->stop_sender_at_settings();
 
-		( new Algolia_Woo_Indexer() )->maybe_send_products();
+		( new AlgoliaWooIndexer() )->maybe_send_products();
 
 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
 	}

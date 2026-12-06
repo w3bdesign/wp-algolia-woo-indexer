@@ -33,6 +33,31 @@ final class AlgoliaFullSend {
 	const PER_PAGE = 200;
 
 	/**
+	 * Sender that sends each page.
+	 *
+	 * @var AlgoliaProductSender
+	 */
+	private $sender;
+
+	/**
+	 * Requirement checks and admin notices.
+	 *
+	 * @var AlgoliaRequirements
+	 */
+	private $requirements;
+
+	/**
+	 * Create the background send.
+	 *
+	 * @param AlgoliaProductSender|null $sender       Optional product sender.
+	 * @param AlgoliaRequirements|null  $requirements Optional requirement checks.
+	 */
+	public function __construct( ?AlgoliaProductSender $sender = null, ?AlgoliaRequirements $requirements = null ) {
+		$this->requirements = $requirements ?? new AlgoliaRequirements();
+		$this->sender       = $sender ?? new AlgoliaProductSender( $this->requirements );
+	}
+
+	/**
 	 * Hook the page job. Called on every request type, because jobs run from cron and loopback requests.
 	 *
 	 * @return void
@@ -44,17 +69,13 @@ final class AlgoliaFullSend {
 	/**
 	 * Start sending every published product. Called by the verified "Send products" form.
 	 *
-	 * The requirement checks are static, so they have to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
-	 *
 	 * @return void
 	 */
 	public function start() {
-		list( $application_id, $api_key, $index_name ) = Algolia_Send_Products::get_connection_settings();
+		list( $application_id, $api_key, $index_name ) = $this->sender->get_connection_settings();
 
 		// Queues its own admin notice when a value is missing.
-		if ( ! Algolia_Check_Requirements::check_algolia_input_values( $application_id, $api_key, $index_name ) ) {
+		if ( ! $this->requirements->check_algolia_input_values( $application_id, $api_key, $index_name ) ) {
 			return;
 		}
 
@@ -65,21 +86,22 @@ final class AlgoliaFullSend {
 		}
 
 		if ( $this->is_running() ) {
-			Algolia_Check_Requirements::queue_admin_notice( __( 'Products are already being sent to Algolia. Wait for that send to finish, then try again.', 'algolia-woo-indexer' ), 'warning' );
+			$this->requirements->queue_admin_notice( __( 'Products are already being sent to Algolia. Wait for that send to finish, then try again.', 'algolia-woo-indexer' ), 'warning' );
 			return;
 		}
 
 		$this->save_status(
 			array(
-				'started' => time(),
-				'total'   => $total,
-				'sent'    => 0,
-				'removed' => 0,
-				'done'    => false,
-				'error'   => '',
+				'started'     => time(),
+				'total'       => $total,
+				'sent'        => 0,
+				'removed'     => 0,
+				'not_removed' => 0,
+				'done'        => false,
+				'error'       => '',
 			)
 		);
-		Algolia_Check_Requirements::queue_admin_notice(
+		$this->requirements->queue_admin_notice(
 			sprintf(
 				/* translators: %s: Number of published products. */
 				_n( 'Sending %s product to Algolia. The progress is shown below.', 'Sending %s products to Algolia. The progress is shown below.', $total, 'algolia-woo-indexer' ),
@@ -95,9 +117,7 @@ final class AlgoliaFullSend {
 	 *
 	 * A page with fewer products than the page size is the last one. A failed
 	 * page stops the send; its error is stored and written to the WooCommerce
-	 * log. The sender is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
+	 * log.
 	 *
 	 * @param int $page Page number, starting at 1.
 	 * @return void
@@ -111,7 +131,7 @@ final class AlgoliaFullSend {
 		 * @param int $per_page Products per job. Default 200.
 		 */
 		$per_page = max( 1, (int) apply_filters( 'algowoo_full_send_page_size', self::PER_PAGE ) );
-		$result   = Algolia_Send_Products::send_page( $page, $per_page );
+		$result   = $this->sender->send_page( $page, $per_page );
 		$status   = $this->get_status();
 
 		if ( is_wp_error( $result ) ) {
@@ -124,9 +144,10 @@ final class AlgoliaFullSend {
 			return;
 		}
 
-		$status['sent']    += $result['sent'];
-		$status['removed'] += $result['removed'];
-		$status['done']     = $result['fetched'] < $per_page;
+		$status['sent']        += $result['sent'];
+		$status['removed']     += $result['removed'];
+		$status['not_removed'] += $result['not_removed'];
+		$status['done']         = $result['fetched'] < $per_page;
 		$this->save_status( $status );
 
 		if ( ! $status['done'] ) {
@@ -137,19 +158,20 @@ final class AlgoliaFullSend {
 	/**
 	 * Read the progress of the current or last send, with every key present.
 	 *
-	 * @return array{started: int, total: int, sent: int, removed: int, done: bool, error: string}
+	 * @return array{started: int, total: int, sent: int, removed: int, not_removed: int, done: bool, error: string}
 	 */
 	public function get_status() {
 		$saved = get_option( ALGOWOO_DB_OPTION . ALGOWOO_LAST_FULL_SEND );
 		$saved = is_array( $saved ) ? $saved : array();
 
 		return array(
-			'started' => (int) ( $saved['started'] ?? 0 ),
-			'total'   => (int) ( $saved['total'] ?? 0 ),
-			'sent'    => (int) ( $saved['sent'] ?? 0 ),
-			'removed' => (int) ( $saved['removed'] ?? 0 ),
-			'done'    => (bool) ( $saved['done'] ?? false ),
-			'error'   => (string) ( $saved['error'] ?? '' ),
+			'started'     => (int) ( $saved['started'] ?? 0 ),
+			'total'       => (int) ( $saved['total'] ?? 0 ),
+			'sent'        => (int) ( $saved['sent'] ?? 0 ),
+			'removed'     => (int) ( $saved['removed'] ?? 0 ),
+			'not_removed' => (int) ( $saved['not_removed'] ?? 0 ),
+			'done'        => (bool) ( $saved['done'] ?? false ),
+			'error'       => (string) ( $saved['error'] ?? '' ),
 		);
 	}
 

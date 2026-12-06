@@ -4,7 +4,7 @@ Tags: algolia, woocommerce, search, algolia search, algolia indexing
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.5
-Stable tag: 1.2.0
+Stable tag: 1.1.4
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -13,7 +13,7 @@ Send your WooCommerce products to an Algolia index with the WordPress HTTP API, 
 
 == Description ==
 This plugin indexes products inside of WooCommerce and submits them to Algolia. 
-Add the Application ID, Search API Key, Write API Key, and index name. Copy the built-in Search API Key from Algolia for connection checks. For uploads, create a separate Write API Key with only Add records (addObject) and Delete records (deleteObject) permissions, restricted to the exact product index. The Admin API Key is not required.
+Add the Application ID, Search API Key, Write API Key, and index name. Copy the built-in Search API Key from Algolia for connection checks. For uploads, create a separate Write API Key with Add records (addObject) permission, restricted to the exact product index. Optionally add Delete records (deleteObject), so products that leave the shop are removed from Algolia too. The Admin API Key is not required.
 
 The plugin has its own "Algolia Woo Indexer" menu in the admin sidebar, just below WooCommerce and Products, with two pages:
 
@@ -38,7 +38,7 @@ No customer or order data is sent. Algolia terms of service: https://www.algolia
 * Activate the plugin through the 'Plugins' menu in WordPress
 * Login to Algolia and go to "API keys"
 * Copy the built-in Search API Key for connection checks
-* Create a dedicated custom Write API Key with only Add records (addObject) and Delete records (deleteObject) permissions, restricted to the exact product index name (avoid wildcards)
+* Create a dedicated custom Write API Key with Add records (addObject) permission, and optionally Delete records (deleteObject), restricted to the exact product index name (avoid wildcards)
 * Add the Application ID to the plugin settings page
 * Paste the built-in Search API Key into the Search API Key field
 * Add the custom key to the Write API Key field on the plugin settings page
@@ -49,7 +49,7 @@ No customer or order data is sent. Algolia terms of service: https://www.algolia
 
 == Frequently Asked Questions ==
 = Which API key permissions are required? =
-Use separate keys: the built-in Search API Key for connection checks, and a dedicated Write API Key with only Add records (addObject) and Delete records (deleteObject) permissions restricted to the configured index for uploads. No key-management or index-listing permissions are needed. Never expose the Write API Key to a browser or storefront. Existing saved Write API Keys are retained; add the Search API Key to enable connection checks.
+Use separate keys: the built-in Search API Key for connection checks, and a dedicated Write API Key with Add records (addObject) permission restricted to the configured index for uploads. Add Delete records (deleteObject) to that key if products that leave the shop should be removed from Algolia; without it products are still sent, and the Settings page says how many could not be removed. No key-management or index-listing permissions are needed. Never expose the Write API Key to a browser or storefront. Existing saved Write API Keys are retained; add the Search API Key to enable connection checks.
 
 = How does the connection status work? =
 An emoji status notice appears at the top of the plugin settings page. It checks once per page load, including after saving, when Application ID, Search API Key, Write API Key, and index name are all set. A single search request with a five-second timeout, zero returned records, and analytics disabled checks the Search API Key without changing products. It does not run on other admin pages or poll in the background. The notice explains missing settings, rejected credentials or permissions, network failures, rate limits, and missing indices. A new index may need its first product upload before it can be searched. This check does not verify the separate Write API Key or completion of previous uploads.
@@ -69,7 +69,7 @@ One record is sent per parent product. It contains every attribute value its var
 The button returns straight away and the products are sent in the background by WooCommerce's Action Scheduler (Tools > Scheduled Actions, group "algolia-woo-indexer"), 200 products per job, so large catalogs do not time out. The Settings page shows how far the send has got and its result. A second click while a send is running is refused. Products hidden from the shop and search results are removed from the index instead of sent.
 
 = Are products removed from Algolia? =
-Yes, with automatic indexing switched on: trashing, deleting, unpublishing, making private or hiding a product removes its record, and restoring or republishing it sends it again. Records of products deleted while the plugin was deactivated or automatic indexing was off are not removed by "Send products to Algolia"; delete them in the Algolia dashboard, or clear the index and send all products again.
+Yes, when the Write API Key has Delete records (deleteObject) permission and automatic indexing is switched on: trashing, deleting, unpublishing, making private or hiding a product removes its record, and restoring or republishing it sends it again. Without that permission, products are still sent; the removals are skipped, written to the WooCommerce log, and counted on the Settings page. Records of products deleted while the plugin was deactivated or automatic indexing was off are not removed by "Send products to Algolia"; delete them in the Algolia dashboard, or clear the index and send all products again.
 
 = Can developers change what is indexed? =
 Three filters are available:
@@ -79,7 +79,7 @@ Three filters are available:
 * `algowoo_full_send_page_size( int $per_page )` sets how many products each background job sends. The default is 200.
 
 = Why did an upload fail? =
-Check connectivity, the Application ID, index name, and the key's Add records (addObject) and Delete records (deleteObject) permissions for that index. A Search API Key or a key restricted to another index cannot upload products.
+Check connectivity, the Application ID, index name, and the key's Add records (addObject) permission for that index. A Search API Key or a key restricted to another index cannot upload products.
 
 
 == Screenshots ==
@@ -89,13 +89,14 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 == Changelog ==
 
-= 1.2.0 =
+= 1.1.4 =
 * Fix automatic indexing of bulk edits of more than 10 products, which sent only the first 10
-* Remove products from Algolia when they are trashed, deleted, unpublished, made private or hidden, and send them again when they are restored or republished. The Write API Key now also needs Delete records (deleteObject) permission
+* Remove products from Algolia when they are trashed, deleted, unpublished, made private or hidden, and send them again when they are restored or republished. This needs the Delete records (deleteObject) permission on the Write API Key, which is optional: existing keys keep working, and the Settings page says how many products could not be removed
 * Send all products in the background, 200 per Action Scheduler job, instead of in one page load, so large catalogs no longer time out. The Settings page shows the progress and the result, and a second click while a send is running is refused
 * Send the product URL, SKU, current price as a number, categories, tags and stock status, each of which can be switched off on the Indexed Fields page
 * Take a variable product's regular and sale price from the same, cheapest variation. It used to pair the lowest sale price with the highest regular price
 * Add the algowoo_product_record, algowoo_should_index_product and algowoo_full_send_page_size filters
+* Read the product image URL from the image attachment instead of parsing the image HTML. Products without an image still get the WooCommerce placeholder
 * Cancel the plugin's pending jobs on deactivation and uninstall
 
 = 1.1.3 =
@@ -148,8 +149,8 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 
 == Upgrade Notice ==
-= 1.2.0 =
-Give the Write API Key Delete records (deleteObject) permission in Algolia, next to Add records, so removed products can be deleted from the index. Then send all products again to add the new fields to existing records. Products are now sent in the background; the Settings page shows the progress.
+= 1.1.4 =
+No settings or key change is needed. To have products that leave the shop removed from Algolia, add Delete records (deleteObject) permission to the Write API Key. Send all products again to add the new fields to existing records. Products are now sent in the background; the Settings page shows the progress.
 
 = 1.1.3 =
 Requires PHP 8.5 or newer. Sites on PHP 8.5 no longer see a version warning. Built for WordPress 7.1 and WooCommerce 11.2.1; WordPress 7.0 and WooCommerce 11.1 still work, with a warning. No settings change.
@@ -173,7 +174,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 == Version history ==
 
-1.2.0 - Remove products from the index, background "send all", more fields and filters
+1.1.4 - Remove products from the index, background "send all", more fields and filters
 1.1.3 - Require PHP 8.5 or newer, without a version warning
 1.1.2 - Send products with the WordPress HTTP API; no bundled vendor/ folder
 1.1.1 - Release zip bundles the Algolia PHP client
