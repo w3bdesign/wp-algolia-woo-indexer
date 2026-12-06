@@ -34,14 +34,23 @@ final class AlgoliaSettingsPage {
 	private $screens;
 
 	/**
+	 * Nonce and capability checks for the settings form.
+	 *
+	 * @var AlgoliaNonces
+	 */
+	private $nonces;
+
+	/**
 	 * Create the Settings page.
 	 *
 	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
 	 * @param AlgoliaAdminScreens|null     $screens           Optional admin-screen helpers.
+	 * @param AlgoliaNonces|null           $nonces            Optional nonce checks.
 	 */
-	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null ) {
+	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null, ?AlgoliaNonces $nonces = null ) {
 		$this->connection_status = $connection_status ?? new AlgoliaConnectionStatus();
 		$this->screens           = $screens ?? new AlgoliaAdminScreens();
+		$this->nonces            = $nonces ?? new AlgoliaNonces();
 	}
 
 	/**
@@ -99,10 +108,6 @@ final class AlgoliaSettingsPage {
 	/**
 	 * Save a submitted settings form. Hooked on admin_init.
 	 *
-	 * The nonce verifier is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
-	 *
 	 * @return void
 	 */
 	public function save_settings() {
@@ -110,7 +115,7 @@ final class AlgoliaSettingsPage {
 		 * Both the nonce and the manage_options capability are enforced here before
 		 * anything is written to the database.
 		 */
-		if ( ! Algolia_Verify_Nonces::verify_settings_nonce() ) {
+		if ( ! $this->nonces->verify_settings_nonce() ) {
 			return;
 		}
 
@@ -185,7 +190,10 @@ final class AlgoliaSettingsPage {
 			<hr />
 			<h2><?php echo esc_html__( 'Product indexing', 'algolia-woo-indexer' ); ?></h2>
 			<p><?php echo esc_html__( 'Send your products using the saved connection settings. Save any changes above before starting.', 'algolia-woo-indexer' ); ?></p>
-			<?php $this->render_last_auto_send(); ?>
+			<?php
+			$this->render_full_send_status();
+			$this->render_last_auto_send();
+			?>
 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
 				<?php wp_nonce_field( 'send_products_to_algolia_nonce_action', 'send_products_to_algolia_nonce_name' ); ?>
 				<input type="hidden" name="send_products_to_algolia" id="send_products_to_algolia" value="true" />
@@ -193,6 +201,47 @@ final class AlgoliaSettingsPage {
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Show the progress or result of the last "send all", which runs in background jobs.
+	 *
+	 * Nothing is shown before the first one.
+	 *
+	 * @return void
+	 */
+	private function render_full_send_status() {
+		$status = ( new AlgoliaFullSend() )->get_status();
+		if ( 0 === $status['started'] ) {
+			return;
+		}
+
+		/* translators: %s: Time since the send started, such as "5 mins". */
+		$when = sprintf( __( 'started %s ago', 'algolia-woo-indexer' ), human_time_diff( $status['started'] ) );
+
+		if ( '' !== $status['error'] ) {
+			$this->render_failure( __( 'The last send of all products failed', 'algolia-woo-indexer' ), $when, $status['error'], __( 'Fix the problem, then send all products again.', 'algolia-woo-indexer' ) );
+			return;
+		}
+
+		$message = $status['done']
+			/* translators: 1: Number of products sent, 2: Number of products removed, 3: Time since the send started, such as "started 5 mins ago". */
+			? _n( 'Last send of all products: %1$s product sent, %2$s removed (%3$s).', 'Last send of all products: %1$s products sent, %2$s removed (%3$s).', $status['sent'], 'algolia-woo-indexer' )
+			/* translators: 1: Number of products sent so far, 2: Number of published products, 3: Time since the send started, such as "started 5 mins ago". */
+			: __( 'Sending all products to Algolia: %1$s of %2$s sent so far (%3$s). Reload the page to update.', 'algolia-woo-indexer' );
+
+		printf(
+			'<p class="description">%s</p>',
+			esc_html(
+				sprintf(
+					$message,
+					number_format_i18n( $status['sent'] ),
+					number_format_i18n( $status['done'] ? $status['removed'] : $status['total'] ),
+					$when
+				)
+			)
+		);
+		$this->render_not_removed( $status['not_removed'] );
 	}
 
 	/**
@@ -212,13 +261,7 @@ final class AlgoliaSettingsPage {
 		$when = sprintf( __( '%s ago', 'algolia-woo-indexer' ), human_time_diff( (int) $last['time'] ) );
 
 		if ( ! empty( $last['error'] ) ) {
-			?>
-			<div class="notice notice-error inline">
-				<p><strong><?php echo esc_html__( 'The last automatic send failed', 'algolia-woo-indexer' ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
-				<p><?php echo esc_html( $last['error'] ); ?></p>
-				<p><?php echo esc_html__( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ); ?></p>
-			</div>
-			<?php
+			$this->render_failure( __( 'The last automatic send failed', 'algolia-woo-indexer' ), $when, (string) $last['error'], __( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ) );
 			return;
 		}
 
@@ -227,12 +270,64 @@ final class AlgoliaSettingsPage {
 			'<p class="description">%s</p>',
 			esc_html(
 				sprintf(
-					/* translators: 1: Number of products, 2: Time since the send, such as "5 mins ago". */
-					_n( 'Last automatic send: %1$s product, %2$s.', 'Last automatic send: %1$s products, %2$s.', $sent, 'algolia-woo-indexer' ),
+					/* translators: 1: Number of products updated, 2: Number of products removed, 3: Time since the send, such as "5 mins ago". */
+					_n( 'Last automatic send: %1$s product updated, %2$s removed, %3$s.', 'Last automatic send: %1$s products updated, %2$s removed, %3$s.', $sent, 'algolia-woo-indexer' ),
 					number_format_i18n( $sent ),
+					number_format_i18n( (int) ( $last['removed'] ?? 0 ) ),
 					$when
 				)
 			)
 		);
+		$this->render_not_removed( (int) ( $last['not_removed'] ?? 0 ) );
+	}
+
+	/**
+	 * Explain that products could not be removed from Algolia, because the Write API Key lacks the permission.
+	 *
+	 * Removal is optional, so this is a warning and the send still counts as
+	 * successful. Nothing is shown when every removal worked.
+	 *
+	 * @param int $count Number of products that could not be removed.
+	 * @return void
+	 */
+	private function render_not_removed( $count ) {
+		if ( $count < 1 ) {
+			return;
+		}
+
+		printf(
+			'<div class="notice notice-warning inline"><p>%s</p></div>',
+			esc_html(
+				sprintf(
+					/* translators: %s: Number of products. */
+					_n(
+						'%s product that left the shop is still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+						'%s products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+						$count,
+						'algolia-woo-indexer'
+					),
+					number_format_i18n( $count )
+				)
+			)
+		);
+	}
+
+	/**
+	 * Show a failed background send as an inline error notice.
+	 *
+	 * @param string $heading Translated heading.
+	 * @param string $when    When the send ran, such as "5 mins ago".
+	 * @param string $error   Error message stored by the send.
+	 * @param string $advice  Translated next step.
+	 * @return void
+	 */
+	private function render_failure( $heading, $when, $error, $advice ) {
+		?>
+		<div class="notice notice-error inline">
+			<p><strong><?php echo esc_html( $heading ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
+			<p><?php echo esc_html( $error ); ?></p>
+			<p><?php echo esc_html( $advice ); ?></p>
+		</div>
+		<?php
 	}
 }

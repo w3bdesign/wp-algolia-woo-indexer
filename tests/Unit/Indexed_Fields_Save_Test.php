@@ -128,7 +128,7 @@ final class Indexed_Fields_Save_Test extends Indexer_Test_Case {
 		( new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection() ) )->handle_submission();
 
 		self::assertSame(
-			array( self::OPTION => array( 'product_image', 'short_description', 'sale_price' ) ),
+			array( self::OPTION => array( 'product_image', 'short_description', 'permalink', 'sku', 'sale_price', 'price', 'categories', 'tags', 'stock_status' ) ),
 			$this->updated_options
 		);
 		self::assertSame(
@@ -148,7 +148,7 @@ final class Indexed_Fields_Save_Test extends Indexer_Test_Case {
 		( new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection() ) )->handle_submission();
 
 		self::assertSame(
-			array( self::OPTION => array( 'product_name', 'product_image', 'short_description', 'regular_price', 'sale_price', 'on_sale' ) ),
+			array( self::OPTION => self::CORE_FIELD_KEYS ),
 			$this->updated_options
 		);
 	}

@@ -23,14 +23,7 @@ final class Indexed_Fields_Test extends Indexed_Fields_Test_Case {
 
 	const OPTION = '_algolia_woo_indexer_excluded_fields';
 
-	const CORE_KEYS = array(
-		'product_name',
-		'product_image',
-		'short_description',
-		'regular_price',
-		'sale_price',
-		'on_sale',
-	);
+	const CORE_KEYS = self::CORE_FIELD_KEYS;
 
 	/**
 	 * Stub get_option() with no saved selection and WooCommerce absent.
@@ -49,14 +42,15 @@ final class Indexed_Fields_Test extends Indexed_Fields_Test_Case {
 	}
 
 	/**
-	 * The core fields are grouped into details and pricing, in display order.
+	 * The core fields are grouped into details, pricing and catalog, in display order.
 	 *
 	 * @return void
 	 */
 	public function test_groups_list_core_fields() {
 		$groups = ( new AlgoliaFieldCatalog() )->get_field_groups();
 
-		self::assertSame( array( 'details', 'pricing', 'attributes' ), array_keys( $groups ) );
+		self::assertSame( array( 'details', 'pricing', 'catalog', 'attributes' ), array_keys( $groups ) );
+		self::assertSame( 'Catalog', $groups['catalog']['label'] );
 		self::assertSame( 'Product details', $groups['details']['label'] );
 		self::assertSame( 'Pricing', $groups['pricing']['label'] );
 		self::assertSame( 'Attributes', $groups['attributes']['label'] );
@@ -164,7 +158,7 @@ final class Indexed_Fields_Test extends Indexed_Fields_Test_Case {
 		$posted = array( 'product_name', 'regular_price', 'sale_price', 'on_sale', 'unknown', 'objectID' );
 
 		self::assertSame(
-			array( 'product_image', 'short_description' ),
+			array( 'product_image', 'short_description', 'permalink', 'sku', 'price', 'categories', 'tags', 'stock_status' ),
 			( new AlgoliaFieldSelection() )->sanitize_submission( $posted )
 		);
 	}

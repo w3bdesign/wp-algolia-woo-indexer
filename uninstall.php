@@ -23,6 +23,12 @@ delete_option( ALGOWOO_DB_OPTION . '_index_in_stock' );
 delete_option( ALGOWOO_DB_OPTION . '_automatically_send_new_products' );
 delete_option( ALGOWOO_DB_OPTION . '_excluded_fields' );
 delete_option( ALGOWOO_DB_OPTION . '_last_auto_send' );
+delete_option( ALGOWOO_DB_OPTION . '_last_full_send' );
+
+// Pending automatic and send-all jobs, in the plugin's Action Scheduler group.
+if ( function_exists( 'as_unschedule_all_actions' ) ) {
+	as_unschedule_all_actions( '', array(), 'algolia-woo-indexer' );
+}
 
 // Set on activation by older versions, and never read.
 delete_transient( 'algowoo-plugin-notice' );

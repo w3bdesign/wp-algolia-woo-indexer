@@ -7,19 +7,24 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaAutoSendQueue;
+use Algowoo\AlgoliaFullSend;
+use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Indexer_Test_Case;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Covers the manual send form and the WooCommerce product-save auto-send queue.
+ * Covers the manual send form and the queue of changed products.
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaAutoSendQueue::class )]
+#[CoversClass( AlgoliaFullSend::class )]
 final class Auto_Send_Queue_Test extends Indexer_Test_Case {
+
+	use Fakes_Algolia_Http;
 
 	/**
 	 * Without the send-products form nothing is sent.
@@ -29,7 +34,7 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 	public function test_maybe_send_without_form() {
 		$notices = $this->stop_sender_at_settings();
 
-		( new Algolia_Woo_Indexer() )->maybe_send_products();
+		( new AlgoliaWooIndexer() )->maybe_send_products();
 
 		self::assertCount( 0, $notices );
 	}
@@ -50,60 +55,103 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
 		$notices = $this->stop_sender_at_settings();
 
-		( new Algolia_Woo_Indexer() )->maybe_send_products();
+		( new AlgoliaWooIndexer() )->maybe_send_products();
 
 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
 	}
 
 	/**
-	 * Product statuses that must not be sent when saved.
+	 * Saves of products that are not published, or calls without a product, are not queued.
 	 *
-	 * @return array<string, array{0: string}>
+	 * A product that stops being published is queued by its status change instead.
+	 *
+	 * @return void
 	 */
-	public static function statuses_not_sent() {
+	public function test_ignores_unpublished_saves() {
+		$queue = new AlgoliaAutoSendQueue();
+
+		foreach ( array( 'draft', 'pending', 'private', 'trash' ) as $status ) {
+			$queue->queue_product( 7, $this->saved_product( $status ) );
+		}
+		$queue->queue_product( 8 );
+
+		self::assertFalse( has_action( 'shutdown' ) );
+	}
+
+	/**
+	 * Status changes: those into or out of publish are queued, the others are not.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: bool}>
+	 */
+	public static function status_changes() {
 		return array(
-			'draft'   => array( 'draft' ),
-			'pending' => array( 'pending' ),
-			'private' => array( 'private' ),
-			'trash'   => array( 'trash' ),
+			'trashed'          => array( 'trash', 'publish', 'product', true ),
+			'made private'     => array( 'private', 'publish', 'product', true ),
+			'published'        => array( 'publish', 'draft', 'product', true ),
+			'republished'      => array( 'publish', 'publish', 'product', false ),
+			'draft saved'      => array( 'draft', 'auto-draft', 'product', false ),
+			'page trashed'     => array( 'trash', 'publish', 'page', false ),
+			'variation status' => array( 'private', 'publish', 'product_variation', false ),
 		);
 	}
 
 	/**
-	 * Only published products are sent when WooCommerce saves them.
+	 * Trashing, restoring, unpublishing and publishing a product queue it.
 	 *
-	 * @param string $status Product status.
+	 * @param string $new_status New post status.
+	 * @param string $old_status Previous post status.
+	 * @param string $post_type  Post type.
+	 * @param bool   $queued     Whether the post is expected in the queue.
 	 * @return void
 	 */
-	#[DataProvider( 'statuses_not_sent' )]
-	public function test_ignores_unpublished_products( $status ) {
-		$notices = $this->stop_sender_at_settings();
-		$queue   = new AlgoliaAutoSendQueue();
+	#[DataProvider( 'status_changes' )]
+	public function test_status_change_queues_product( $new_status, $old_status, $post_type, $queued ) {
+		$queue = new AlgoliaAutoSendQueue();
 
-		$queue->queue_product( 7, $this->saved_product( $status ) );
-		$queue->send_pending();
+		$queue->queue_status_change(
+			$new_status,
+			$old_status,
+			(object) array(
+				'ID'        => 7,
+				'post_type' => $post_type,
+			)
+		);
 
-		self::assertFalse( has_action( 'shutdown' ) );
-		self::assertCount( 0, $notices );
+		self::assertSame( $queued ? 10 : false, has_action( 'shutdown', array( $queue, 'send_pending' ) ) );
 	}
 
 	/**
-	 * A call without a product object, such as from another plugin, sends nothing.
+	 * A product deleted permanently is queued for removal, also when only its ID is passed.
 	 *
 	 * @return void
 	 */
-	public function test_ignores_missing_product() {
-		$notices = $this->stop_sender_at_settings();
-		$queue   = new AlgoliaAutoSendQueue();
+	public function test_deleted_product_is_queued() {
+		$this->simulate_woocommerce_jobs( true );
+		Functions\when( 'get_post' )->justReturn(
+			(object) array(
+				'ID'        => 9,
+				'post_type' => 'product',
+			)
+		);
+		Functions\when( 'as_get_scheduled_actions' )->justReturn( array() );
+		$scheduled = $this->record_calls( 'as_schedule_single_action' );
+		$queue     = new AlgoliaAutoSendQueue();
 
-		$queue->queue_product( 7 );
+		$queue->queue_deleted_post(
+			7,
+			(object) array(
+				'ID'        => 7,
+				'post_type' => 'product',
+			)
+		);
+		$queue->queue_deleted_post( 9 );
 		$queue->send_pending();
 
-		self::assertCount( 0, $notices );
+		self::assertSame( array( array( 7, 9 ) ), $scheduled[0][2] );
 	}
 
 	/**
-	 * Without Action Scheduler, published products are sent once, together, on shutdown.
+	 * Without Action Scheduler, queued products are sent once, together, on shutdown.
 	 *
 	 * WooCommerce fires woocommerce_update_product twice for one admin save, so
 	 * product 7 is saved twice here and must still be sent only once.
@@ -120,7 +168,9 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 			)
 		);
 		$queries = $this->record_calls( 'wc_get_products', array() );
-		$queue   = new AlgoliaAutoSendQueue();
+		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
+		Functions\when( 'wp_reset_postdata' )->justReturn( null );
+		$queue = new AlgoliaAutoSendQueue();
 
 		$queue->queue_product( 7, $this->saved_product( 'publish' ) );
 		$queue->queue_product( '9', $this->saved_product( 'publish' ) );
@@ -138,13 +188,15 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 					array(
 						'status'   => 'publish',
 						'include'  => array( 7, 9 ),
+						'limit'    => -1,
 						'paginate' => false,
 					),
 				),
 			),
 			$queries->getArrayCopy()
 		);
-		// The immediate send is recorded like a scheduled one.
+		// The immediate send is recorded like a scheduled one. Neither product is published any more.
 		self::assertSame( '', $this->updated_options['_algolia_woo_indexer_last_auto_send']['error'] );
+		self::assertSame( 2, $this->updated_options['_algolia_woo_indexer_last_auto_send']['removed'] );
 	}
 }

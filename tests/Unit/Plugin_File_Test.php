@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaPluginLifecycle;
 use ArrayObject;
 use Algowoo\Tests\Support\Test_Case;
@@ -65,9 +65,13 @@ final class Plugin_File_Test extends Test_Case {
 		Functions\when( 'register_activation_hook' )->alias( $record_hooks( 'activation' ) );
 		Functions\when( 'register_deactivation_hook' )->alias( $record_hooks( 'deactivation' ) );
 
+		$textdomain = $this->capture_hook_callbacks( 'plugins_loaded' );
+
 		$this->load_plugin_file();
 
-		self::assertInstanceOf( Algolia_Woo_Indexer::class, $this->get_static_property( Algolia_Woo_Indexer::class, 'instance' ) );
+		// The plugin file builds the plugin once.
+		self::assertCount( 1, $textdomain );
+		self::assertInstanceOf( AlgoliaWooIndexer::class, $textdomain[0][0] );
 		$lifecycle = $registered['activation'][1][0];
 		self::assertInstanceOf( AlgoliaPluginLifecycle::class, $lifecycle );
 		self::assertSame( array( $plugin_file, array( $lifecycle, 'activate' ) ), $registered['activation'] );

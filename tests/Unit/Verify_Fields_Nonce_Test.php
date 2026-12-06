@@ -1,13 +1,13 @@
 <?php
 /**
- * Tests for Algolia_Verify_Nonces::verify_fields_nonce().
+ * Tests for ( new AlgoliaNonces() )->verify_fields_nonce().
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Verify_Nonces;
+use Algowoo\AlgoliaNonces;
 use Algowoo\Tests\Support\Indexer_Test_Case;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -15,13 +15,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Covers the Indexed Fields form verification.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Verify_Nonces::class )]
+#[CoversClass( AlgoliaNonces::class )]
 final class Verify_Fields_Nonce_Test extends Indexer_Test_Case {
 
 	const FIELD  = 'algolia_woo_indexer_fields_nonce_name';
@@ -54,7 +49,7 @@ final class Verify_Fields_Nonce_Test extends Indexer_Test_Case {
 		$checks = $this->record_calls( 'current_user_can', true );
 		$nonces = $this->record_calls( 'wp_verify_nonce', 1 );
 
-		self::assertFalse( Algolia_Verify_Nonces::verify_fields_nonce() );
+		self::assertFalse( ( new AlgoliaNonces() )->verify_fields_nonce() );
 		self::assertCount( 0, $checks );
 		self::assertCount( 0, $nonces );
 	}
@@ -69,7 +64,7 @@ final class Verify_Fields_Nonce_Test extends Indexer_Test_Case {
 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
 		Functions\expect( 'wp_verify_nonce' )->never();
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_fields_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_fields_nonce' ) );
 	}
 
 	/**
@@ -82,7 +77,7 @@ final class Verify_Fields_Nonce_Test extends Indexer_Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::ACTION )->andReturn( false );
 
-		$this->assert_dies_with_403( array( Algolia_Verify_Nonces::class, 'verify_fields_nonce' ) );
+		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_fields_nonce' ) );
 	}
 
 	/**
@@ -95,6 +90,6 @@ final class Verify_Fields_Nonce_Test extends Indexer_Test_Case {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc123', self::ACTION )->andReturn( 1 );
 
-		self::assertTrue( Algolia_Verify_Nonces::verify_fields_nonce() );
+		self::assertTrue( ( new AlgoliaNonces() )->verify_fields_nonce() );
 	}
 }

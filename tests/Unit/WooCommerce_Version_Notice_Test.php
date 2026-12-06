@@ -7,20 +7,15 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Check_Requirements;
+use Algowoo\AlgoliaRequirements;
 use Algowoo\Tests\Support\Requirements_Test_Case;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Covers check_woocommerce_version(), which runs on admin_init.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Check_Requirements::class )]
+#[CoversClass( AlgoliaRequirements::class )]
 final class WooCommerce_Version_Notice_Test extends Requirements_Test_Case {
 
 	/**
@@ -45,7 +40,7 @@ final class WooCommerce_Version_Notice_Test extends Requirements_Test_Case {
 		$this->simulate_woocommerce( null );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_woocommerce_version();
+		( new AlgoliaRequirements() )->check_woocommerce_version();
 
 		self::assertCount( 0, $notices );
 	}
@@ -79,7 +74,7 @@ final class WooCommerce_Version_Notice_Test extends Requirements_Test_Case {
 		$this->simulate_woocommerce( $version );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_woocommerce_version();
+		( new AlgoliaRequirements() )->check_woocommerce_version();
 
 		$rendered = $this->render_notices( $notices );
 		if ( null === $expected ) {
@@ -99,7 +94,7 @@ final class WooCommerce_Version_Notice_Test extends Requirements_Test_Case {
 		$this->simulate_woocommerce( '11.1.4' );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		Algolia_Check_Requirements::check_woocommerce_version();
+		( new AlgoliaRequirements() )->check_woocommerce_version();
 
 		self::assertSame(
 			array( '<div class="notice notice-warning"><p>Algolia Woo Indexer requires WooCommerce 11.2.1 or newer, but this site runs WooCommerce 11.1.4. It may keep working, but it is not tested on this version. Update WooCommerce on the Plugins screen.</p></div>' ),

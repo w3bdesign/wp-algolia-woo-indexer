@@ -1,18 +1,19 @@
 <?php
 /**
- * Tests for the indexed field selection applied by Algolia_Send_Products.
+ * Tests for the indexed field selection applied by AlgoliaProductSender.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Send_Products;
+use Algowoo\AlgoliaProductSender;
+use Algowoo\AlgoliaRecordBuilder;
+use Algowoo\Tests\Support\Builds_Products;
 use Algowoo\Tests\Support\Fakes_Algolia_Http;
 use Algowoo\Tests\Support\Test_Case;
 use ArrayObject;
 use Brain\Monkey\Functions;
-use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -20,15 +21,12 @@ use PHPUnit\Framework\Attributes\CoversClass;
  *
  * Requests to Algolia are faked with Fakes_Algolia_Http, which records the
  * posted records.
- *
- * PHPMD suppression: the plugin's API is static, so it has to be called
- * statically until the production code is refactored.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Send_Products::class )]
+#[CoversClass( AlgoliaProductSender::class )]
+#[CoversClass( AlgoliaRecordBuilder::class )]
 final class Send_Products_Fields_Test extends Test_Case {
 
+	use Builds_Products;
 	use Fakes_Algolia_Http;
 
 	/**
@@ -61,6 +59,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->requests = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
 
 		Functions\when( 'wp_reset_postdata' )->justReturn( null );
+		$this->stub_product_terms();
 	}
 
 	/**
@@ -85,73 +84,18 @@ final class Send_Products_Fields_Test extends Test_Case {
 	}
 
 	/**
-	 * Build a mock simple WooCommerce product.
+	 * The record a simple product gets when every field is sent, as Algolia receives it.
 	 *
-	 * @param int               $product_id Product ID.
-	 * @param array<int, mixed> $attributes Objects returned by get_attributes().
-	 * @return MockInterface
-	 */
-	private function product( $product_id, array $attributes = array() ) {
-		$product = mock();
-		$product->shouldReceive( 'is_type' )->andReturnUsing(
-			static function ( $checked_type ) {
-				return 'simple' === $checked_type;
-			}
-		);
-		$product->shouldReceive( 'get_sale_price' )->andReturn( '8' );
-		$product->shouldReceive( 'get_regular_price' )->andReturn( '10' );
-		$product->shouldReceive( 'get_image' )->andReturn( '<img src="https://shop.test/a.jpg" />' );
-		$product->shouldReceive( 'get_id' )->andReturn( $product_id );
-		$product->shouldReceive( 'get_name' )->andReturn( 'Product ' . $product_id );
-		$product->shouldReceive( 'get_short_description' )->andReturn( 'Short ' . $product_id );
-		$product->shouldReceive( 'is_on_sale' )->andReturn( false );
-		$product->shouldReceive( 'get_attributes' )->andReturn( $attributes );
-
-		return $product;
-	}
-
-	/**
-	 * Build a mock product attribute, global when its name starts with 'pa_'.
-	 *
-	 * @param string $name Attribute name, a taxonomy such as 'pa_color' for global ones.
-	 * @return MockInterface
-	 */
-	private function attribute( $name ) {
-		$attribute = mock();
-		$attribute->shouldReceive( 'get_name' )->andReturn( $name );
-		$attribute->shouldReceive( 'is_taxonomy' )->andReturn( str_starts_with( $name, 'pa_' ) );
-		$names = array(
-			'pa_color' => array( 'Blue', 'Red' ),
-			'pa_size'  => array( 'S', 'M' ),
-		);
-		$attribute->shouldReceive( 'get_terms' )->andReturn(
-			array_map(
-				static function ( $term_name ) {
-					return (object) array( 'name' => $term_name );
-				},
-				$names[ $name ] ?? array()
-			)
-		);
-
-		return $attribute;
-	}
-
-	/**
-	 * The record a product built by product() gets when every field is sent.
+	 * JSON has a single number type, so the price 8.0 arrives as 8.
 	 *
 	 * @param int $product_id Product ID.
 	 * @return array<string, mixed>
 	 */
-	private static function full_record( $product_id ) {
-		return array(
-			'objectID'          => $product_id,
-			'product_name'      => 'Product ' . $product_id,
-			'product_image'     => 'https://shop.test/a.jpg',
-			'short_description' => 'Short ' . $product_id,
-			'regular_price'     => '10',
-			'sale_price'        => '8',
-			'on_sale'           => false,
-		);
+	private static function sent_record( $product_id ) {
+		$record          = self::full_record( $product_id );
+		$record['price'] = 8;
+
+		return $record;
 	}
 
 	/**
@@ -163,9 +107,9 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( false );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 5 ) ) );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
-		self::assertSame( array( array( self::full_record( 5 ) ) ), self::posted_records( $this->requests ) );
+		self::assertSame( array( array( self::sent_record( 5 ) ) ), self::posted_records( $this->requests ) );
 	}
 
 	/**
@@ -177,9 +121,9 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( array( 'short_description', 'attribute:pa_size' ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 5 ) ) );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
-		$expected = self::full_record( 5 );
+		$expected = self::sent_record( 5 );
 		unset( $expected['short_description'] );
 		self::assertSame( array( array( $expected ) ), self::posted_records( $this->requests ) );
 	}
@@ -193,6 +137,7 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( false );
 		$product = $this->product(
 			7,
+			'simple',
 			array(
 				$this->attribute( 'pa_color' ),
 				$this->attribute( 'pa_size' ),
@@ -201,9 +146,9 @@ final class Send_Products_Fields_Test extends Test_Case {
 		);
 		Functions\when( 'wc_get_products' )->justReturn( array( $product ) );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
-		$expected               = self::full_record( 7 );
+		$expected               = self::sent_record( 7 );
 		$expected['attributes'] = array(
 			'color' => array( 'Blue', 'Red' ),
 			'size'  => array( 'S', 'M' ),
@@ -218,10 +163,10 @@ final class Send_Products_Fields_Test extends Test_Case {
 	 */
 	public function test_excluded_attribute_is_not_sent() {
 		$this->stub_settings( array( 'attribute:pa_size' ) );
-		$product = $this->product( 7, array( $this->attribute( 'pa_color' ), $this->attribute( 'pa_size' ) ) );
+		$product = $this->product( 7, 'simple', array( $this->attribute( 'pa_color' ), $this->attribute( 'pa_size' ) ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $product ) );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		self::assertSame( array( 'color' => array( 'Blue', 'Red' ) ), self::posted_records( $this->requests )[0][0]['attributes'] );
 	}
@@ -235,26 +180,10 @@ final class Send_Products_Fields_Test extends Test_Case {
 		$this->stub_settings( array( 'on_sale' ) );
 		Functions\when( 'wc_get_products' )->justReturn( array( $this->product( 1 ), $this->product( 2 ) ) );
 
-		Algolia_Send_Products::send_products_to_algolia();
+		( new AlgoliaProductSender() )->send_page( 1, 200 );
 
 		self::assertSame( array( self::EXCLUDED_OPTION ), array_values( array_intersect( $this->option_reads, array( self::EXCLUDED_OPTION ) ) ) );
 		self::assertCount( 2, self::posted_records( $this->requests )[0] );
 		self::assertArrayNotHasKey( 'on_sale', self::posted_records( $this->requests )[0][1] );
-	}
-
-	/**
-	 * A single-product send that finds nothing, such as from automatic indexing, stays quiet.
-	 *
-	 * @return void
-	 */
-	public function test_missing_single_product_is_quiet() {
-		$this->stub_settings( false );
-		Functions\when( 'wc_get_products' )->justReturn( array() );
-		$notices = $this->capture_hook_callbacks( 'admin_notices' );
-
-		Algolia_Send_Products::send_products_to_algolia( 42 );
-
-		self::assertCount( 0, $notices );
-		self::assertSame( array(), self::posted_records( $this->requests ) );
 	}
 }

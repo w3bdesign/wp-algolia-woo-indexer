@@ -44,7 +44,12 @@
     "test:coverage": "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text --coverage-clover=build/coverage/clover.xml",
     "phpcs": "phpcs .",
     "phpcbf": "phpcbf .",
-    "phpmd": "phpmd analyze classes tests algolia-woo-indexer.php uninstall.php --ruleset phpmd.xml --no-progress",
-    "phpstan": "phpstan analyse --no-progress --memory-limit=1G"
+    "phpmd": "status=0; for file in classes/*.php algolia-woo-indexer.php uninstall.php bin/*.php bin/sonar/*.php $(find tests -name '*.php' -not -path '*/fixtures/*' | sort); do [ -e \"$file\" ] || continue; php -d error_reporting=24567 vendor/bin/phpmd analyze \"$file\" --ruleset phpmd.xml --no-progress || status=1; done; exit $status",
+    "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+    "sonar": "@php bin/sonar-check.php classes tests algolia-woo-indexer.php uninstall.php bin"
+  },
+  "scripts-descriptions": {
+    "phpmd": "Run PHPMD on each file separately, as Codacy does. Notices and deprecations from pdepend are hidden.",
+    "sonar": "Check the SonarCloud rules that have fired on this project (S1142, S1192, S1848) before pushing."
   }
 }

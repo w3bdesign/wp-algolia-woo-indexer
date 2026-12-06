@@ -8,7 +8,7 @@
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
  * Requires Plugins: woocommerce
- * Version:         1.1.3
+ * Version:         1.1.4
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *
@@ -79,6 +79,11 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-field-selectio
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-filter.php';
 
 /**
+ * Class building the Algolia record for a product.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-builder.php';
+
+/**
  * Class for rendering the Indexed Fields admin page.
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-indexed-fields-page.php';
@@ -94,16 +99,21 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-admin-screens.
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-settings-page.php';
 
 /**
- * Class that queues saved products and sends them to Algolia on shutdown.
+ * Class that queues changed products and brings them up to date in Algolia on shutdown.
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-auto-send-queue.php';
+
+/**
+ * Class that sends every published product in background jobs, one page at a time.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-full-send.php';
 
 /**
  * Class for plugin activation and deactivation.
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-plugin-lifecycle.php';
 
-\Algowoo\Algolia_Woo_Indexer::get_instance();
+( new \Algowoo\AlgoliaWooIndexer() )->register();
 
 $algowoo_lifecycle = new \Algowoo\AlgoliaPluginLifecycle();
 register_activation_hook( __FILE__, array( $algowoo_lifecycle, 'activate' ) );

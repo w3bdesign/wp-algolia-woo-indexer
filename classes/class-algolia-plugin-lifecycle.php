@@ -62,11 +62,17 @@ final class AlgoliaPluginLifecycle {
 	}
 
 	/**
-	 * Delete the legacy notice transient. Options are kept until the plugin is uninstalled.
+	 * Cancel the plugin's pending jobs and delete the legacy notice transient.
+	 *
+	 * Without the plugin nothing handles the jobs, so Action Scheduler would mark
+	 * them as failed. Options are kept until the plugin is uninstalled.
 	 *
 	 * @return void
 	 */
 	public function deactivate() {
+		if ( function_exists( 'as_unschedule_all_actions' ) ) {
+			as_unschedule_all_actions( '', array(), AlgoliaAutoSendQueue::GROUP );
+		}
 		delete_transient( self::LEGACY_TRANSIENT );
 	}
 }

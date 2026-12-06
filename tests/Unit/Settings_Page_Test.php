@@ -247,13 +247,14 @@ final class Settings_Page_Test extends Indexer_Test_Case {
 	public function test_shows_last_automatic_send() {
 		$output = $this->render_with_last_send(
 			array(
-				'time'  => time() - 300,
-				'sent'  => 3,
-				'error' => '',
+				'time'    => time() - 300,
+				'sent'    => 3,
+				'removed' => 1,
+				'error'   => '',
 			)
 		);
 
-		self::assertStringContainsString( '<p class="description">Last automatic send: 3 products, 5 mins ago.</p>', $output );
+		self::assertStringContainsString( '<p class="description">Last automatic send: 3 products updated, 1 removed, 5 mins ago.</p>', $output );
 		self::assertGreaterThan( strpos( $output, '<h2>Product indexing</h2>' ), strpos( $output, 'Last automatic send' ) );
 		self::assertStringNotContainsString( 'The last automatic send failed', $output );
 	}

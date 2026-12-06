@@ -13,12 +13,29 @@ use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
 
 /**
  * Sets up Brain Monkey, common WordPress stubs and isolation between tests.
  */
 abstract class Test_Case extends TestCase {
+
+	/**
+	 * Every core field key, in the order the Indexed Fields page lists them.
+	 */
+	const CORE_FIELD_KEYS = array(
+		'product_name',
+		'product_image',
+		'short_description',
+		'permalink',
+		'sku',
+		'regular_price',
+		'sale_price',
+		'on_sale',
+		'price',
+		'categories',
+		'tags',
+		'stock_status',
+	);
 
 	use MockeryPHPUnitIntegration;
 	use Overrides_Built_Ins;
@@ -38,10 +55,12 @@ abstract class Test_Case extends TestCase {
 		'class-algolia-field-catalog.php',
 		'class-algolia-field-selection.php',
 		'class-algolia-record-filter.php',
+		'class-algolia-record-builder.php',
 		'class-algolia-indexed-fields-page.php',
 		'class-algolia-admin-screens.php',
 		'class-algolia-settings-page.php',
 		'class-algolia-auto-send-queue.php',
+		'class-algolia-full-send.php',
 		'class-algolia-plugin-lifecycle.php',
 	);
 
@@ -136,58 +155,12 @@ abstract class Test_Case extends TestCase {
 	 */
 	protected function tearDown(): void {
 		$this->reset_built_ins();
-		$this->reset_plugin_statics();
 
 		global $wp_version;
 		$wp_version = $this->original_wp_version; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the value saved in setUp().
 
 		Monkey\tearDown();
 		parent::tearDown();
-	}
-
-	/**
-	 * Reset the private static properties the plugin classes keep between calls.
-	 *
-	 * @return void
-	 */
-	private function reset_plugin_statics() {
-		$statics = array(
-			'Algowoo\Algolia_Woo_Indexer' => array(
-				'instance' => null,
-			),
-		);
-
-		foreach ( $statics as $class_name => $properties ) {
-			if ( ! class_exists( $class_name, false ) ) {
-				continue;
-			}
-			foreach ( $properties as $property => $value ) {
-				$this->set_static_property( $class_name, $property, $value );
-			}
-		}
-	}
-
-	/**
-	 * Set a private static property.
-	 *
-	 * @param string $class_name Class holding the property.
-	 * @param string $property   Property name.
-	 * @param mixed  $value      New value.
-	 * @return void
-	 */
-	protected function set_static_property( $class_name, $property, $value ) {
-		( new ReflectionProperty( $class_name, $property ) )->setValue( null, $value );
-	}
-
-	/**
-	 * Read a private static property.
-	 *
-	 * @param string $class_name Class holding the property.
-	 * @param string $property   Property name.
-	 * @return mixed
-	 */
-	protected function get_static_property( $class_name, $property ) {
-		return ( new ReflectionProperty( $class_name, $property ) )->getValue();
 	}
 
 	/**

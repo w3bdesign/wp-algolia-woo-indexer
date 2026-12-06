@@ -7,7 +7,7 @@
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaConnectionStatus;
 use Algowoo\AlgoliaPluginLifecycle;
 use Algowoo\AlgoliaSettingsPage;
@@ -18,28 +18,24 @@ use ReflectionProperty;
 
 /**
  * Covers construction, the singleton, activation and deactivation.
- *
- * PHPMD suppression: the singleton accessor is static, so it has to be called
- * statically.
- *
- * @SuppressWarnings("PHPMD.StaticAccess")
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaPluginLifecycle::class )]
 final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 
 	/**
-	 * The singleton is created once and runs init().
+	 * Building the plugin hooks nothing; register() hooks that instance.
 	 *
 	 * @return void
 	 */
-	public function test_get_instance_is_singleton() {
-		$first  = Algolia_Woo_Indexer::get_instance();
-		$second = Algolia_Woo_Indexer::get_instance();
+	public function test_register_hooks_the_instance() {
+		$plugin = new AlgoliaWooIndexer();
 
-		self::assertInstanceOf( Algolia_Woo_Indexer::class, $first );
-		self::assertSame( $first, $second );
-		self::assertNotFalse( has_action( 'plugins_loaded', array( $first, 'load_textdomain' ) ) );
+		self::assertFalse( has_action( 'plugins_loaded' ) );
+
+		$plugin->register();
+
+		self::assertNotFalse( has_action( 'plugins_loaded', array( $plugin, 'load_textdomain' ) ) );
 	}
 
 	/**
@@ -48,8 +44,8 @@ final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 	 * @return void
 	 */
 	public function test_constructor_creates_status() {
-		$indexer       = new Algolia_Woo_Indexer();
-		$settings_page = ( new ReflectionProperty( Algolia_Woo_Indexer::class, 'settings_page' ) )->getValue( $indexer );
+		$indexer       = new AlgoliaWooIndexer();
+		$settings_page = ( new ReflectionProperty( AlgoliaWooIndexer::class, 'settings_page' ) )->getValue( $indexer );
 
 		self::assertInstanceOf(
 			AlgoliaConnectionStatus::class,
@@ -110,11 +106,13 @@ final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Deactivation removes only the legacy notice transient.
+	 * Deactivation removes only the legacy notice transient, and cancels the plugin's pending jobs.
 	 *
 	 * @return void
 	 */
 	public function test_deactivation_deletes_transient() {
+		$this->simulate_woocommerce_jobs( true );
+		Functions\expect( 'as_unschedule_all_actions' )->once()->with( '', array(), 'algolia-woo-indexer' );
 		$transients = $this->record_calls( 'delete_transient' );
 		$options    = $this->record_calls( 'delete_option' );
 

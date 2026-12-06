@@ -7,8 +7,8 @@
 
 namespace Algowoo\Tests\Support;
 
-use Algowoo\Algolia_Check_Requirements;
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaRequirements;
+use Algowoo\AlgoliaWooIndexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -137,12 +137,15 @@ abstract class Indexer_Test_Case extends Test_Case {
 	}
 
 	/**
-	 * Load the plugin's main class, which registers its hooks, as WordPress does on plugin load.
+	 * Build the plugin's main class and register its hooks, as the plugin file does.
 	 *
-	 * @return Algolia_Woo_Indexer
+	 * @return AlgoliaWooIndexer
 	 */
 	protected function boot_plugin() {
-		return new Algolia_Woo_Indexer();
+		$plugin = new AlgoliaWooIndexer();
+		$plugin->register();
+
+		return $plugin;
 	}
 
 	/**
@@ -164,14 +167,14 @@ abstract class Indexer_Test_Case extends Test_Case {
 	 * Brain Monkey defines stubbed functions for the rest of the process, so
 	 * every test that reaches the checks sets the answer explicitly.
 	 *
-	 * @param bool $available Whether as_enqueue_async_action() and wc_get_logger() exist.
+	 * @param bool $available Whether the Action Scheduler functions and wc_get_logger() exist.
 	 * @return void
 	 */
 	protected function simulate_woocommerce_jobs( $available ) {
 		$this->override_built_in(
 			'function_exists',
 			static function ( $name ) use ( $available ) {
-				if ( in_array( $name, array( 'as_enqueue_async_action', 'wc_get_logger' ), true ) ) {
+				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_schedule_single_action', 'as_get_scheduled_actions', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
 					return $available;
 				}
 				return \function_exists( $name );
@@ -182,13 +185,14 @@ abstract class Indexer_Test_Case extends Test_Case {
 	/**
 	 * Record every automatic-indexing registration: hook name, callback, priority and accepted arguments.
 	 *
-	 * Also records save_post, which must no longer be used for automatic indexing.
+	 * Covers the product saves, status changes and deletes, and save_post, which
+	 * must no longer be used for automatic indexing.
 	 *
 	 * @return ArrayObject One array( hook, ...add_action() arguments ) per registration.
 	 */
 	protected function record_auto_send_hooks() {
 		$hooks = new ArrayObject();
-		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product' ) as $hook ) {
+		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product', 'transition_post_status', 'before_delete_post' ) as $hook ) {
 			Actions\expectAdded( $hook )
 				->zeroOrMoreTimes()
 				->whenHappen(
@@ -211,7 +215,7 @@ abstract class Indexer_Test_Case extends Test_Case {
 	 */
 	protected function run_requirement_checks( ArrayObject $admin_init ) {
 		foreach ( $admin_init as $callback ) {
-			if ( is_array( $callback ) && Algolia_Check_Requirements::class === $callback[0] ) {
+			if ( is_array( $callback ) && $callback[0] instanceof AlgoliaRequirements ) {
 				$callback();
 			}
 		}

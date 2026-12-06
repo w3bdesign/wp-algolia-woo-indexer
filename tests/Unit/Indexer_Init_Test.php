@@ -1,14 +1,14 @@
 <?php
 /**
- * Tests for the hooks Algolia_Woo_Indexer registers when it is constructed.
+ * Tests for the hooks AlgoliaWooIndexer registers when it is constructed.
  *
  * @package algolia-woo-indexer
  */
 
 namespace Algowoo\Tests\Unit;
 
-use Algowoo\Algolia_Check_Requirements;
-use Algowoo\Algolia_Woo_Indexer;
+use Algowoo\AlgoliaRequirements;
+use Algowoo\AlgoliaWooIndexer;
 use Algowoo\AlgoliaAdminScreens;
 use Algowoo\AlgoliaAutoSendQueue;
 use Algowoo\AlgoliaFieldSelection;
@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * Covers hook registration, including the requirement checks hooked on admin_init.
  */
-#[CoversClass( Algolia_Woo_Indexer::class )]
+#[CoversClass( AlgoliaWooIndexer::class )]
 #[CoversClass( AlgoliaAutoSendQueue::class )]
 final class Indexer_Init_Test extends Indexer_Test_Case {
 
@@ -36,7 +36,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	public function test_front_end_only_loads_textdomain() {
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		$indexer = new Algolia_Woo_Indexer();
+		$indexer = $this->boot_plugin();
 
 		self::assertNotFalse( has_action( 'plugins_loaded', array( $indexer, 'load_textdomain' ) ) );
 		self::assertNotFalse( has_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) ) );
@@ -56,7 +56,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		Functions\when( 'is_admin' )->justReturn( true );
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		$indexer = new Algolia_Woo_Indexer();
+		$indexer = $this->boot_plugin();
 
 		self::assertNotFalse( has_action( 'admin_menu', array( $indexer, 'admin_menu' ) ) );
 		self::assertNotFalse( has_action( 'admin_enqueue_scripts', array( $indexer, 'enqueue_settings_styles' ) ) );
@@ -64,9 +64,9 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaSettingsPage(), 'save_settings' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( $indexer, 'maybe_send_products' ) ) );
 		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection() ), 'handle_submission' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_unmet_requirements' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_versions' ) ) );
-		self::assertNotFalse( has_action( 'admin_init', array( Algolia_Check_Requirements::class, 'check_woocommerce_version' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaRequirements(), 'check_unmet_requirements' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaRequirements(), 'check_versions' ) ) );
+		self::assertNotFalse( has_action( 'admin_init', array( new AlgoliaRequirements(), 'check_woocommerce_version' ) ) );
 		self::assertNotFalse( has_action( 'load-toplevel_page_algolia-woo-indexer-settings', array( new AlgoliaAdminScreens(), 'redirect_legacy_settings_page' ) ) );
 		self::assertNotFalse(
 			has_filter(
@@ -89,7 +89,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	}
 
 	/**
-	 * Automatic indexing hooks WooCommerce's product actions on every request type, never save_post.
+	 * Automatic indexing hooks product saves, status changes and deletes on every request type, never save_post.
 	 *
 	 * @param bool $is_admin Whether the request is an admin request.
 	 * @return void
@@ -102,10 +102,16 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 
 		$this->boot_plugin();
 
-		self::assertSame( array( 'woocommerce_new_product', 'woocommerce_update_product' ), array_column( $hooks->getArrayCopy(), 0 ) );
+		$expected = array(
+			'woocommerce_new_product'    => array( 'queue_product', 10, 2 ),
+			'woocommerce_update_product' => array( 'queue_product', 10, 2 ),
+			'transition_post_status'     => array( 'queue_status_change', 10, 3 ),
+			'before_delete_post'         => array( 'queue_deleted_post', 10, 2 ),
+		);
+		self::assertSame( array_keys( $expected ), array_column( $hooks->getArrayCopy(), 0 ) );
 		foreach ( $hooks as $hook ) {
 			self::assertInstanceOf( AlgoliaAutoSendQueue::class, $hook[1][0] );
-			self::assertSame( array( 'queue_product', 10, 2 ), array( $hook[1][1], $hook[2], $hook[3] ) );
+			self::assertSame( $expected[ $hook[0] ], array( $hook[1][1], $hook[2], $hook[3] ) );
 		}
 	}
 

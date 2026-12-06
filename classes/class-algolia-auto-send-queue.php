@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Queue saved products and send them to Algolia after the request.
+ * Queue changed products and bring them up to date in Algolia after the request.
  *
  * WooCommerce fires woocommerce_update_product more than once for one admin
  * save, so products are collected during the request and handed over once, in
@@ -41,20 +41,45 @@ final class AlgoliaAutoSendQueue {
 	const GROUP = 'algolia-woo-indexer';
 
 	/**
-	 * Published products saved during this request, keyed by ID, waiting to be
-	 * handed over on shutdown.
+	 * Seconds a send job waits before it runs, so that repeated changes to the
+	 * same products, such as stock dropping with every order, share one send.
+	 */
+	const DELAY = 30;
+
+	/**
+	 * Products changed during this request, keyed by ID, waiting to be handed
+	 * over on shutdown.
 	 *
 	 * @var array<int, true>
 	 */
 	private $pending_product_ids = array();
 
 	/**
-	 * Hook the send job, and the queue on the WooCommerce product actions when automatic indexing is on.
+	 * Sender that brings the queued products up to date in Algolia.
+	 *
+	 * @var AlgoliaProductSender
+	 */
+	private $sender;
+
+	/**
+	 * Create the queue.
+	 *
+	 * @param AlgoliaProductSender|null $sender Optional product sender.
+	 */
+	public function __construct( ?AlgoliaProductSender $sender = null ) {
+		$this->sender = $sender ?? new AlgoliaProductSender();
+	}
+
+	/**
+	 * Hook the send job, and the queue on product changes when automatic indexing is on.
 	 *
 	 * Called on every request type, not only in admin, so that products saved
 	 * through the REST API, WP-CLI, imports or code are also indexed. save_post
 	 * fires before WooCommerce saves the product type, prices and terms, and not
 	 * at all when only prices or stock change, so it is not used.
+	 *
+	 * Status changes and permanent deletes are hooked as well, because trashing,
+	 * restoring or deleting a product does not fire the WooCommerce save actions.
 	 *
 	 * The job is hooked even when automatic indexing is off, so jobs queued
 	 * before it was switched off still run instead of failing.
@@ -71,22 +96,77 @@ final class AlgoliaAutoSendQueue {
 		foreach ( self::HOOKS as $hook ) {
 			add_action( $hook, array( $this, 'queue_product' ), 10, 2 );
 		}
+		add_action( 'transition_post_status', array( $this, 'queue_status_change' ), 10, 3 );
+		add_action( 'before_delete_post', array( $this, 'queue_deleted_post' ), 10, 2 );
 	}
 
 	/**
-	 * Queue a published product to be sent after the request.
+	 * Queue a saved, published product to be brought up to date in Algolia after the request.
 	 *
-	 * Products that are not published are skipped.
+	 * Saves of products that are not published are skipped: a product that
+	 * stops being published is queued by queue_status_change() instead, so a
+	 * draft that was never published causes no send.
 	 *
 	 * @param int              $product_id ID of the product.
 	 * @param \WC_Product|null $product    Saved product.
 	 * @return void
 	 */
 	public function queue_product( $product_id, $product = null ) {
-		if ( ! is_callable( array( $product, 'get_status' ) ) || 'publish' !== $product->get_status() ) {
+		if ( is_callable( array( $product, 'get_status' ) ) && 'publish' === $product->get_status() ) {
+			$this->queue( $product_id );
+		}
+	}
+
+	/**
+	 * Queue a product that was published, or stopped being published.
+	 *
+	 * Covers trashing, restoring, unpublishing and making a product private.
+	 * Changes between two unpublished statuses, such as a draft being saved, do
+	 * not affect the index and are ignored.
+	 *
+	 * @param string   $new_status New post status.
+	 * @param string   $old_status Previous post status.
+	 * @param \WP_Post $post       The post.
+	 * @return void
+	 */
+	public function queue_status_change( $new_status, $old_status, $post ) {
+		if ( $new_status === $old_status || ! in_array( 'publish', array( $new_status, $old_status ), true ) ) {
 			return;
 		}
 
+		$this->queue_if_product( $post );
+	}
+
+	/**
+	 * Queue a product that is about to be deleted permanently, so it is removed from the index.
+	 *
+	 * @param int           $post_id ID of the post.
+	 * @param \WP_Post|null $post    The post.
+	 * @return void
+	 */
+	public function queue_deleted_post( $post_id, $post = null ) {
+		$this->queue_if_product( $post ?? get_post( $post_id ) );
+	}
+
+	/**
+	 * Queue a post when it is a product.
+	 *
+	 * @param \WP_Post|object|null $post Post to check.
+	 * @return void
+	 */
+	private function queue_if_product( $post ) {
+		if ( isset( $post->post_type, $post->ID ) && 'product' === $post->post_type ) {
+			$this->queue( $post->ID );
+		}
+	}
+
+	/**
+	 * Add a product ID to the queue, hooking the hand-over on shutdown the first time.
+	 *
+	 * @param int|string $product_id ID of the product.
+	 * @return void
+	 */
+	private function queue( $product_id ) {
 		if ( array() === $this->pending_product_ids ) {
 			add_action( 'shutdown', array( $this, 'send_pending' ) );
 		}
@@ -95,6 +175,11 @@ final class AlgoliaAutoSendQueue {
 
 	/**
 	 * Hand every product queued during this request to one send job.
+	 *
+	 * The job runs after a short delay, and no second job is queued while one
+	 * for the same products is still waiting. Front-end requests reach this
+	 * too, because an order changes the stock of its products, so a burst of
+	 * orders for a product becomes one send instead of one per order.
 	 *
 	 * Without Action Scheduler, which ships with WooCommerce, the products are
 	 * sent straight away instead.
@@ -109,36 +194,57 @@ final class AlgoliaAutoSendQueue {
 			return;
 		}
 
-		if ( function_exists( 'as_enqueue_async_action' ) ) {
-			as_enqueue_async_action( self::ACTION, array( $product_ids ), self::GROUP );
+		if ( ! function_exists( 'as_schedule_single_action' ) || ! function_exists( 'as_get_scheduled_actions' ) ) {
+			$this->send_now( $product_ids );
 			return;
 		}
 
-		$this->send_now( $product_ids );
+		sort( $product_ids );
+		$job_arguments = array( $product_ids );
+
+		/**
+		 * A job for the same products that has not started yet reads them when it
+		 * runs, so it already covers this change. Only waiting jobs count: one
+		 * that is running may have read the products before this change.
+		 */
+		$waiting = as_get_scheduled_actions(
+			array(
+				'hook'     => self::ACTION,
+				'args'     => $job_arguments,
+				'group'    => self::GROUP,
+				'status'   => 'pending',
+				'per_page' => 1,
+			),
+			'ids'
+		);
+
+		if ( array() === $waiting ) {
+			as_schedule_single_action( time() + self::DELAY, self::ACTION, $job_arguments, self::GROUP );
+		}
 	}
 
 	/**
 	 * Send products to Algolia and record the result. The Action Scheduler job callback.
 	 *
-	 * The sender only fetches products that are still published, so a product
-	 * unpublished in the meantime is left out. Failures also go to the
-	 * WooCommerce log. The sender is static, so it has to be reached statically.
-	 *
-	 * @SuppressWarnings("PHPMD.StaticAccess")
+	 * The sender saves the products that are still published when the job runs
+	 * and removes the others from the index. Failures also go to the
+	 * WooCommerce log.
 	 *
 	 * @param int[] $product_ids IDs of the products to send.
 	 * @return void
 	 */
 	public function send_now( $product_ids ) {
-		$result = Algolia_Send_Products::send_products_to_algolia( array_map( 'intval', (array) $product_ids ) );
+		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
 		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
 
 		update_option(
 			ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND,
 			array(
-				'time'  => time(),
-				'sent'  => is_int( $result ) ? $result : 0,
-				'error' => $error,
+				'time'        => time(),
+				'sent'        => is_array( $result ) ? $result['sent'] : 0,
+				'removed'     => is_array( $result ) ? $result['removed'] : 0,
+				'not_removed' => is_array( $result ) ? $result['not_removed'] : 0,
+				'error'       => $error,
 			),
 			false
 		);

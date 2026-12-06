@@ -112,7 +112,7 @@ final class Indexed_Fields_Attributes_Test extends Indexed_Fields_Test_Case {
 			$groups['attributes']['fields'][0]
 		);
 		self::assertSame( 'attribute:pa_size', $groups['attributes']['fields'][1]['key'] );
-		self::assertSame( 'attribute:pa_size', $fields->get_all_keys()[7] );
+		self::assertSame( 'attribute:pa_size', $fields->get_all_keys()[13] );
 	}
 
 	/**
@@ -214,7 +214,7 @@ final class Indexed_Fields_Attributes_Test extends Indexed_Fields_Test_Case {
 	 * @return void
 	 */
 	public function test_unchecked_attribute_is_excluded() {
-		$posted = array( 'product_name', 'product_image', 'short_description', 'regular_price', 'sale_price', 'on_sale', 'attribute:pa_size' );
+		$posted = array_merge( self::CORE_FIELD_KEYS, array( 'attribute:pa_size' ) );
 
 		self::assertSame( array( 'attribute:pa_color' ), ( new AlgoliaFieldSelection() )->sanitize_submission( $posted ) );
 	}
