@@ -187,13 +187,13 @@ neither are password-protected products.
 
 ```php
 add_filter(
-	'algowoo_product_record',
-	function ( $record, $product ) {
-		$record['brand'] = $product->get_attribute( 'brand' );
-		return $record;
-	},
-	10,
-	2
+    'algowoo_product_record',
+    function ( $record, $product ) {
+        $record['brand'] = $product->get_attribute( 'brand' );
+        return $record;
+    },
+    10,
+    2
 );
 ```
 

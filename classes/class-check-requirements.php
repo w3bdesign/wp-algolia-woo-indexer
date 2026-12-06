@@ -72,7 +72,7 @@ final class AlgoliaRequirements {
 	 * Queue the WooCommerce version notice.
 	 *
 	 * Runs on admin_init, after WooCommerce has loaded. When WooCommerce is
-	 * not active there is nothing to check; init() already warns about that.
+	 * not active there is nothing to check; the main class already warns about that.
 	 *
 	 * @return void
 	 */

@@ -217,11 +217,9 @@ final class AlgoliaProductSender {
 			return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
 		}
 
-		if ( ! $this->is_acknowledged( $responses ) ) {
-			return new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
-		}
-
-		return null;
+		return $this->is_acknowledged( $responses )
+			? null
+			: new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
 	}
 
 	/**

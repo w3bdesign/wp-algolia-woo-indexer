@@ -36,7 +36,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 	public function test_front_end_only_loads_textdomain() {
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		$indexer = new AlgoliaWooIndexer();
+		$indexer = $this->boot_plugin();
 
 		self::assertNotFalse( has_action( 'plugins_loaded', array( $indexer, 'load_textdomain' ) ) );
 		self::assertNotFalse( has_action( 'init', array( new AlgoliaFieldSelection(), 'register_setting' ) ) );
@@ -56,7 +56,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		Functions\when( 'is_admin' )->justReturn( true );
 		Actions\expectAdded( 'admin_notices' )->never();
 
-		$indexer = new AlgoliaWooIndexer();
+		$indexer = $this->boot_plugin();
 
 		self::assertNotFalse( has_action( 'admin_menu', array( $indexer, 'admin_menu' ) ) );
 		self::assertNotFalse( has_action( 'admin_enqueue_scripts', array( $indexer, 'enqueue_settings_styles' ) ) );

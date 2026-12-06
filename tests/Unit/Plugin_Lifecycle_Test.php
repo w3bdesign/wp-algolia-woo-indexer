@@ -24,12 +24,16 @@ use ReflectionProperty;
 final class Plugin_Lifecycle_Test extends Indexer_Test_Case {
 
 	/**
-	 * Building the plugin registers its hooks on that instance.
+	 * Building the plugin hooks nothing; register() hooks that instance.
 	 *
 	 * @return void
 	 */
-	public function test_constructor_registers_hooks() {
+	public function test_register_hooks_the_instance() {
 		$plugin = new AlgoliaWooIndexer();
+
+		self::assertFalse( has_action( 'plugins_loaded' ) );
+
+		$plugin->register();
 
 		self::assertNotFalse( has_action( 'plugins_loaded', array( $plugin, 'load_textdomain' ) ) );
 	}

@@ -113,7 +113,7 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-full-send.php'
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-plugin-lifecycle.php';
 
-new \Algowoo\AlgoliaWooIndexer();
+( new \Algowoo\AlgoliaWooIndexer() )->register();
 
 $algowoo_lifecycle = new \Algowoo\AlgoliaPluginLifecycle();
 register_activation_hook( __FILE__, array( $algowoo_lifecycle, 'activate' ) );

@@ -137,12 +137,15 @@ abstract class Indexer_Test_Case extends Test_Case {
 	}
 
 	/**
-	 * Load the plugin's main class, which registers its hooks, as WordPress does on plugin load.
+	 * Build the plugin's main class and register its hooks, as the plugin file does.
 	 *
 	 * @return AlgoliaWooIndexer
 	 */
 	protected function boot_plugin() {
-		return new AlgoliaWooIndexer();
+		$plugin = new AlgoliaWooIndexer();
+		$plugin->register();
+
+		return $plugin;
 	}
 
 	/**

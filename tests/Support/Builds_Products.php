@@ -49,19 +49,21 @@ trait Builds_Products {
 				return $checked_type === $type;
 			}
 		);
+		// Variation 102 costs the same on every price list, and more than variation 101.
+		$dearer_price = '20.00';
 		$product->shouldReceive( 'get_variation_prices' )->with( true )->andReturn(
 			array(
 				'price'         => array(
 					101 => '4.00',
-					102 => '20.00',
+					102 => $dearer_price,
 				),
 				'regular_price' => array(
 					101 => '12.00',
-					102 => '20.00',
+					102 => $dearer_price,
 				),
 				'sale_price'    => array(
 					101 => '4.00',
-					102 => '20.00',
+					102 => $dearer_price,
 				),
 			)
 		);

@@ -4,7 +4,8 @@ The root `AGENTS.md` is the authority. This file only adds coding notes and
 must not contradict it.
 
 - The plugin file builds the main class once with
-  `new \Algowoo\AlgoliaWooIndexer()`. Do not build it anywhere else, and do
+  `( new \Algowoo\AlgoliaWooIndexer() )->register()`. Do not build it
+  anywhere else, and do
   not add a singleton or other static state
 - **There is no AJAX in this plugin.** Do not add `wp_send_json_error()`,
   `wp_ajax_*` hooks or an AJAX nonce helper. Writes are plain admin POSTs
@@ -20,7 +21,7 @@ must not contradict it.
 - Read `$_POST` via `filter_input()`, then `wp_unslash()`, then
   `sanitize_text_field()`. For the array-shaped settings fields, use
   `AlgoliaSettingsPage::get_posted_setting()`
-- Never echo markup from `admin_init`, from `init()` or at file scope. Use
+- Never echo markup from `admin_init`, from `register()` or at file scope. Use
   `AlgoliaRequirements::queue_admin_notice()`, which escapes the
   already-translated message for you
 - Read the connection settings through

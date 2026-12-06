@@ -45,7 +45,7 @@ repository.
   (PHP and WordPress) and `check_woocommerce_version()` (reads `WC()->version`
   and skips when `WC()` does not exist). Both, and `check_unmet_requirements()`,
   are hooked on `admin_init` by `AlgoliaWooIndexer::register_admin_hooks()`,
-  which `init()` calls only inside `is_admin()`: by then
+  which `register()` calls only inside `is_admin()`: by then
   `load_textdomain()` has run on `plugins_loaded`, so the notices are
   translatable, and WooCommerce has loaded. Do not move them back to plugin
   load. When a minimum is raised, decide whether its supported version should
@@ -90,7 +90,7 @@ repository.
 ## WordPress Plugin Architecture (Non-obvious patterns)
 
 - Two-phase init: `algolia-woo-indexer.php` `require_once`s every class
-  file, then builds the plugin once with `new \Algowoo\AlgoliaWooIndexer()`
+  file, then runs `( new \Algowoo\AlgoliaWooIndexer() )->register()` once
   and registers the activation/deactivation hooks on one
   `AlgoliaPluginLifecycle` instance (`activate()` / `deactivate()`). There is
   no singleton and no `get_instance()`. The main class is only a
@@ -98,7 +98,7 @@ repository.
   (`AlgoliaRequirements`, `AlgoliaNonces`, `AlgoliaAdminScreens`, one
   `AlgoliaProductSender`, `AlgoliaSettingsPage`, `AlgoliaIndexedFieldsPage`,
   `AlgoliaFullSend` and `AlgoliaAutoSendQueue`), hands each one the services
-  it needs, then calls the private `init()`. That registers the hooks that
+  it needs. The plugin file then calls `register()`, which adds the hooks that
   run on every request (text domain, the auto-send queue, the full-send page
   job, the excluded-fields setting), then calls `register_admin_hooks()`
   inside `is_admin()`. Hooks are registered on those instances, not on class
@@ -275,7 +275,8 @@ repository.
 - All `$_POST` reads go through `filter_input()`, then `wp_unslash()`, then
   `sanitize_text_field()`. `AlgoliaSettingsPage::get_posted_setting()` is the
   helper for the array-shaped settings fields
-- **Never echo markup from `admin_init`, from `init()` or at file scope.**
+- **Never echo markup from `admin_init`, from `register()` or at file
+  scope.**
   Queue it with `AlgoliaRequirements::queue_admin_notice( $message )` on the
   shared instance,
   or register your own `add_action( 'admin_notices', ... )` closure. The

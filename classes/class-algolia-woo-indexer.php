@@ -90,7 +90,7 @@ final class AlgoliaWooIndexer {
 	private $nonces;
 
 	/**
-	 * Build the plugin's services and register their hooks.
+	 * Build the plugin's services. Nothing is hooked until register() is called.
 	 *
 	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
 	 * @return void
@@ -104,15 +104,16 @@ final class AlgoliaWooIndexer {
 		$this->fields_page   = new AlgoliaIndexedFieldsPage( new AlgoliaFieldSelection(), $this->screens, $this->nonces );
 		$this->full_send     = new AlgoliaFullSend( $sender, $this->requirements );
 		$this->auto_send     = new AlgoliaAutoSendQueue( $sender );
-		$this->init();
 	}
 
 	/**
 	 * Register the hooks that run on every request, then the admin-only ones.
 	 *
+	 * Called once, by the plugin file.
+	 *
 	 * @return void
 	 */
-	private function init() {
+	public function register() {
 		add_action( 'plugins_loaded', array( $this, 'load_textdomain' ) );
 
 		/**
