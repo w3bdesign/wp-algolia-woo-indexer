@@ -170,7 +170,8 @@ Variations are not sent as separate records, and stock per combination is not
 tracked. Only global attributes are listed; custom attributes added to a
 single product are not sent.
 
-Products hidden from both the shop and search results are not indexed.
+Products hidden from both the shop and search results are not indexed, and
+neither are password-protected products.
 
 ## Developer filters
 
@@ -179,7 +180,8 @@ Products hidden from both the shop and search results are not indexed.
   Return an array; the `objectID` is always kept
 - `algowoo_should_index_product( bool $index, WC_Product $product )` decides
   whether a published product belongs in the index. It is `false` for hidden
-  products. A product that returns `false` is removed from the index
+  and password-protected products. A product that returns `false` is removed
+  from the index
 - `algowoo_full_send_page_size( int $per_page )` sets how many products each
   background job of `Send products to Algolia` sends. The default is 200
 

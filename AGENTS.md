@@ -210,13 +210,22 @@ repository.
   Do not "simplify" it back to an immediate send or to a sent-once flag,
   which would skip later saves in the same request
 - **The automatic send runs as an Action Scheduler job, not in the save
-  request.** `send_pending()` calls `as_enqueue_async_action()` once per
-  request, with the hook `algowoo_send_products`, the queued IDs as the only
+  request.** `send_pending()` calls `as_schedule_single_action()` at most
+  once per request, due `AlgoliaAutoSendQueue::DELAY` (30) seconds later,
+  with the hook `algowoo_send_products`, the sorted queued IDs as the only
   argument and the group `algolia-woo-indexer`
   (WooCommerce bundles Action Scheduler; the jobs show under Tools >
   Scheduled Actions), so a save never waits on Algolia (up to 4 hosts × 30 s).
-  Only when `as_enqueue_async_action()` does not exist does it call
-  `send_now()` directly. `register()` hooks `send_now()` on the job **even
+  Only when the Action Scheduler functions do not exist does it call
+  `send_now()` directly.
+  **It queues nothing while a job with the same IDs is still `pending`**
+  (`as_get_scheduled_actions()`), because that job reads the products when
+  it runs. An order saves its products when their stock drops, on the front
+  end and for anonymous visitors, so without the delay and this check every
+  order was one job and one Algolia write. Only `pending` counts: a running
+  job may have read the products before the change, so do not switch to
+  `as_has_scheduled_action()`, which also matches running jobs.
+  `register()` hooks `send_now()` on the job **even
   when auto-send is off**, so jobs queued before it was switched off run
   instead of failing. `send_now()` calls `AlgoliaProductSender::send_products()`
   and stores the result in the non-autoloaded option
@@ -420,8 +429,10 @@ repository.
   `algowoo_product_record` filter runs; `objectID` is always set back to the
   product ID
 - `should_index()` is false for products whose catalog visibility is
-  `hidden`, and can be changed with the `algowoo_should_index_product`
-  filter
+  `hidden` **and for password-protected products**, which are published but
+  whose description WooCommerce only shows after the password, while the
+  index is readable with the public Search API Key. It can be changed with
+  the `algowoo_should_index_product` filter
 - `attributes` is a nested object keyed by the attribute slug without
   `pa_`, with term names as values
   (`{ "color": [ "Blue", "Red" ] }`), usable as the facet

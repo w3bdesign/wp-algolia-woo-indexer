@@ -41,6 +41,12 @@ final class AlgoliaAutoSendQueue {
 	const GROUP = 'algolia-woo-indexer';
 
 	/**
+	 * Seconds a send job waits before it runs, so that repeated changes to the
+	 * same products, such as stock dropping with every order, share one send.
+	 */
+	const DELAY = 30;
+
+	/**
 	 * Products changed during this request, keyed by ID, waiting to be handed
 	 * over on shutdown.
 	 *
@@ -170,6 +176,11 @@ final class AlgoliaAutoSendQueue {
 	/**
 	 * Hand every product queued during this request to one send job.
 	 *
+	 * The job runs after a short delay, and no second job is queued while one
+	 * for the same products is still waiting. Front-end requests reach this
+	 * too, because an order changes the stock of its products, so a burst of
+	 * orders for a product becomes one send instead of one per order.
+	 *
 	 * Without Action Scheduler, which ships with WooCommerce, the products are
 	 * sent straight away instead.
 	 *
@@ -183,12 +194,33 @@ final class AlgoliaAutoSendQueue {
 			return;
 		}
 
-		if ( function_exists( 'as_enqueue_async_action' ) ) {
-			as_enqueue_async_action( self::ACTION, array( $product_ids ), self::GROUP );
+		if ( ! function_exists( 'as_schedule_single_action' ) || ! function_exists( 'as_get_scheduled_actions' ) ) {
+			$this->send_now( $product_ids );
 			return;
 		}
 
-		$this->send_now( $product_ids );
+		sort( $product_ids );
+		$job_arguments = array( $product_ids );
+
+		/**
+		 * A job for the same products that has not started yet reads them when it
+		 * runs, so it already covers this change. Only waiting jobs count: one
+		 * that is running may have read the products before this change.
+		 */
+		$waiting = as_get_scheduled_actions(
+			array(
+				'hook'     => self::ACTION,
+				'args'     => $job_arguments,
+				'group'    => self::GROUP,
+				'status'   => 'pending',
+				'per_page' => 1,
+			),
+			'ids'
+		);
+
+		if ( array() === $waiting ) {
+			as_schedule_single_action( time() + self::DELAY, self::ACTION, $job_arguments, self::GROUP );
+		}
 	}
 
 	/**

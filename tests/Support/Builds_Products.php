@@ -23,6 +23,13 @@ trait Builds_Products {
 	protected $image_id = 55;
 
 	/**
+	 * Password that product() reports. Empty means the product is not protected.
+	 *
+	 * @var string
+	 */
+	protected $post_password = '';
+
+	/**
 	 * Build a mock WooCommerce product.
 	 *
 	 * Products of type 'variable' are WC_Product_Variable mocks, whose cheapest
@@ -75,6 +82,11 @@ trait Builds_Products {
 		$product->shouldReceive( 'get_sku' )->andReturn( 'SKU-' . $product_id );
 		$product->shouldReceive( 'get_stock_status' )->andReturn( 'instock' );
 		$product->shouldReceive( 'get_catalog_visibility' )->andReturn( $visibility );
+		$product->shouldReceive( 'get_post_password' )->andReturnUsing(
+			function () {
+				return $this->post_password;
+			}
+		);
 
 		return $product;
 	}

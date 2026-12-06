@@ -166,6 +166,17 @@ final class Record_Builder_Test extends Test_Case {
 	}
 
 	/**
+	 * A password-protected product is published, but must not reach the publicly readable index.
+	 *
+	 * @return void
+	 */
+	public function test_protected_products_not_indexed() {
+		$this->post_password = 'wholesale';
+
+		self::assertFalse( $this->builder->should_index( $this->product( 1 ) ) );
+	}
+
+	/**
 	 * A product without an image gets the WooCommerce placeholder, and an image without a file gets null.
 	 *
 	 * @return void

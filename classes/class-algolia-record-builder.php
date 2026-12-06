@@ -40,7 +40,10 @@ final class AlgoliaRecordBuilder {
 	 * Whether a published product belongs in the index.
 	 *
 	 * Products hidden from both the shop and search results are left out by
-	 * default. A product left out is also removed from the index.
+	 * default, and so are password-protected products: they are published,
+	 * but WooCommerce only shows their description after the password, and
+	 * the index can be read with the public Search API Key. A product left out
+	 * is also removed from the index.
 	 *
 	 * @param \WC_Product $product Published product.
 	 * @return bool
@@ -52,10 +55,13 @@ final class AlgoliaRecordBuilder {
 		 * Return false to keep a product out of the index. It is removed from
 		 * the index when it is already there.
 		 *
-		 * @param bool        $index   Whether to index the product. False for hidden products.
+		 * @param bool        $index   Whether to index the product. False for hidden and password-protected products.
 		 * @param \WC_Product $product The product.
 		 */
-		return (bool) apply_filters( 'algowoo_should_index_product', 'hidden' !== $product->get_catalog_visibility(), $product );
+		// WordPress itself decides whether a post is protected with empty().
+		$index = 'hidden' !== $product->get_catalog_visibility() && empty( $product->get_post_password() );
+
+		return (bool) apply_filters( 'algowoo_should_index_product', $index, $product );
 	}
 
 	/**

@@ -171,7 +171,7 @@ abstract class Indexer_Test_Case extends Test_Case {
 		$this->override_built_in(
 			'function_exists',
 			static function ( $name ) use ( $available ) {
-				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
+				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_schedule_single_action', 'as_get_scheduled_actions', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
 					return $available;
 				}
 				return \function_exists( $name );

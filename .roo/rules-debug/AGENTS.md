@@ -38,8 +38,10 @@ and must not contradict it.
   option is not `'1'`. `AlgoliaAutoSendQueue::register()` only registers the
   product hooks when it is, and `queue_product()` additionally ignores any
   saved product whose status is not `publish`
-- Automatic sends run later, as the `algowoo_send_products` Action Scheduler
-  job (group `algolia-woo-indexer`, under Tools > Scheduled Actions). The
+- Automatic sends run about 30 seconds later, as the `algowoo_send_products`
+  Action Scheduler job (group `algolia-woo-indexer`, under Tools > Scheduled
+  Actions). No second job is queued while one for the same products is
+  still pending. The
   result of the last one is on the Settings page under "Product indexing",
   stored in `_algolia_woo_indexer_last_auto_send`, and failures are in the
   WooCommerce log (source `algolia-woo-indexer`). Admin notices from the

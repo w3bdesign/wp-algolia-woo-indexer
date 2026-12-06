@@ -133,10 +133,9 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 				'post_type' => 'product',
 			)
 		);
-		Functions\expect( 'as_enqueue_async_action' )
-			->once()
-			->with( 'algowoo_send_products', array( array( 7, 9 ) ), 'algolia-woo-indexer' );
-		$queue = new AlgoliaAutoSendQueue();
+		Functions\when( 'as_get_scheduled_actions' )->justReturn( array() );
+		$scheduled = $this->record_calls( 'as_schedule_single_action' );
+		$queue     = new AlgoliaAutoSendQueue();
 
 		$queue->queue_deleted_post(
 			7,
@@ -147,6 +146,8 @@ final class Auto_Send_Queue_Test extends Indexer_Test_Case {
 		);
 		$queue->queue_deleted_post( 9 );
 		$queue->send_pending();
+
+		self::assertSame( array( array( 7, 9 ) ), $scheduled[0][2] );
 	}
 
 	/**

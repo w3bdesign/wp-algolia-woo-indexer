@@ -25,7 +25,7 @@ The plugin has its own "Algolia Woo Indexer" menu in the admin sidebar, just bel
 This plugin connects to Algolia (https://www.algolia.com/), a hosted search service, using the Application ID and API keys you enter. Nothing is sent until you have saved them.
 
 * Product upload: when you press "Send products to Algolia", or when a product is published or updated with automatic indexing switched on, the plugin sends each published product's ID and the fields enabled on the Indexed Fields page (by default name, image URL, short description, product URL, SKU, regular, sale and current price, on-sale flag, categories, tags, stock status and global attributes) to `{Application ID}.algolia.net`, or to its `algolianet.com` fallback hosts if that host cannot be reached, authenticated with the Write API Key.
-* Product removal: when a product is trashed, deleted, unpublished, made private or hidden with automatic indexing switched on, or is hidden when all products are sent, the plugin asks Algolia to delete that product's record, sending only its ID.
+* Product removal: when a product is trashed, deleted, unpublished, made private, hidden or password-protected with automatic indexing switched on, or is hidden or password-protected when all products are sent, the plugin asks Algolia to delete that product's record, sending only its ID.
 * Connection check: each time an administrator opens the plugin's Settings page with all settings filled in, the plugin sends one empty search request, authenticated with the Search API Key, to `{Application ID}.algolia.net`. It sends no product or customer data.
 
 No customer or order data is sent. Algolia terms of service: https://www.algolia.com/policies/terms - Algolia privacy policy: https://www.algolia.com/policies/privacy
@@ -75,7 +75,7 @@ Yes, when the Write API Key has Delete records (deleteObject) permission and aut
 Three filters are available:
 
 * `algowoo_product_record( array $record, WC_Product $product )` changes the record sent for a product, after the Indexed Fields selection is applied. Return an array. The objectID is always kept.
-* `algowoo_should_index_product( bool $index, WC_Product $product )` decides whether a published product belongs in the index. It is false for hidden products. A product that returns false is removed from the index.
+* `algowoo_should_index_product( bool $index, WC_Product $product )` decides whether a published product belongs in the index. It is false for hidden and password-protected products. A product that returns false is removed from the index.
 * `algowoo_full_send_page_size( int $per_page )` sets how many products each background job sends. The default is 200.
 
 = Why did an upload fail? =
@@ -96,6 +96,8 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 * Send the product URL, SKU, current price as a number, categories, tags and stock status, each of which can be switched off on the Indexed Fields page
 * Take a variable product's regular and sale price from the same, cheapest variation. It used to pair the lowest sale price with the highest regular price
 * Add the algowoo_product_record, algowoo_should_index_product and algowoo_full_send_page_size filters
+* Security: do not send password-protected products to Algolia, and remove the ones already there. They are published, so they were indexed and readable with the Search API Key
+* Wait 30 seconds before an automatic send and skip it when one for the same products is already waiting, so a burst of orders for a product causes one send instead of one per order
 * Read the product image URL from the image attachment instead of parsing the image HTML. Products without an image still get the WooCommerce placeholder
 * Cancel the plugin's pending jobs on deactivation and uninstall
 
