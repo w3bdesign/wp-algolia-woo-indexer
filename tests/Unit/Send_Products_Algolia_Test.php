@@ -280,7 +280,7 @@ final class Send_Products_Algolia_Test extends Test_Case {
 		self::assertStringStartsWith( self::SEND_ERROR, $result->get_error_message() );
 		$rendered = $this->render_notices( $notices );
 		self::assertCount( 1, $rendered );
-		self::assertStringContainsString( '<div class="error notice">', $rendered[0] );
+		self::assertStringContainsString( '<div class="notice notice-error">', $rendered[0] );
 		self::assertStringContainsString( self::SEND_ERROR, $rendered[0] );
 		self::assertStringContainsString( 'A Search API Key cannot upload products.', $rendered[0] );
 	}
