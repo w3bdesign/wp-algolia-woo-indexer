@@ -8,6 +8,7 @@
 namespace Algowoo\Tests\Support;
 
 use Algowoo\Algolia_Check_Requirements;
+use Algowoo\Algolia_Woo_Indexer;
 use ArrayObject;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
@@ -133,6 +134,15 @@ abstract class Indexer_Test_Case extends Test_Case {
 		Functions\when( 'get_option' )->justReturn( '' );
 
 		return $this->capture_hook_callbacks( 'admin_notices' );
+	}
+
+	/**
+	 * Load the plugin's main class, which registers its hooks, as WordPress does on plugin load.
+	 *
+	 * @return Algolia_Woo_Indexer
+	 */
+	protected function boot_plugin() {
+		return new Algolia_Woo_Indexer();
 	}
 
 	/**

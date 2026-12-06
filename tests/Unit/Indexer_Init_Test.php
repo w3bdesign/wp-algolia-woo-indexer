@@ -100,7 +100,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => '1' ) );
 		$hooks = $this->record_auto_send_hooks();
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 
 		self::assertSame( array( 'woocommerce_new_product', 'woocommerce_update_product' ), array_column( $hooks->getArrayCopy(), 0 ) );
 		foreach ( $hooks as $hook ) {
@@ -133,7 +133,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$this->stub_options( array( '_algolia_woo_indexer_automatically_send_new_products' => $value ) );
 		$hooks = $this->record_auto_send_hooks();
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 
 		self::assertCount( 0, $hooks );
 	}
@@ -150,7 +150,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 		self::assertCount( 0, $notices );
 		$this->run_requirement_checks( $admin_init );
 
@@ -175,7 +175,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 		$this->run_requirement_checks( $admin_init );
 
 		self::assertCount( 1, $notices );
@@ -197,7 +197,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		$admin_init = $this->capture_hook_callbacks( 'admin_init' );
 		$notices    = $this->capture_hook_callbacks( 'admin_notices' );
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 		$this->run_requirement_checks( $admin_init );
 
 		self::assertStringContainsString( '&quot;cURL&quot; PHP extension', $this->render_notices( $notices )[0] );
@@ -219,7 +219,7 @@ final class Indexer_Init_Test extends Indexer_Test_Case {
 		);
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
-		new Algolia_Woo_Indexer();
+		$this->boot_plugin();
 
 		$rendered = $this->render_notices( $notices );
 		self::assertSame( array( 'woocommerce/woocommerce.php' ), $checked_plugins );

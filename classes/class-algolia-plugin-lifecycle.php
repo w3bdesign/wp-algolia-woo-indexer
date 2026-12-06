@@ -25,6 +25,13 @@ final class AlgoliaPluginLifecycle {
 	const LEGACY_TRANSIENT = 'algowoo-plugin-notice';
 
 	/**
+	 * Default for the required settings, shown in the empty fields after activation.
+	 *
+	 * The sender treats it as missing, comparing it case-insensitively to CHANGE_ME.
+	 */
+	const PLACEHOLDER = 'Change me';
+
+	/**
 	 * Seed placeholder defaults for unset options.
 	 *
 	 * Options that already hold a value are kept. The Search API Key may be saved
@@ -38,9 +45,9 @@ final class AlgoliaPluginLifecycle {
 		// Option => array( default value, autoload ).
 		$defaults = array(
 			ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS => array( '0', null ),
-			ALGOWOO_DB_OPTION . ALGOLIA_APP_ID  => array( 'Change me', null ),
-			ALGOWOO_DB_OPTION . ALGOLIA_API_KEY => array( 'Change me', false ),
-			ALGOWOO_DB_OPTION . INDEX_NAME      => array( 'Change me', null ),
+			ALGOWOO_DB_OPTION . ALGOLIA_APP_ID  => array( self::PLACEHOLDER, null ),
+			ALGOWOO_DB_OPTION . ALGOLIA_API_KEY => array( self::PLACEHOLDER, false ),
+			ALGOWOO_DB_OPTION . INDEX_NAME      => array( self::PLACEHOLDER, null ),
 		);
 
 		foreach ( $defaults as $option => $default ) {

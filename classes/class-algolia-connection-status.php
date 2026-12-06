@@ -165,11 +165,10 @@ final class AlgoliaConnectionStatus {
 			);
 		}
 
-		if ( 404 === $code ) {
-			return $this->get_missing_index_status( $settings, $status );
-		}
-
-		return $this->get_http_error_status( $response, $code, $body, $settings, $status );
+		// A 404 means Algolia accepted the keys and only the index is missing.
+		return 404 === $code
+			? $this->get_missing_index_status( $settings, $status )
+			: $this->get_http_error_status( $response, $code, $body, $settings, $status );
 	}
 
 	/**
