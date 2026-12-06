@@ -31,14 +31,14 @@ final class Version_Requirements_Test extends Requirements_Test_Case {
 	public function test_minimums_match_plugin_header() {
 		$header = implode( '', file( self::plugin_dir() . '/algolia-woo-indexer.php' ) );
 
-		self::assertSame( '8.6', ALGOLIA_MIN_PHP_VERSION );
+		self::assertSame( '8.5', ALGOLIA_MIN_PHP_VERSION );
 		self::assertSame( '7.1', ALGOLIA_MIN_WP_VERSION );
 		self::assertStringContainsString( 'Requires PHP: ' . ALGOWOO_MIN_SUPPORTED_PHP_VERSION, $header );
 		self::assertStringContainsString( 'Requires at least: ' . ALGOWOO_MIN_SUPPORTED_WP_VERSION, $header );
 	}
 
 	/**
-	 * The running PHP, which is 8.6 or newer, passes the PHP check.
+	 * The running PHP, which is 8.5 or newer, passes the PHP check.
 	 *
 	 * @return void
 	 */

@@ -31,7 +31,7 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		$this->simulate_php( '8.6.0' );
+		$this->simulate_php( '8.5.0' );
 		$this->simulate_wordpress( '7.1' );
 	}
 
@@ -44,8 +44,8 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 		return array(
 			'PHP 8.6.0'       => array( 'PHP', '8.6.0', null ),
 			'PHP 8.7.1'       => array( 'PHP', '8.7.1', null ),
-			'PHP 8.5.0'       => array( 'PHP', '8.5.0', 'warning' ),
-			'PHP 8.5.3'       => array( 'PHP', '8.5.3', 'warning' ),
+			'PHP 8.5.0'       => array( 'PHP', '8.5.0', null ),
+			'PHP 8.5.3'       => array( 'PHP', '8.5.3', null ),
 			'PHP 8.4.12'      => array( 'PHP', '8.4.12', 'error' ),
 			'PHP 8.0.30'      => array( 'PHP', '8.0.30', 'error' ),
 			'WordPress 7.1'   => array( 'WordPress', '7.1', null ),
@@ -82,18 +82,20 @@ final class Version_Notices_Test extends Requirements_Test_Case {
 	}
 
 	/**
-	 * The PHP warning names both versions and tells the admin to ask their host.
+	 * The PHP error names both versions and tells the admin to ask their host.
+	 *
+	 * PHP has no warning tier: anything below the minimum is an error.
 	 *
 	 * @return void
 	 */
-	public function test_php_warning_text() {
-		$this->simulate_php( '8.5.3' );
+	public function test_php_error_text() {
+		$this->simulate_php( '8.4.12' );
 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
 
 		Algolia_Check_Requirements::check_versions();
 
 		self::assertSame(
-			array( '<div class="notice notice-warning"><p>Algolia Woo Indexer requires PHP 8.6 or newer, but this site runs PHP 8.5.3. It may keep working, but it is not tested on this version. Ask your hosting provider to upgrade PHP.</p></div>' ),
+			array( '<div class="notice notice-error"><p>Algolia Woo Indexer requires PHP 8.5 or newer, but this site runs PHP 8.4.12, which is not supported. Ask your hosting provider to upgrade PHP.</p></div>' ),
 			$this->render_notices( $notices )
 		);
 	}

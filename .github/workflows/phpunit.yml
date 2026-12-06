@@ -24,9 +24,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - php: "8.6"
+          - php: "8.5"
             experimental: false
             coverage: true
+          - php: "8.6"
+            experimental: false
+            coverage: false
 
     steps:
       - name: Checkout code
@@ -43,7 +46,7 @@ jobs:
           tools: composer
 
       # composer.lock is not committed, so dependencies resolve fresh on each run.
-      # The platform config in composer.json pins resolution to PHP 8.6.
+      # The platform config in composer.json pins resolution to PHP 8.5.
       - name: Install dependencies
         run: composer install --no-interaction --no-progress --prefer-dist
 

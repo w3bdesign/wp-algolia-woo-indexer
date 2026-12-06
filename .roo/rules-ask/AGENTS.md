@@ -25,12 +25,13 @@ notes and must not contradict it.
   pipeline with the text domain `algolia-woo-indexer`
 - The settings structure is documented in code comments and in the root
   `AGENTS.md`, not in any external doc
-- The plugin is built for WordPress 7.1+, PHP 8.6+ and WooCommerce
+- The plugin requires WordPress 7.1+, PHP 8.5+ and WooCommerce
   11.2.1+ (`ALGOLIA_MIN_PHP_VERSION` / `ALGOLIA_MIN_WP_VERSION` /
   `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`). The
-  plugin header and `readme.txt` deliberately say `Requires PHP: 8.5` and
-  `Requires at least: 7.0`, the oldest supported versions, so those sites
-  can install it and get a warning. See the root `AGENTS.md`
+  plugin header and `readme.txt` say `Requires PHP: 8.5`, the PHP minimum,
+  and deliberately say `Requires at least: 7.0`, the oldest supported
+  WordPress version, so those sites can install it and get a warning. See
+  the root `AGENTS.md`
 - Licence is AGPL-3.0, declared in `LICENSE`, `readme.txt`,
   `algolia-woo-indexer.php`, `composer.json` and `README.md`
 - Constants are global `define()`s at the top of

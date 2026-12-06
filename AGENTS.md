@@ -5,29 +5,32 @@ repository.
 
 ## Requirements
 
-- The plugin is built for **PHP 8.6+, WordPress 7.1+ and WooCommerce
+- The plugin requires **PHP 8.5+, WordPress 7.1+ and WooCommerce
   11.2.1+** (`ALGOLIA_MIN_PHP_VERSION`, `ALGOLIA_MIN_WP_VERSION`,
-  `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`), but
-  **the plugin header and `readme.txt` deliberately say `Requires PHP: 8.5`
-  and `Requires at least: 7.0`**, one step lower. WordPress refuses to
-  install or activate a plugin whose header is newer than the site, so the
-  headers name the oldest *supported* versions
-  (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION`, `ALGOWOO_MIN_SUPPORTED_WP_VERSION`)
-  and sites on them get a warning instead of being locked out. Do not
-  "fix" the headers up to 8.6/7.1. A unit test asserts the headers match the
-  supported constants. Keep `readme.txt` and `README.md` in sync
-- Because PHP 8.5 sites can install it, plugin code must stay PHP 8.5
-  compatible: `phpcs.xml` sets `testVersion` to `8.5-` and
-  `phpstan.neon.dist` analyses for PHP 8.5 to 8.6. `composer.json` declares
-  `"php": ">=8.6"` and pins `config.platform.php` to 8.6, but that only
-  governs the dev tools. Raise all of these together
+  `ALGOWOO_MIN_WC_VERSION` in `classes/class-check-requirements.php`). The
+  plugin header and `readme.txt` say `Requires PHP: 8.5`, the same as the
+  PHP minimum, but **deliberately say `Requires at least: 7.0`**, one step
+  below the WordPress minimum. WordPress refuses to install or activate a
+  plugin whose header is newer than the site, so the headers name the
+  oldest *supported* versions (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION`,
+  `ALGOWOO_MIN_SUPPORTED_WP_VERSION`) and WordPress 7.0 sites get a warning
+  instead of being locked out. Do not "fix" the WordPress header up to 7.1.
+  A unit test asserts the headers match the supported constants. Keep
+  `readme.txt` and `README.md` in sync
+- Plugin code must stay PHP 8.5 compatible: `phpcs.xml` sets `testVersion`
+  to `8.5-`, `phpstan.neon.dist` analyses for PHP 8.5 to 8.6, and
+  `composer.json` declares `"php": ">=8.5"` and pins
+  `config.platform.php` to 8.5. Raise all of these together
 - The WooCommerce minimum is `ALGOWOO_MIN_WC_VERSION` (`11.2.1`, same
   file), matching the `WC requires at least` header; a unit test asserts it
-- **Three tiers for PHP, WordPress and WooCommerce.** Each has a minimum and an
-  oldest supported version (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION` = `8.5`,
-  `ALGOWOO_MIN_SUPPORTED_WP_VERSION` = `7.0`, `ALGOWOO_MIN_SUPPORTED_WC_VERSION`
-  = `11.1`). Below the oldest supported version the admin gets an **error**,
-  from it up to the minimum a **warning**, and from the minimum on nothing.
+- **Three tiers for WordPress and WooCommerce, two for PHP.** Each has a
+  minimum and an oldest supported version (`ALGOWOO_MIN_SUPPORTED_PHP_VERSION`
+  = `8.5`, `ALGOWOO_MIN_SUPPORTED_WP_VERSION` = `7.0`,
+  `ALGOWOO_MIN_SUPPORTED_WC_VERSION` = `11.1`). Below the oldest supported
+  version the admin gets an **error**, from it up to the minimum a
+  **warning**, and from the minimum on nothing. For PHP the minimum and the
+  supported version are both `8.5`, so there is no warning tier: below 8.5 is
+  an error, 8.5 and newer get nothing.
   Neither notice stops the plugin loading. Both come from the private
   `Algolia_Check_Requirements::check_version()`, called by `check_versions()`
   (PHP and WordPress) and `check_woocommerce_version()` (reads `WC()->version`
@@ -35,8 +38,9 @@ repository.
   are hooked on `admin_init` inside the `is_admin()` block of `init()`: by then
   `load_textdomain()` has run on `plugins_loaded`, so the notices are
   translatable, and WooCommerce has loaded. Do not move them back to plugin
-  load. When a minimum is raised, raise its supported version too, one step
-  below. The PHP check reads `phpversion()`, not `PHP_VERSION`, so tests can
+  load. When a minimum is raised, decide whether its supported version should
+  stay one step below (warning tier) or match it. The PHP check reads
+  `phpversion()`, not `PHP_VERSION`, so tests can
   fake it through the shim. `tests/Support/Requirements_Test_Case.php` has
   `simulate_php()`, `simulate_wordpress()` and `simulate_woocommerce()`
 - **WordPress 7.0 and 7.1 exist** and 7.1.x is the current release line.
@@ -479,7 +483,8 @@ one says nothing about the others.
   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
   shared base class and helpers. Class and file names use WordPress style
   (`Send_Products_Test`) so PHPCS passes without exclusions
-- CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.6, uploads
+- CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
+  coverage) and PHP 8.6 (without), uploads the 8.5 job's
   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
   targets; the README badge reads from Codecov) and **fails below 90% line
