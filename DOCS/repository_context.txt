@@ -184,6 +184,27 @@ uninstall.php
 
 # Files
 
+## File: .github/dependabot.yml
+````yaml
+ 1: version: 2
+ 2: updates:
+ 3: - package-ecosystem: composer
+ 4:   directory: "/"
+ 5:   schedule:
+ 6:     interval: daily
+ 7:     time: "04:00"
+ 8:   open-pull-requests-limit: 10
+ 9: # Keeps the action tags in .github/workflows/ up to date. Without this
+10: # entry nothing watched them, which is how the end-of-life PHP pin and the
+11: # stale repomix pin went unnoticed.
+12: - package-ecosystem: github-actions
+13:   directory: "/"
+14:   schedule:
+15:     interval: weekly
+16:     time: "04:00"
+17:   open-pull-requests-limit: 10
+````
+
 ## File: LICENSE
 ````
   1: GNU AFFERO GENERAL PUBLIC LICENSE
@@ -966,27 +987,6 @@ uninstall.php
 19: ignore:
 20:   - "tests"
 21:   - "vendor"
-````
-
-## File: .github/dependabot.yml
-````yaml
- 1: version: 2
- 2: updates:
- 3: - package-ecosystem: composer
- 4:   directory: "/"
- 5:   schedule:
- 6:     interval: daily
- 7:     time: "04:00"
- 8:   open-pull-requests-limit: 10
- 9: # Keeps the action tags in .github/workflows/ up to date. Without this
-10: # entry nothing watched them, which is how the end-of-life PHP pin and the
-11: # stale repomix pin went unnoticed.
-12: - package-ecosystem: github-actions
-13:   directory: "/"
-14:   schedule:
-15:     interval: weekly
-16:     time: "04:00"
-17:   open-pull-requests-limit: 10
 ````
 
 ## File: bin/sonar/class-sonar-classes.php
@@ -2440,6 +2440,92 @@ uninstall.php
 30: </phpunit>
 ````
 
+## File: .github/workflows/repomix.yml
+````yaml
+ 1: name: Repository Documentation
+ 2: on:
+ 3:   push:
+ 4:     branches:
+ 5:       - master
+ 6:   workflow_dispatch: # allows manual triggering
+ 7: permissions:
+ 8:   contents: write
+ 9:   pull-requests: write
+10: jobs:
+11:   analyze:
+12:     runs-on: ubuntu-latest
+13:     steps:
+14:       - name: Checkout repository
+15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+16:         with:
+17:           fetch-depth: 0 # fetch all history for better context
+18:       - name: Wait for other checks
+19:         run: |
+20:           echo "Waiting for 5 minutes to allow other checks to complete..."
+21:           sleep 300
+22:       - name: Setup Node.js
+23:         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+24:         with:
+25:           node-version: "26"
+26:       - name: Install Repomix
+27:         run: npm install -g --ignore-scripts repomix@1.18.1
+28:       - name: Generate Repository Documentation
+29:         run: |
+30:           echo "Creating DOCS directory..."
+31:           mkdir -p DOCS
+32:           echo "Running Repomix..."
+33:           if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
+34:             echo "Error: Repomix command failed"
+35:             # Print directory contents for debugging
+36:             echo "DOCS directory contents:"
+37:             ls -la DOCS/
+38:             exit 1
+39:           fi
+40:           echo "Verifying output file..."
+41:           if [ ! -f "DOCS/repository_context.txt" ]; then
+42:             echo "Error: repository_context.txt was not created"
+43:             # Print directory contents for debugging
+44:             echo "DOCS directory contents:"
+45:             ls -la DOCS/
+46:             exit 1
+47:           fi
+48:           if [ ! -s "DOCS/repository_context.txt" ]; then
+49:             echo "Error: repository_context.txt is empty"
+50:             exit 1
+51:           fi
+52:           echo "Repository context file generated successfully"
+53:           echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
+54:           echo "First few lines of the file:"
+55:           head -n 5 "DOCS/repository_context.txt"
+56:       # Update Documentation
+57:       - name: Commit and Push Changes
+58:         run: |
+59:           echo "Configuring git..."
+60:           git config --local user.email "github-actions[bot]@users.noreply.github.com"
+61:           git config --local user.name "github-actions[bot]"
+62:           echo "Checking for changes..."
+63:           if [[ -n "$(git status --porcelain)" ]]; then
+64:             echo "Changes detected, committing..."
+65:             # Stage only repository_context.txt to avoid unintended changes
+66:             if ! git add DOCS/repository_context.txt; then
+67:               echo "Error: Failed to stage repository_context.txt"
+68:               exit 1
+69:             fi
+70:             if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
+71:               echo "Error: Failed to create commit"
+72:               exit 1
+73:             fi
+74:             echo "Pushing to master branch..."
+75:             if ! git push; then
+76:               echo "Error: Failed to push changes"
+77:               exit 1
+78:             fi
+79:             echo "Successfully updated repository context"
+80:           else
+81:             echo "No changes detected in repository_context.txt"
+82:           fi
+````
+
 ## File: bin/sonar/class-sonar-check.php
 ````php
  1: <?php
@@ -2959,162 +3045,6 @@ uninstall.php
 35: 	exit( 2 );
 36: }
 37: exit( (int) ( new Algowoo\Dev\Sonar_Check() )->run( $algowoo_sonar_paths ) );
-````
-
-## File: classes/class-algolia-admin-screens.php
-````php
-  1: <?php
-  2: /**
-  3:  * Wire the plugin's admin screens: assets, the legacy URL and the Plugins screen link.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit; // @codeCoverageIgnore
- 10: }
- 11: /**
- 12:  * Wire the plugin's admin screens: assets, the legacy URL and the Plugins screen link.
- 13:  */
- 14: final class AlgoliaAdminScreens {
- 15: 	/**
- 16: 	 * Slug of the top-level menu and its Settings sub-page.
- 17: 	 */
- 18: 	const SETTINGS_SLUG = 'algolia-woo-indexer-settings';
- 19: 	/**
- 20: 	 * Slug of the Indexed Fields sub-page.
- 21: 	 */
- 22: 	const FIELDS_SLUG = 'algolia-woo-indexer-fields';
- 23: 	/**
- 24: 	 * URL of the plugin's Settings page.
- 25: 	 *
- 26: 	 * @return string
- 27: 	 */
- 28: 	public function settings_url() {
- 29: 		return admin_url( 'admin.php?page=' . self::SETTINGS_SLUG );
- 30: 	}
- 31: 	/**
- 32: 	 * Name the plugin page an admin hook suffix belongs to.
- 33: 	 *
- 34: 	 * The suffix of a sub-page depends on the translated menu title, so the
- 35: 	 * suffixes stored by admin_menu() are matched first. The untranslated
- 36: 	 * suffixes are the fallback when admin_menu() has not stored them.
- 37: 	 *
- 38: 	 * @param string $hook_suffix Current admin page hook.
- 39: 	 * @param array  $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
- 40: 	 * @return string 'settings', 'fields' or an empty string for other pages.
- 41: 	 */
- 42: 	public function get_plugin_page( $hook_suffix, array $page_hooks ) {
- 43: 		$hook_suffix = (string) $hook_suffix;
- 44: 		if ( ( $page_hooks['fields'] ?? null ) === $hook_suffix || str_ends_with( $hook_suffix, '_page_' . self::FIELDS_SLUG ) ) {
- 45: 			return 'fields';
- 46: 		}
- 47: 		if ( ( $page_hooks['settings'] ?? null ) === $hook_suffix || 'toplevel_page_' . self::SETTINGS_SLUG === $hook_suffix ) {
- 48: 			return 'settings';
- 49: 		}
- 50: 		return '';
- 51: 	}
- 52: 	/**
- 53: 	 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
- 54: 	 *
- 55: 	 * @param string $hook_suffix Current admin page hook.
- 56: 	 * @param array  $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
- 57: 	 * @return void
- 58: 	 */
- 59: 	public function enqueue_assets( $hook_suffix, array $page_hooks ) {
- 60: 		$page = $this->get_plugin_page( $hook_suffix, $page_hooks );
- 61: 		if ( '' === $page ) {
- 62: 			return;
- 63: 		}
- 64: 		$plugin_dir  = dirname( __DIR__ );
- 65: 		$plugin_file = $plugin_dir . '/algolia-woo-indexer.php';
- 66: 		$stylesheet  = '/assets/css/admin.css';
- 67: 		wp_enqueue_style(
- 68: 			'algolia-woo-indexer-settings',
- 69: 			plugins_url( $stylesheet, $plugin_file ),
- 70: 			array(),
- 71: 			(string) filemtime( $plugin_dir . $stylesheet )
- 72: 		);
- 73: 		if ( 'fields' !== $page ) {
- 74: 			return;
- 75: 		}
- 76: 		$script = '/assets/js/indexed-fields.js';
- 77: 		wp_enqueue_script(
- 78: 			'algolia-woo-indexer-fields',
- 79: 			plugins_url( $script, $plugin_file ),
- 80: 			array(),
- 81: 			(string) filemtime( $plugin_dir . $script ),
- 82: 			true
- 83: 		);
- 84: 	}
- 85: 	/**
- 86: 	 * Send requests for the old Settings sub-page to the new top-level page.
- 87: 	 *
- 88: 	 * Hooked to `load-toplevel_page_algolia-woo-indexer-settings`. WordPress still
- 89: 	 * resolves the old options-general.php URL to the top-level page and fires
- 90: 	 * that hook for both URLs, so $pagenow tells the old URL apart. Redirecting
- 91: 	 * keeps the menu highlight and the address bar on the new URL. This is a
- 92: 	 * read-only GET redirect, so it needs no nonce and does nothing else. The
- 93: 	 * exit is required after wp_safe_redirect(), otherwise WordPress goes on to
- 94: 	 * render the page and the redirect is lost.
- 95: 	 *
- 96: 	 * @SuppressWarnings("PHPMD.ExitExpression")
- 97: 	 *
- 98: 	 * @return void
- 99: 	 */
-100: 	public function redirect_legacy_settings_page() {
-101: 		global $pagenow;
-102: 		$page = filter_input( INPUT_GET, 'page', FILTER_DEFAULT );
-103: 		if ( 'options-general.php' !== $pagenow || ! is_string( $page ) || self::SETTINGS_SLUG !== sanitize_key( wp_unslash( $page ) ) ) {
-104: 			return;
-105: 		}
-106: 		wp_safe_redirect( $this->settings_url() );
-107: 		// Tests stop at the stubbed wp_safe_redirect(), so this exit is never reached in PHPUnit.
-108: 		exit; // @codeCoverageIgnore
-109: 	}
-110: 	/**
-111: 	 * Add a Settings link to the plugin's row on the Plugins screen.
-112: 	 *
-113: 	 * @param array $links Existing action links.
-114: 	 * @return array Action links with the Settings link first.
-115: 	 */
-116: 	public function add_settings_action_link( $links ) {
-117: 		$settings_link = '<a href="' . esc_url( $this->settings_url() ) . '">' . esc_html__( 'Settings', 'algolia-woo-indexer' ) . '</a>';
-118: 		return array_merge( array( $settings_link ), (array) $links );
-119: 	}
-120: 	/**
-121: 	 * Read the checked field keys from the Indexed Fields form.
-122: 	 *
-123: 	 * Unchecked boxes are absent from the POST data, so a missing field means
-124: 	 * that every field was unchecked.
-125: 	 *
-126: 	 * @return string[] Unslashed and sanitized field keys.
-127: 	 */
-128: 	public function get_posted_field_keys() {
-129: 		$posted = filter_input( INPUT_POST, 'algolia_woo_indexer_fields', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-130: 		$keys   = array();
-131: 		foreach ( is_array( $posted ) ? $posted : array() as $value ) {
-132: 			if ( is_string( $value ) ) {
-133: 				$keys[] = sanitize_text_field( wp_unslash( $value ) );
-134: 			}
-135: 		}
-136: 		return $keys;
-137: 	}
-138: 	/**
-139: 	 * Queue a dismissible success notice for the current admin page.
-140: 	 *
-141: 	 * @param string $message Translated, unescaped message.
-142: 	 * @return void
-143: 	 */
-144: 	public function queue_success_notice( $message ) {
-145: 		add_action(
-146: 			'admin_notices',
-147: 			static function () use ( $message ) {
-148: 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
-149: 			}
-150: 		);
-151: 	}
-152: }
 ````
 
 ## File: classes/class-algolia-field-selection.php
@@ -6595,90 +6525,71 @@ uninstall.php
 40: </ruleset>
 ````
 
-## File: .github/workflows/repomix.yml
+## File: .github/workflows/phpcs-autofix.yml
 ````yaml
- 1: name: Repository Documentation
- 2: on:
- 3:   push:
- 4:     branches:
- 5:       - master
- 6:   workflow_dispatch: # allows manual triggering
- 7: permissions:
- 8:   contents: write
- 9:   pull-requests: write
+ 1: name: PHP CodeSniffer Autofix
+ 2: permissions:
+ 3:   contents: write
+ 4:   pull-requests: write
+ 5: on:
+ 6:   pull_request:
+ 7:     branches:
+ 8:       - master
+ 9:   workflow_dispatch:
 10: jobs:
-11:   analyze:
+11:   phpcs_autofix:
 12:     runs-on: ubuntu-latest
 13:     steps:
-14:       - name: Checkout repository
+14:       - name: Checkout code
 15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 16:         with:
-17:           fetch-depth: 0 # fetch all history for better context
-18:       - name: Wait for other checks
-19:         run: |
-20:           echo "Waiting for 5 minutes to allow other checks to complete..."
-21:           sleep 300
-22:       - name: Setup Node.js
-23:         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-24:         with:
-25:           node-version: "26"
-26:       - name: Install Repomix
-27:         run: npm install -g --ignore-scripts repomix@1.18.1
-28:       - name: Generate Repository Documentation
-29:         run: |
-30:           echo "Creating DOCS directory..."
-31:           mkdir -p DOCS
-32:           echo "Running Repomix..."
-33:           if ! repomix --output DOCS/repository_context.txt --style markdown --remove-empty-lines --verbose; then
-34:             echo "Error: Repomix command failed"
-35:             # Print directory contents for debugging
-36:             echo "DOCS directory contents:"
-37:             ls -la DOCS/
-38:             exit 1
-39:           fi
-40:           echo "Verifying output file..."
-41:           if [ ! -f "DOCS/repository_context.txt" ]; then
-42:             echo "Error: repository_context.txt was not created"
-43:             # Print directory contents for debugging
-44:             echo "DOCS directory contents:"
-45:             ls -la DOCS/
-46:             exit 1
-47:           fi
-48:           if [ ! -s "DOCS/repository_context.txt" ]; then
-49:             echo "Error: repository_context.txt is empty"
-50:             exit 1
-51:           fi
-52:           echo "Repository context file generated successfully"
-53:           echo "File size: $(stat --format=%s "DOCS/repository_context.txt") bytes"
-54:           echo "First few lines of the file:"
-55:           head -n 5 "DOCS/repository_context.txt"
-56:       # Update Documentation
-57:       - name: Commit and Push Changes
-58:         run: |
-59:           echo "Configuring git..."
-60:           git config --local user.email "github-actions[bot]@users.noreply.github.com"
-61:           git config --local user.name "github-actions[bot]"
-62:           echo "Checking for changes..."
-63:           if [[ -n "$(git status --porcelain)" ]]; then
-64:             echo "Changes detected, committing..."
-65:             # Stage only repository_context.txt to avoid unintended changes
-66:             if ! git add DOCS/repository_context.txt; then
-67:               echo "Error: Failed to stage repository_context.txt"
-68:               exit 1
-69:             fi
-70:             if ! git commit -m "docs: update repository context via Repomix [skip ci]"; then
-71:               echo "Error: Failed to create commit"
-72:               exit 1
-73:             fi
-74:             echo "Pushing to master branch..."
-75:             if ! git push; then
-76:               echo "Error: Failed to push changes"
-77:               exit 1
-78:             fi
-79:             echo "Successfully updated repository context"
-80:           else
-81:             echo "No changes detected in repository_context.txt"
-82:           fi
+17:           ref: ${{ github.head_ref }}
+18:       - name: Set up PHP
+19:         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+20:         with:
+21:           php-version: "8.5"
+22:           extensions: mbstring, xml, ctype, iconv, json
+23:           tools: composer
+24:       # composer.json already declares php_codesniffer, wpcs and
+25:       # phpcompatibility-wp under require-dev, and already sets the two
+26:       # required allow-plugins entries. Installing from it keeps the job
+27:       # reproducible and avoids rewriting composer.json inside the runner.
+28:       - name: Install dependencies
+29:         run: composer install --no-interaction --no-progress
+30:       - name: Run PHPCBF to fix coding standards
+31:         run: vendor/bin/phpcbf --standard=phpcs.xml --extensions=php . || true
+32:       - name: Commit and Push PHPCBF fixes
+33:         env:
+34:           HEAD_REF: ${{ github.head_ref }}
+35:           REF_NAME: ${{ github.ref_name }}
+36:         run: |
+37:           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+38:           git config --local user.name "github-actions[bot]"
+39:           echo "Current git status:"
+40:           git status
+41:           # Add all changed files. phpcbf modifies files in place.
+42:           # We expect only .php files to be changed by phpcbf.
+43:           git add .
+44:           # Check again if staging made any difference to status, then commit
+45:           echo "Git status after add:"
+46:           git status
+47:           if git diff --staged --quiet; then
+48:             echo "No changes staged, nothing to commit."
+49:           else
+50:             echo "Staged changes found, attempting commit..."
+51:             git commit -m "Apply PHPCBF fixes [skip ci]" -m "Automated PHPCBF fixes." --no-verify
+52:             # Determine the branch to push to
+53:             # For PRs, github.head_ref is the source branch name.
+54:             # For workflow_dispatch, github.ref_name is the branch the workflow was run on.
+55:             if [[ -n "$HEAD_REF" ]]; then
+56:               BRANCH_NAME="$HEAD_REF"
+57:             else
+58:               BRANCH_NAME="$REF_NAME"
+59:             fi
+60:             echo "Pushing changes to branch: $BRANCH_NAME"
+61:             git push origin "$BRANCH_NAME"
+62:             echo "Changes pushed successfully."
+63:           fi
 ````
 
 ## File: .github/workflows/static-analysis.yml
@@ -7074,6 +6985,162 @@ uninstall.php
 135: }
 ````
 
+## File: classes/class-algolia-admin-screens.php
+````php
+  1: <?php
+  2: /**
+  3:  * Wire the plugin's admin screens: assets, the legacy URL and the Plugins screen link.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit; // @codeCoverageIgnore
+ 10: }
+ 11: /**
+ 12:  * Wire the plugin's admin screens: assets, the legacy URL and the Plugins screen link.
+ 13:  */
+ 14: final class AlgoliaAdminScreens {
+ 15: 	/**
+ 16: 	 * Slug of the top-level menu and its Settings sub-page.
+ 17: 	 */
+ 18: 	const SETTINGS_SLUG = 'algolia-woo-indexer-settings';
+ 19: 	/**
+ 20: 	 * Slug of the Indexed Fields sub-page.
+ 21: 	 */
+ 22: 	const FIELDS_SLUG = 'algolia-woo-indexer-fields';
+ 23: 	/**
+ 24: 	 * URL of the plugin's Settings page.
+ 25: 	 *
+ 26: 	 * @return string
+ 27: 	 */
+ 28: 	public function settings_url() {
+ 29: 		return admin_url( 'admin.php?page=' . self::SETTINGS_SLUG );
+ 30: 	}
+ 31: 	/**
+ 32: 	 * Name the plugin page an admin hook suffix belongs to.
+ 33: 	 *
+ 34: 	 * The suffix of a sub-page depends on the translated menu title, so the
+ 35: 	 * suffixes stored by admin_menu() are matched first. The untranslated
+ 36: 	 * suffixes are the fallback when admin_menu() has not stored them.
+ 37: 	 *
+ 38: 	 * @param string                $hook_suffix Current admin page hook.
+ 39: 	 * @param array<string, string> $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
+ 40: 	 * @return string 'settings', 'fields' or an empty string for other pages.
+ 41: 	 */
+ 42: 	public function get_plugin_page( $hook_suffix, array $page_hooks ) {
+ 43: 		$hook_suffix = (string) $hook_suffix;
+ 44: 		if ( ( $page_hooks['fields'] ?? null ) === $hook_suffix || str_ends_with( $hook_suffix, '_page_' . self::FIELDS_SLUG ) ) {
+ 45: 			return 'fields';
+ 46: 		}
+ 47: 		if ( ( $page_hooks['settings'] ?? null ) === $hook_suffix || 'toplevel_page_' . self::SETTINGS_SLUG === $hook_suffix ) {
+ 48: 			return 'settings';
+ 49: 		}
+ 50: 		return '';
+ 51: 	}
+ 52: 	/**
+ 53: 	 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
+ 54: 	 *
+ 55: 	 * @param string                $hook_suffix Current admin page hook.
+ 56: 	 * @param array<string, string> $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
+ 57: 	 * @return void
+ 58: 	 */
+ 59: 	public function enqueue_assets( $hook_suffix, array $page_hooks ) {
+ 60: 		$page = $this->get_plugin_page( $hook_suffix, $page_hooks );
+ 61: 		if ( '' === $page ) {
+ 62: 			return;
+ 63: 		}
+ 64: 		$plugin_dir  = dirname( __DIR__ );
+ 65: 		$plugin_file = $plugin_dir . '/algolia-woo-indexer.php';
+ 66: 		$stylesheet  = '/assets/css/admin.css';
+ 67: 		wp_enqueue_style(
+ 68: 			'algolia-woo-indexer-settings',
+ 69: 			plugins_url( $stylesheet, $plugin_file ),
+ 70: 			array(),
+ 71: 			(string) filemtime( $plugin_dir . $stylesheet )
+ 72: 		);
+ 73: 		if ( 'fields' !== $page ) {
+ 74: 			return;
+ 75: 		}
+ 76: 		$script = '/assets/js/indexed-fields.js';
+ 77: 		wp_enqueue_script(
+ 78: 			'algolia-woo-indexer-fields',
+ 79: 			plugins_url( $script, $plugin_file ),
+ 80: 			array(),
+ 81: 			(string) filemtime( $plugin_dir . $script ),
+ 82: 			true
+ 83: 		);
+ 84: 	}
+ 85: 	/**
+ 86: 	 * Send requests for the old Settings sub-page to the new top-level page.
+ 87: 	 *
+ 88: 	 * Hooked to `load-toplevel_page_algolia-woo-indexer-settings`. WordPress still
+ 89: 	 * resolves the old options-general.php URL to the top-level page and fires
+ 90: 	 * that hook for both URLs, so $pagenow tells the old URL apart. Redirecting
+ 91: 	 * keeps the menu highlight and the address bar on the new URL. This is a
+ 92: 	 * read-only GET redirect, so it needs no nonce and does nothing else. The
+ 93: 	 * exit is required after wp_safe_redirect(), otherwise WordPress goes on to
+ 94: 	 * render the page and the redirect is lost.
+ 95: 	 *
+ 96: 	 * @SuppressWarnings("PHPMD.ExitExpression")
+ 97: 	 *
+ 98: 	 * @return void
+ 99: 	 */
+100: 	public function redirect_legacy_settings_page() {
+101: 		global $pagenow;
+102: 		$page = filter_input( INPUT_GET, 'page', FILTER_DEFAULT );
+103: 		if ( 'options-general.php' !== $pagenow || ! is_string( $page ) || self::SETTINGS_SLUG !== sanitize_key( wp_unslash( $page ) ) ) {
+104: 			return;
+105: 		}
+106: 		wp_safe_redirect( $this->settings_url() );
+107: 		// Tests stop at the stubbed wp_safe_redirect(), so this exit is never reached in PHPUnit.
+108: 		exit; // @codeCoverageIgnore
+109: 	}
+110: 	/**
+111: 	 * Add a Settings link to the plugin's row on the Plugins screen.
+112: 	 *
+113: 	 * @param array<int|string, string> $links Existing action links.
+114: 	 * @return array<int|string, string> Action links with the Settings link first.
+115: 	 */
+116: 	public function add_settings_action_link( $links ) {
+117: 		$settings_link = '<a href="' . esc_url( $this->settings_url() ) . '">' . esc_html__( 'Settings', 'algolia-woo-indexer' ) . '</a>';
+118: 		return array_merge( array( $settings_link ), (array) $links );
+119: 	}
+120: 	/**
+121: 	 * Read the checked field keys from the Indexed Fields form.
+122: 	 *
+123: 	 * Unchecked boxes are absent from the POST data, so a missing field means
+124: 	 * that every field was unchecked.
+125: 	 *
+126: 	 * @return string[] Unslashed and sanitized field keys.
+127: 	 */
+128: 	public function get_posted_field_keys() {
+129: 		$posted = filter_input( INPUT_POST, 'algolia_woo_indexer_fields', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+130: 		$keys   = array();
+131: 		foreach ( is_array( $posted ) ? $posted : array() as $value ) {
+132: 			if ( is_string( $value ) ) {
+133: 				$keys[] = sanitize_text_field( wp_unslash( $value ) );
+134: 			}
+135: 		}
+136: 		return $keys;
+137: 	}
+138: 	/**
+139: 	 * Queue a dismissible success notice for the current admin page.
+140: 	 *
+141: 	 * @param string $message Translated, unescaped message.
+142: 	 * @return void
+143: 	 */
+144: 	public function queue_success_notice( $message ) {
+145: 		add_action(
+146: 			'admin_notices',
+147: 			static function () use ( $message ) {
+148: 				echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $message ) . '</p></div>';
+149: 			}
+150: 		);
+151: 	}
+152: }
+````
+
 ## File: classes/class-algolia-field-catalog.php
 ````php
   1: <?php
@@ -7457,441 +7524,6 @@ uninstall.php
 172: 		return is_array( $terms ) ? array_map( 'strval', array_column( $terms, 'name' ) ) : array();
 173: 	}
 174: }
-````
-
-## File: classes/class-algolia-settings-page.php
-````php
-  1: <?php
-  2: /**
-  3:  * Register, save and render the plugin's Settings page.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit; // @codeCoverageIgnore
- 10: }
- 11: /**
- 12:  * Register, save and render the plugin's Settings page.
- 13:  *
- 14:  * The settings form posts to the plugin page and is saved by save_settings() on
- 15:  * admin_init, so the Settings API sections are only used for rendering.
- 16:  */
- 17: final class AlgoliaSettingsPage {
- 18: 	/**
- 19: 	 * Connection-status service shown at the top of the page.
- 20: 	 *
- 21: 	 * @var AlgoliaConnectionStatus
- 22: 	 */
- 23: 	private $connection_status;
- 24: 	/**
- 25: 	 * Admin-screen helpers, used for the form action URL.
- 26: 	 *
- 27: 	 * @var AlgoliaAdminScreens
- 28: 	 */
- 29: 	private $screens;
- 30: 	/**
- 31: 	 * Nonce and capability checks for the settings form.
- 32: 	 *
- 33: 	 * @var AlgoliaNonces
- 34: 	 */
- 35: 	private $nonces;
- 36: 	/**
- 37: 	 * Create the Settings page.
- 38: 	 *
- 39: 	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
- 40: 	 * @param AlgoliaAdminScreens|null     $screens           Optional admin-screen helpers.
- 41: 	 * @param AlgoliaNonces|null           $nonces            Optional nonce checks.
- 42: 	 */
- 43: 	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null, ?AlgoliaNonces $nonces = null ) {
- 44: 		$this->connection_status = $connection_status ?? new AlgoliaConnectionStatus();
- 45: 		$this->screens           = $screens ?? new AlgoliaAdminScreens();
- 46: 		$this->nonces            = $nonces ?? new AlgoliaNonces();
- 47: 	}
- 48: 	/**
- 49: 	 * Retrieve the saved connection settings.
- 50: 	 *
- 51: 	 * @return array Saved Application ID, write and search keys, and index name.
- 52: 	 */
- 53: 	public static function get_algolia_settings() {
- 54: 		return array(
- 55: 			'application_id' => get_option( ALGOWOO_DB_OPTION . ALGOLIA_APP_ID ),
- 56: 			'api_key'        => get_option( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY ),
- 57: 			'search_api_key' => get_option( ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY ),
- 58: 			'index_name'     => get_option( ALGOWOO_DB_OPTION . INDEX_NAME ),
- 59: 		);
- 60: 	}
- 61: 	/**
- 62: 	 * Add the settings section and its fields. Hooked on admin_init.
- 63: 	 *
- 64: 	 * Field output is handled by the AlgoliaSettingsFields class.
- 65: 	 *
- 66: 	 * @return void
- 67: 	 */
- 68: 	public function register_sections() {
- 69: 		add_settings_section(
- 70: 			'algolia_woo_indexer_main',
- 71: 			esc_html__( 'Algolia Woo Plugin Settings', 'algolia-woo-indexer' ),
- 72: 			array( AlgoliaSettingsFields::class, 'render_section_text' ),
- 73: 			'algolia_woo_indexer'
- 74: 		);
- 75: 		/**
- 76: 		 * Field id => array( title, render method, whether the title label targets the input ).
- 77: 		 * The automatic indexing checkbox renders its own label, so it has no label_for.
- 78: 		 */
- 79: 		$fields = array(
- 80: 			'algolia_woo_indexer_application_id' => array( esc_html__( 'Application ID', 'algolia-woo-indexer' ), 'render_application_id_field', true ),
- 81: 			'algolia_woo_indexer_search_api_key' => array( esc_html__( 'Search API Key', 'algolia-woo-indexer' ), 'render_search_api_key_field', true ),
- 82: 			'algolia_woo_indexer_admin_api_key'  => array( esc_html__( 'Write API Key', 'algolia-woo-indexer' ), 'render_write_api_key_field', true ),
- 83: 			'algolia_woo_indexer_index_name'     => array( esc_html__( 'Index name', 'algolia-woo-indexer' ), 'render_index_name_field', true ),
- 84: 			'algolia_woo_indexer_automatically_send_new_products' => array( esc_html__( 'Automatic indexing', 'algolia-woo-indexer' ), 'render_auto_send_field', false ),
- 85: 		);
- 86: 		foreach ( $fields as $field_id => $field ) {
- 87: 			add_settings_field(
- 88: 				$field_id,
- 89: 				$field[0],
- 90: 				array( AlgoliaSettingsFields::class, $field[1] ),
- 91: 				'algolia_woo_indexer',
- 92: 				'algolia_woo_indexer_main',
- 93: 				$field[2] ? array( 'label_for' => $field_id ) : array()
- 94: 			);
- 95: 		}
- 96: 	}
- 97: 	/**
- 98: 	 * Save a submitted settings form. Hooked on admin_init.
- 99: 	 *
-100: 	 * @return void
-101: 	 */
-102: 	public function save_settings() {
-103: 		/**
-104: 		 * Both the nonce and the manage_options capability are enforced here before
-105: 		 * anything is written to the database.
-106: 		 */
-107: 		if ( ! $this->nonces->verify_settings_nonce() ) {
-108: 			return;
-109: 		}
-110: 		$options = array(
-111: 			ALGOWOO_DB_OPTION . ALGOLIA_APP_ID         => $this->get_posted_setting( 'algolia_woo_indexer_application_id', 'id' ),
-112: 			ALGOWOO_DB_OPTION . ALGOLIA_API_KEY        => $this->get_posted_setting( 'algolia_woo_indexer_admin_api_key', 'key' ),
-113: 			ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY => $this->get_posted_setting( 'algolia_woo_indexer_search_api_key', 'key' ),
-114: 			ALGOWOO_DB_OPTION . INDEX_NAME             => $this->get_posted_setting( 'algolia_woo_indexer_index_name', 'name' ),
-115: 		);
-116: 		// The API keys are only needed in admin, on product saves and in the send job.
-117: 		$not_autoloaded = array( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY, ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY );
-118: 		foreach ( $options as $option_key => $option_value ) {
-119: 			if ( '' !== $option_value ) {
-120: 				update_option( $option_key, $option_value, in_array( $option_key, $not_autoloaded, true ) ? false : null );
-121: 			}
-122: 		}
-123: 		/**
-124: 		 * The checkbox is absent from the POST data when unchecked, so the value 0 has
-125: 		 * to be written unconditionally for automatic indexing to be switchable off.
-126: 		 */
-127: 		$auto_send = filter_input( INPUT_POST, 'algolia_woo_indexer_automatically_send_new_products', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-128: 		update_option( ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS, empty( $auto_send ) ? '0' : '1' );
-129: 	}
-130: 	/**
-131: 	 * Read a single submitted settings value, unslash it and sanitize it.
-132: 	 *
-133: 	 * @param string $field_name Name of the POST field holding the value array.
-134: 	 * @param string $key        Array key inside the POST field.
-135: 	 * @return string Sanitized value, or an empty string when it was not submitted.
-136: 	 */
-137: 	private function get_posted_setting( $field_name, $key ) {
-138: 		$field = filter_input( INPUT_POST, $field_name, FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
-139: 		if ( ! is_array( $field ) || ! isset( $field[ $key ] ) || ! is_string( $field[ $key ] ) ) {
-140: 			return '';
-141: 		}
-142: 		return sanitize_text_field( wp_unslash( $field[ $key ] ) );
-143: 	}
-144: 	/**
-145: 	 * Display the settings and let the user change them.
-146: 	 *
-147: 	 * @return void
-148: 	 */
-149: 	public function render() {
-150: 		/**
-151: 		 * Verify that the user can access the settings page
-152: 		 */
-153: 		if ( ! current_user_can( 'manage_options' ) ) {
-154: 			wp_die( esc_html__( 'Action not allowed.', 'algolia-woo-indexer' ) );
-155: 		}
-156: 		$form_url = $this->screens->settings_url();
-157: 		?>
-158: 		<div class="wrap algowoo-settings">
-159: 			<h1><?php echo esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ); ?></h1>
-160: 			<?php
-161: 			$this->connection_status->display_algolia_connection_status( self::get_algolia_settings() );
-162: 			// The connection result is cached for this request, so this makes no second request to Algolia.
-163: 			( new AlgoliaSetupChecklist() )->render( $this->connection_status->get_algolia_connection_status( self::get_algolia_settings() ) );
-164: 			?>
-165: 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
-166: 				<?php
-167: 				do_settings_sections( 'algolia_woo_indexer' );
-168: 				submit_button( __( 'Save Settings', 'algolia-woo-indexer' ) );
-169: 				?>
-170: 			</form>
-171: 			<hr />
-172: 			<h2><?php echo esc_html__( 'Product indexing', 'algolia-woo-indexer' ); ?></h2>
-173: 			<p><?php echo esc_html__( 'Send your products using the saved connection settings. Save any changes above before starting.', 'algolia-woo-indexer' ); ?></p>
-174: 			<?php
-175: 			$this->render_full_send_status();
-176: 			$this->render_last_auto_send();
-177: 			?>
-178: 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
-179: 				<?php wp_nonce_field( 'send_products_to_algolia_nonce_action', 'send_products_to_algolia_nonce_name' ); ?>
-180: 				<input type="hidden" name="send_products_to_algolia" id="send_products_to_algolia" value="true" />
-181: 				<?php submit_button( __( 'Send products to Algolia', 'algolia-woo-indexer' ), 'primary', 'send_products_submit' ); ?>
-182: 			</form>
-183: 		</div>
-184: 		<?php
-185: 	}
-186: 	/**
-187: 	 * Show the progress or result of the last "send all", which runs in background jobs.
-188: 	 *
-189: 	 * Nothing is shown before the first one.
-190: 	 *
-191: 	 * @return void
-192: 	 */
-193: 	private function render_full_send_status() {
-194: 		$status = ( new AlgoliaFullSend() )->get_status();
-195: 		if ( 0 === $status['started'] ) {
-196: 			return;
-197: 		}
-198: 		/* translators: %s: Time since the send started, such as "5 mins". */
-199: 		$when = sprintf( __( 'started %s ago', 'algolia-woo-indexer' ), human_time_diff( $status['started'] ) );
-200: 		if ( '' !== $status['error'] ) {
-201: 			$this->render_failure( __( 'The last send of all products failed', 'algolia-woo-indexer' ), $when, $status['error'], __( 'Fix the problem, then send all products again.', 'algolia-woo-indexer' ) );
-202: 			return;
-203: 		}
-204: 		$message = $status['done']
-205: 			/* translators: 1: Number of products sent, 2: Number of products removed, 3: Time since the send started, such as "started 5 mins ago". */
-206: 			? _n( 'Last send of all products: %1$s product sent, %2$s removed (%3$s).', 'Last send of all products: %1$s products sent, %2$s removed (%3$s).', $status['sent'], 'algolia-woo-indexer' )
-207: 			/* translators: 1: Number of products sent so far, 2: Number of published products, 3: Time since the send started, such as "started 5 mins ago". */
-208: 			: __( 'Sending all products to Algolia: %1$s of %2$s sent so far (%3$s). Reload the page to update.', 'algolia-woo-indexer' );
-209: 		printf(
-210: 			'<p class="description">%s</p>',
-211: 			esc_html(
-212: 				sprintf(
-213: 					$message,
-214: 					number_format_i18n( $status['sent'] ),
-215: 					number_format_i18n( $status['done'] ? $status['removed'] : $status['total'] ),
-216: 					$when
-217: 				)
-218: 			)
-219: 		);
-220: 		$this->render_not_removed( $status['not_removed'] );
-221: 	}
-222: 	/**
-223: 	 * Show the result of the last automatic send, which runs when no admin is watching.
-224: 	 *
-225: 	 * Nothing is shown before the first automatic send.
-226: 	 *
-227: 	 * @return void
-228: 	 */
-229: 	private function render_last_auto_send() {
-230: 		$last = get_option( ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND );
-231: 		if ( ! is_array( $last ) || ! isset( $last['time'] ) ) {
-232: 			return;
-233: 		}
-234: 		/* translators: %s: Time since the send, such as "5 mins". */
-235: 		$when = sprintf( __( '%s ago', 'algolia-woo-indexer' ), human_time_diff( (int) $last['time'] ) );
-236: 		if ( ! empty( $last['error'] ) ) {
-237: 			$this->render_failure( __( 'The last automatic send failed', 'algolia-woo-indexer' ), $when, (string) $last['error'], __( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ) );
-238: 			return;
-239: 		}
-240: 		$sent = (int) ( $last['sent'] ?? 0 );
-241: 		printf(
-242: 			'<p class="description">%s</p>',
-243: 			esc_html(
-244: 				sprintf(
-245: 					/* translators: 1: Number of products updated, 2: Number of products removed, 3: Time since the send, such as "5 mins ago". */
-246: 					_n( 'Last automatic send: %1$s product updated, %2$s removed, %3$s.', 'Last automatic send: %1$s products updated, %2$s removed, %3$s.', $sent, 'algolia-woo-indexer' ),
-247: 					number_format_i18n( $sent ),
-248: 					number_format_i18n( (int) ( $last['removed'] ?? 0 ) ),
-249: 					$when
-250: 				)
-251: 			)
-252: 		);
-253: 		$this->render_not_removed( (int) ( $last['not_removed'] ?? 0 ) );
-254: 	}
-255: 	/**
-256: 	 * Explain that products could not be removed from Algolia, because the Write API Key lacks the permission.
-257: 	 *
-258: 	 * Removal is optional, so this is a warning and the send still counts as
-259: 	 * successful. Nothing is shown when every removal worked.
-260: 	 *
-261: 	 * @param int $count Number of products that could not be removed.
-262: 	 * @return void
-263: 	 */
-264: 	private function render_not_removed( $count ) {
-265: 		if ( $count < 1 ) {
-266: 			return;
-267: 		}
-268: 		printf(
-269: 			'<div class="notice notice-warning inline"><p>%s</p></div>',
-270: 			esc_html(
-271: 				sprintf(
-272: 					/* translators: %s: Number of products. */
-273: 					_n(
-274: 						'%s product that left the shop is still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
-275: 						'%s products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
-276: 						$count,
-277: 						'algolia-woo-indexer'
-278: 					),
-279: 					number_format_i18n( $count )
-280: 				)
-281: 			)
-282: 		);
-283: 	}
-284: 	/**
-285: 	 * Show a failed background send as an inline error notice.
-286: 	 *
-287: 	 * @param string $heading Translated heading.
-288: 	 * @param string $when    When the send ran, such as "5 mins ago".
-289: 	 * @param string $error   Error message stored by the send.
-290: 	 * @param string $advice  Translated next step.
-291: 	 * @return void
-292: 	 */
-293: 	private function render_failure( $heading, $when, $error, $advice ) {
-294: 		?>
-295: 		<div class="notice notice-error inline">
-296: 			<p><strong><?php echo esc_html( $heading ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
-297: 			<p><?php echo esc_html( $error ); ?></p>
-298: 			<p><?php echo esc_html( $advice ); ?></p>
-299: 		</div>
-300: 		<?php
-301: 	}
-302: }
-````
-
-## File: classes/class-algolia-setup-checklist.php
-````php
-  1: <?php
-  2: /**
-  3:  * Getting-started checklist for the Settings page.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit; // @codeCoverageIgnore
- 10: }
- 11: /**
- 12:  * Getting-started checklist for the Settings page.
- 13:  *
- 14:  * Tells a new store what is still missing before products can be sent:
- 15:  * a working Algolia connection and at least one published product, plus the
- 16:  * optional global attributes. It disappears once the store is ready, so
- 17:  * established stores never see it.
- 18:  */
- 19: final class AlgoliaSetupChecklist {
- 20: 	/**
- 21: 	 * The checklist steps for a connection status.
- 22: 	 *
- 23: 	 * @param array $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
- 24: 	 * @return list<array{key: string, label: string, done: bool, optional: bool, url: string, link: string}>
- 25: 	 */
- 26: 	public function get_steps( array $connection_status ): array {
- 27: 		$product_counts = wp_count_posts( 'product' );
- 28: 		$has_products   = isset( $product_counts->publish ) && (int) $product_counts->publish > 0;
- 29: 		$has_attributes = function_exists( 'wc_get_attribute_taxonomies' ) && array() !== wc_get_attribute_taxonomies();
- 30: 		return array(
- 31: 			array(
- 32: 				'key'      => 'connect',
- 33: 				'label'    => __( 'Connect to Algolia', 'algolia-woo-indexer' ),
- 34: 				'done'     => ! empty( $connection_status['connected'] ),
- 35: 				'optional' => false,
- 36: 				'url'      => admin_url( 'admin.php?page=algolia-woo-indexer-settings#algolia_woo_indexer_application_id' ),
- 37: 				'link'     => __( 'Enter your Algolia details', 'algolia-woo-indexer' ),
- 38: 			),
- 39: 			array(
- 40: 				'key'      => 'products',
- 41: 				'label'    => __( 'Publish at least one product', 'algolia-woo-indexer' ),
- 42: 				'done'     => $has_products,
- 43: 				'optional' => false,
- 44: 				'url'      => admin_url( 'post-new.php?post_type=product' ),
- 45: 				'link'     => __( 'Add a product', 'algolia-woo-indexer' ),
- 46: 			),
- 47: 			array(
- 48: 				'key'      => 'attributes',
- 49: 				'label'    => __( 'Add attributes such as Color and Size, so shoppers can filter by them', 'algolia-woo-indexer' ),
- 50: 				'done'     => $has_attributes,
- 51: 				'optional' => true,
- 52: 				'url'      => admin_url( 'edit.php?post_type=product&page=product_attributes' ),
- 53: 				'link'     => __( 'Add attributes', 'algolia-woo-indexer' ),
- 54: 			),
- 55: 		);
- 56: 	}
- 57: 	/**
- 58: 	 * Whether every required step is done, so the checklist can be hidden.
- 59: 	 *
- 60: 	 * @param list<array{key: string, label: string, done: bool, optional: bool, url: string, link: string}> $steps Checklist steps.
- 61: 	 * @return bool
- 62: 	 */
- 63: 	public function is_ready( array $steps ): bool {
- 64: 		foreach ( $steps as $step ) {
- 65: 			if ( ! $step['optional'] && ! $step['done'] ) {
- 66: 				return false;
- 67: 			}
- 68: 		}
- 69: 		return true;
- 70: 	}
- 71: 	/**
- 72: 	 * Print the checklist, unless the store is already ready.
- 73: 	 *
- 74: 	 * @param array $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
- 75: 	 * @return void
- 76: 	 */
- 77: 	public function render( array $connection_status ): void {
- 78: 		$steps = $this->get_steps( $connection_status );
- 79: 		if ( $this->is_ready( $steps ) ) {
- 80: 			return;
- 81: 		}
- 82: 		?>
- 83: 		<div class="notice notice-info inline algowoo-checklist">
- 84: 			<h2><?php echo esc_html__( 'Getting started', 'algolia-woo-indexer' ); ?></h2>
- 85: 			<p><?php echo esc_html__( 'Finish these steps before sending products to Algolia. This box disappears when you are ready.', 'algolia-woo-indexer' ); ?></p>
- 86: 			<ol>
- 87: 				<?php foreach ( $steps as $step ) : ?>
- 88: 					<?php list( $state, $icon, $text ) = $this->get_step_state( $step ); ?>
- 89: 					<li class="algowoo-checklist-step algowoo-checklist-<?php echo esc_attr( $state ); ?>" data-algowoo-step="<?php echo esc_attr( $step['key'] ); ?>">
- 90: 						<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
- 91: 						<span class="algowoo-checklist-state"><?php echo esc_html( $text ); ?></span>
- 92: 						<span class="algowoo-checklist-label"><?php echo esc_html( $step['label'] ); ?></span>
- 93: 						<?php if ( ! $step['done'] ) : ?>
- 94: 							<a href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['link'] ); ?></a>
- 95: 						<?php endif; ?>
- 96: 					</li>
- 97: 				<?php endforeach; ?>
- 98: 			</ol>
- 99: 		</div>
-100: 		<?php
-101: 	}
-102: 	/**
-103: 	 * The state of one checklist step, with its icon and visible text.
-104: 	 *
-105: 	 * The state is shown as visible text, not only as an icon or colour.
-106: 	 *
-107: 	 * @param array{key: string, label: string, done: bool, optional: bool, url: string, link: string} $step Checklist step.
-108: 	 * @return array{string, string, string} State slug, dashicon class and state text.
-109: 	 */
-110: 	private function get_step_state( array $step ): array {
-111: 		$states = array(
-112: 			'done'     => array( 'dashicons-yes-alt', __( 'Done', 'algolia-woo-indexer' ) ),
-113: 			'optional' => array( 'dashicons-marker', __( 'Optional', 'algolia-woo-indexer' ) ),
-114: 			'todo'     => array( 'dashicons-warning', __( 'To do', 'algolia-woo-indexer' ) ),
-115: 		);
-116: 		$state  = 'todo';
-117: 		if ( $step['optional'] ) {
-118: 			$state = 'optional';
-119: 		}
-120: 		if ( $step['done'] ) {
-121: 			$state = 'done';
-122: 		}
-123: 		return array( $state, $states[ $state ][0], $states[ $state ][1] );
-124: 	}
-125: }
 ````
 
 ## File: classes/class-verify-nonces.php
@@ -8660,86 +8292,24 @@ uninstall.php
 62: }
 ````
 
-## File: phpstan.neon.dist
-````
- 1: parameters:
- 2: 	level: 5
- 3: 	phpVersion:
- 4: 		min: 80500
- 5: 		max: 80699
- 6: 	paths:
- 7: 		- classes
- 8: 		- algolia-woo-indexer.php
- 9: 		- uninstall.php
-10: 	scanFiles:
-11: 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
-````
-
-## File: .github/workflows/phpcs-autofix.yml
-````yaml
- 1: name: PHP CodeSniffer Autofix
- 2: permissions:
- 3:   contents: write
- 4:   pull-requests: write
- 5: on:
- 6:   pull_request:
- 7:     branches:
- 8:       - master
- 9:   workflow_dispatch:
-10: jobs:
-11:   phpcs_autofix:
-12:     runs-on: ubuntu-latest
-13:     steps:
-14:       - name: Checkout code
-15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-16:         with:
-17:           ref: ${{ github.head_ref }}
-18:       - name: Set up PHP
-19:         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-20:         with:
-21:           php-version: "8.5"
-22:           extensions: mbstring, xml, ctype, iconv, json
-23:           tools: composer
-24:       # composer.json already declares php_codesniffer, wpcs and
-25:       # phpcompatibility-wp under require-dev, and already sets the two
-26:       # required allow-plugins entries. Installing from it keeps the job
-27:       # reproducible and avoids rewriting composer.json inside the runner.
-28:       - name: Install dependencies
-29:         run: composer install --no-interaction --no-progress
-30:       - name: Run PHPCBF to fix coding standards
-31:         run: vendor/bin/phpcbf --standard=phpcs.xml --extensions=php . || true
-32:       - name: Commit and Push PHPCBF fixes
-33:         env:
-34:           HEAD_REF: ${{ github.head_ref }}
-35:           REF_NAME: ${{ github.ref_name }}
-36:         run: |
-37:           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-38:           git config --local user.name "github-actions[bot]"
-39:           echo "Current git status:"
-40:           git status
-41:           # Add all changed files. phpcbf modifies files in place.
-42:           # We expect only .php files to be changed by phpcbf.
-43:           git add .
-44:           # Check again if staging made any difference to status, then commit
-45:           echo "Git status after add:"
-46:           git status
-47:           if git diff --staged --quiet; then
-48:             echo "No changes staged, nothing to commit."
-49:           else
-50:             echo "Staged changes found, attempting commit..."
-51:             git commit -m "Apply PHPCBF fixes [skip ci]" -m "Automated PHPCBF fixes." --no-verify
-52:             # Determine the branch to push to
-53:             # For PRs, github.head_ref is the source branch name.
-54:             # For workflow_dispatch, github.ref_name is the branch the workflow was run on.
-55:             if [[ -n "$HEAD_REF" ]]; then
-56:               BRANCH_NAME="$HEAD_REF"
-57:             else
-58:               BRANCH_NAME="$REF_NAME"
-59:             fi
-60:             echo "Pushing changes to branch: $BRANCH_NAME"
-61:             git push origin "$BRANCH_NAME"
-62:             echo "Changes pushed successfully."
-63:           fi
+## File: phpcs.xml
+````xml
+ 1: <?xml version="1.0"?>
+ 2: <ruleset name="">
+ 3: 	<description>Generally-applicable sniffs for WordPress plugins</description>
+ 4: 	<rule ref="WordPress">
+ 5: 		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase" />
+ 6: 		<exclude name="WordPress.Files.FileName.InvalidClassFileName" />
+ 7: 	</rule>
+ 8: 	<rule ref="PHPCompatibility"/>
+ 9: 	<config name="testVersion" value="8.5-"/>
+10: 	<arg name="extensions" value="php"/>
+11: 	<arg value="s"/>
+12: 	<exclude-pattern>*/dev-lib/*</exclude-pattern>
+13: 	<exclude-pattern>*/node_modules/*</exclude-pattern>
+14: 	<exclude-pattern>*/vendor/*</exclude-pattern>
+15: 	<exclude-pattern>.github/</exclude-pattern>
+16: </ruleset>
 ````
 
 ## File: .github/workflows/release.yml
@@ -9390,6 +8960,441 @@ uninstall.php
 107: 		<?php
 108: 	}
 109: }
+````
+
+## File: classes/class-algolia-settings-page.php
+````php
+  1: <?php
+  2: /**
+  3:  * Register, save and render the plugin's Settings page.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit; // @codeCoverageIgnore
+ 10: }
+ 11: /**
+ 12:  * Register, save and render the plugin's Settings page.
+ 13:  *
+ 14:  * The settings form posts to the plugin page and is saved by save_settings() on
+ 15:  * admin_init, so the Settings API sections are only used for rendering.
+ 16:  */
+ 17: final class AlgoliaSettingsPage {
+ 18: 	/**
+ 19: 	 * Connection-status service shown at the top of the page.
+ 20: 	 *
+ 21: 	 * @var AlgoliaConnectionStatus
+ 22: 	 */
+ 23: 	private $connection_status;
+ 24: 	/**
+ 25: 	 * Admin-screen helpers, used for the form action URL.
+ 26: 	 *
+ 27: 	 * @var AlgoliaAdminScreens
+ 28: 	 */
+ 29: 	private $screens;
+ 30: 	/**
+ 31: 	 * Nonce and capability checks for the settings form.
+ 32: 	 *
+ 33: 	 * @var AlgoliaNonces
+ 34: 	 */
+ 35: 	private $nonces;
+ 36: 	/**
+ 37: 	 * Create the Settings page.
+ 38: 	 *
+ 39: 	 * @param AlgoliaConnectionStatus|null $connection_status Optional connection-status service.
+ 40: 	 * @param AlgoliaAdminScreens|null     $screens           Optional admin-screen helpers.
+ 41: 	 * @param AlgoliaNonces|null           $nonces            Optional nonce checks.
+ 42: 	 */
+ 43: 	public function __construct( ?AlgoliaConnectionStatus $connection_status = null, ?AlgoliaAdminScreens $screens = null, ?AlgoliaNonces $nonces = null ) {
+ 44: 		$this->connection_status = $connection_status ?? new AlgoliaConnectionStatus();
+ 45: 		$this->screens           = $screens ?? new AlgoliaAdminScreens();
+ 46: 		$this->nonces            = $nonces ?? new AlgoliaNonces();
+ 47: 	}
+ 48: 	/**
+ 49: 	 * Retrieve the saved connection settings.
+ 50: 	 *
+ 51: 	 * @return array{application_id: mixed, api_key: mixed, search_api_key: mixed, index_name: mixed} Saved Application ID, write and search keys, and index name.
+ 52: 	 */
+ 53: 	public static function get_algolia_settings() {
+ 54: 		return array(
+ 55: 			'application_id' => get_option( ALGOWOO_DB_OPTION . ALGOLIA_APP_ID ),
+ 56: 			'api_key'        => get_option( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY ),
+ 57: 			'search_api_key' => get_option( ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY ),
+ 58: 			'index_name'     => get_option( ALGOWOO_DB_OPTION . INDEX_NAME ),
+ 59: 		);
+ 60: 	}
+ 61: 	/**
+ 62: 	 * Add the settings section and its fields. Hooked on admin_init.
+ 63: 	 *
+ 64: 	 * Field output is handled by the AlgoliaSettingsFields class.
+ 65: 	 *
+ 66: 	 * @return void
+ 67: 	 */
+ 68: 	public function register_sections() {
+ 69: 		add_settings_section(
+ 70: 			'algolia_woo_indexer_main',
+ 71: 			esc_html__( 'Algolia Woo Plugin Settings', 'algolia-woo-indexer' ),
+ 72: 			array( AlgoliaSettingsFields::class, 'render_section_text' ),
+ 73: 			'algolia_woo_indexer'
+ 74: 		);
+ 75: 		/**
+ 76: 		 * Field id => array( title, render method, whether the title label targets the input ).
+ 77: 		 * The automatic indexing checkbox renders its own label, so it has no label_for.
+ 78: 		 */
+ 79: 		$fields = array(
+ 80: 			'algolia_woo_indexer_application_id' => array( esc_html__( 'Application ID', 'algolia-woo-indexer' ), 'render_application_id_field', true ),
+ 81: 			'algolia_woo_indexer_search_api_key' => array( esc_html__( 'Search API Key', 'algolia-woo-indexer' ), 'render_search_api_key_field', true ),
+ 82: 			'algolia_woo_indexer_admin_api_key'  => array( esc_html__( 'Write API Key', 'algolia-woo-indexer' ), 'render_write_api_key_field', true ),
+ 83: 			'algolia_woo_indexer_index_name'     => array( esc_html__( 'Index name', 'algolia-woo-indexer' ), 'render_index_name_field', true ),
+ 84: 			'algolia_woo_indexer_automatically_send_new_products' => array( esc_html__( 'Automatic indexing', 'algolia-woo-indexer' ), 'render_auto_send_field', false ),
+ 85: 		);
+ 86: 		foreach ( $fields as $field_id => $field ) {
+ 87: 			add_settings_field(
+ 88: 				$field_id,
+ 89: 				$field[0],
+ 90: 				array( AlgoliaSettingsFields::class, $field[1] ),
+ 91: 				'algolia_woo_indexer',
+ 92: 				'algolia_woo_indexer_main',
+ 93: 				$field[2] ? array( 'label_for' => $field_id ) : array()
+ 94: 			);
+ 95: 		}
+ 96: 	}
+ 97: 	/**
+ 98: 	 * Save a submitted settings form. Hooked on admin_init.
+ 99: 	 *
+100: 	 * @return void
+101: 	 */
+102: 	public function save_settings() {
+103: 		/**
+104: 		 * Both the nonce and the manage_options capability are enforced here before
+105: 		 * anything is written to the database.
+106: 		 */
+107: 		if ( ! $this->nonces->verify_settings_nonce() ) {
+108: 			return;
+109: 		}
+110: 		$options = array(
+111: 			ALGOWOO_DB_OPTION . ALGOLIA_APP_ID         => $this->get_posted_setting( 'algolia_woo_indexer_application_id', 'id' ),
+112: 			ALGOWOO_DB_OPTION . ALGOLIA_API_KEY        => $this->get_posted_setting( 'algolia_woo_indexer_admin_api_key', 'key' ),
+113: 			ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY => $this->get_posted_setting( 'algolia_woo_indexer_search_api_key', 'key' ),
+114: 			ALGOWOO_DB_OPTION . INDEX_NAME             => $this->get_posted_setting( 'algolia_woo_indexer_index_name', 'name' ),
+115: 		);
+116: 		// The API keys are only needed in admin, on product saves and in the send job.
+117: 		$not_autoloaded = array( ALGOWOO_DB_OPTION . ALGOLIA_API_KEY, ALGOWOO_DB_OPTION . ALGOLIA_SEARCH_API_KEY );
+118: 		foreach ( $options as $option_key => $option_value ) {
+119: 			if ( '' !== $option_value ) {
+120: 				update_option( $option_key, $option_value, in_array( $option_key, $not_autoloaded, true ) ? false : null );
+121: 			}
+122: 		}
+123: 		/**
+124: 		 * The checkbox is absent from the POST data when unchecked, so the value 0 has
+125: 		 * to be written unconditionally for automatic indexing to be switchable off.
+126: 		 */
+127: 		$auto_send = filter_input( INPUT_POST, 'algolia_woo_indexer_automatically_send_new_products', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+128: 		update_option( ALGOWOO_DB_OPTION . AUTOMATICALLY_SEND_NEW_PRODUCTS, empty( $auto_send ) ? '0' : '1' );
+129: 	}
+130: 	/**
+131: 	 * Read a single submitted settings value, unslash it and sanitize it.
+132: 	 *
+133: 	 * @param string $field_name Name of the POST field holding the value array.
+134: 	 * @param string $key        Array key inside the POST field.
+135: 	 * @return string Sanitized value, or an empty string when it was not submitted.
+136: 	 */
+137: 	private function get_posted_setting( $field_name, $key ) {
+138: 		$field = filter_input( INPUT_POST, $field_name, FILTER_DEFAULT, FILTER_REQUIRE_ARRAY );
+139: 		if ( ! is_array( $field ) || ! isset( $field[ $key ] ) || ! is_string( $field[ $key ] ) ) {
+140: 			return '';
+141: 		}
+142: 		return sanitize_text_field( wp_unslash( $field[ $key ] ) );
+143: 	}
+144: 	/**
+145: 	 * Display the settings and let the user change them.
+146: 	 *
+147: 	 * @return void
+148: 	 */
+149: 	public function render() {
+150: 		/**
+151: 		 * Verify that the user can access the settings page
+152: 		 */
+153: 		if ( ! current_user_can( 'manage_options' ) ) {
+154: 			wp_die( esc_html__( 'Action not allowed.', 'algolia-woo-indexer' ) );
+155: 		}
+156: 		$form_url = $this->screens->settings_url();
+157: 		?>
+158: 		<div class="wrap algowoo-settings">
+159: 			<h1><?php echo esc_html__( 'Algolia Woo Indexer Settings', 'algolia-woo-indexer' ); ?></h1>
+160: 			<?php
+161: 			$this->connection_status->display_algolia_connection_status( self::get_algolia_settings() );
+162: 			// The connection result is cached for this request, so this makes no second request to Algolia.
+163: 			( new AlgoliaSetupChecklist() )->render( $this->connection_status->get_algolia_connection_status( self::get_algolia_settings() ) );
+164: 			?>
+165: 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
+166: 				<?php
+167: 				do_settings_sections( 'algolia_woo_indexer' );
+168: 				submit_button( __( 'Save Settings', 'algolia-woo-indexer' ) );
+169: 				?>
+170: 			</form>
+171: 			<hr />
+172: 			<h2><?php echo esc_html__( 'Product indexing', 'algolia-woo-indexer' ); ?></h2>
+173: 			<p><?php echo esc_html__( 'Send your products using the saved connection settings. Save any changes above before starting.', 'algolia-woo-indexer' ); ?></p>
+174: 			<?php
+175: 			$this->render_full_send_status();
+176: 			$this->render_last_auto_send();
+177: 			?>
+178: 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
+179: 				<?php wp_nonce_field( 'send_products_to_algolia_nonce_action', 'send_products_to_algolia_nonce_name' ); ?>
+180: 				<input type="hidden" name="send_products_to_algolia" id="send_products_to_algolia" value="true" />
+181: 				<?php submit_button( __( 'Send products to Algolia', 'algolia-woo-indexer' ), 'primary', 'send_products_submit' ); ?>
+182: 			</form>
+183: 		</div>
+184: 		<?php
+185: 	}
+186: 	/**
+187: 	 * Show the progress or result of the last "send all", which runs in background jobs.
+188: 	 *
+189: 	 * Nothing is shown before the first one.
+190: 	 *
+191: 	 * @return void
+192: 	 */
+193: 	private function render_full_send_status() {
+194: 		$status = ( new AlgoliaFullSend() )->get_status();
+195: 		if ( 0 === $status['started'] ) {
+196: 			return;
+197: 		}
+198: 		/* translators: %s: Time since the send started, such as "5 mins". */
+199: 		$when = sprintf( __( 'started %s ago', 'algolia-woo-indexer' ), human_time_diff( $status['started'] ) );
+200: 		if ( '' !== $status['error'] ) {
+201: 			$this->render_failure( __( 'The last send of all products failed', 'algolia-woo-indexer' ), $when, $status['error'], __( 'Fix the problem, then send all products again.', 'algolia-woo-indexer' ) );
+202: 			return;
+203: 		}
+204: 		$message = $status['done']
+205: 			/* translators: 1: Number of products sent, 2: Number of products removed, 3: Time since the send started, such as "started 5 mins ago". */
+206: 			? _n( 'Last send of all products: %1$s product sent, %2$s removed (%3$s).', 'Last send of all products: %1$s products sent, %2$s removed (%3$s).', $status['sent'], 'algolia-woo-indexer' )
+207: 			/* translators: 1: Number of products sent so far, 2: Number of published products, 3: Time since the send started, such as "started 5 mins ago". */
+208: 			: __( 'Sending all products to Algolia: %1$s of %2$s sent so far (%3$s). Reload the page to update.', 'algolia-woo-indexer' );
+209: 		printf(
+210: 			'<p class="description">%s</p>',
+211: 			esc_html(
+212: 				sprintf(
+213: 					$message,
+214: 					number_format_i18n( $status['sent'] ),
+215: 					number_format_i18n( $status['done'] ? $status['removed'] : $status['total'] ),
+216: 					$when
+217: 				)
+218: 			)
+219: 		);
+220: 		$this->render_not_removed( $status['not_removed'] );
+221: 	}
+222: 	/**
+223: 	 * Show the result of the last automatic send, which runs when no admin is watching.
+224: 	 *
+225: 	 * Nothing is shown before the first automatic send.
+226: 	 *
+227: 	 * @return void
+228: 	 */
+229: 	private function render_last_auto_send() {
+230: 		$last = get_option( ALGOWOO_DB_OPTION . ALGOWOO_LAST_AUTO_SEND );
+231: 		if ( ! is_array( $last ) || ! isset( $last['time'] ) ) {
+232: 			return;
+233: 		}
+234: 		/* translators: %s: Time since the send, such as "5 mins". */
+235: 		$when = sprintf( __( '%s ago', 'algolia-woo-indexer' ), human_time_diff( (int) $last['time'] ) );
+236: 		if ( ! empty( $last['error'] ) ) {
+237: 			$this->render_failure( __( 'The last automatic send failed', 'algolia-woo-indexer' ), $when, (string) $last['error'], __( 'Products saved since then may be out of date in Algolia. Fix the problem, then send all products below.', 'algolia-woo-indexer' ) );
+238: 			return;
+239: 		}
+240: 		$sent = (int) ( $last['sent'] ?? 0 );
+241: 		printf(
+242: 			'<p class="description">%s</p>',
+243: 			esc_html(
+244: 				sprintf(
+245: 					/* translators: 1: Number of products updated, 2: Number of products removed, 3: Time since the send, such as "5 mins ago". */
+246: 					_n( 'Last automatic send: %1$s product updated, %2$s removed, %3$s.', 'Last automatic send: %1$s products updated, %2$s removed, %3$s.', $sent, 'algolia-woo-indexer' ),
+247: 					number_format_i18n( $sent ),
+248: 					number_format_i18n( (int) ( $last['removed'] ?? 0 ) ),
+249: 					$when
+250: 				)
+251: 			)
+252: 		);
+253: 		$this->render_not_removed( (int) ( $last['not_removed'] ?? 0 ) );
+254: 	}
+255: 	/**
+256: 	 * Explain that products could not be removed from Algolia, because the Write API Key lacks the permission.
+257: 	 *
+258: 	 * Removal is optional, so this is a warning and the send still counts as
+259: 	 * successful. Nothing is shown when every removal worked.
+260: 	 *
+261: 	 * @param int $count Number of products that could not be removed.
+262: 	 * @return void
+263: 	 */
+264: 	private function render_not_removed( $count ) {
+265: 		if ( $count < 1 ) {
+266: 			return;
+267: 		}
+268: 		printf(
+269: 			'<div class="notice notice-warning inline"><p>%s</p></div>',
+270: 			esc_html(
+271: 				sprintf(
+272: 					/* translators: %s: Number of products. */
+273: 					_n(
+274: 						'%s product that left the shop is still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+275: 						'%s products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard.',
+276: 						$count,
+277: 						'algolia-woo-indexer'
+278: 					),
+279: 					number_format_i18n( $count )
+280: 				)
+281: 			)
+282: 		);
+283: 	}
+284: 	/**
+285: 	 * Show a failed background send as an inline error notice.
+286: 	 *
+287: 	 * @param string $heading Translated heading.
+288: 	 * @param string $when    When the send ran, such as "5 mins ago".
+289: 	 * @param string $error   Error message stored by the send.
+290: 	 * @param string $advice  Translated next step.
+291: 	 * @return void
+292: 	 */
+293: 	private function render_failure( $heading, $when, $error, $advice ) {
+294: 		?>
+295: 		<div class="notice notice-error inline">
+296: 			<p><strong><?php echo esc_html( $heading ); ?></strong> (<?php echo esc_html( $when ); ?>)</p>
+297: 			<p><?php echo esc_html( $error ); ?></p>
+298: 			<p><?php echo esc_html( $advice ); ?></p>
+299: 		</div>
+300: 		<?php
+301: 	}
+302: }
+````
+
+## File: classes/class-algolia-setup-checklist.php
+````php
+  1: <?php
+  2: /**
+  3:  * Getting-started checklist for the Settings page.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit; // @codeCoverageIgnore
+ 10: }
+ 11: /**
+ 12:  * Getting-started checklist for the Settings page.
+ 13:  *
+ 14:  * Tells a new store what is still missing before products can be sent:
+ 15:  * a working Algolia connection and at least one published product, plus the
+ 16:  * optional global attributes. It disappears once the store is ready, so
+ 17:  * established stores never see it.
+ 18:  */
+ 19: final class AlgoliaSetupChecklist {
+ 20: 	/**
+ 21: 	 * The checklist steps for a connection status.
+ 22: 	 *
+ 23: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
+ 24: 	 * @return list<array{key: string, label: string, done: bool, optional: bool, url: string, link: string}>
+ 25: 	 */
+ 26: 	public function get_steps( array $connection_status ): array {
+ 27: 		$product_counts = wp_count_posts( 'product' );
+ 28: 		$has_products   = isset( $product_counts->publish ) && (int) $product_counts->publish > 0;
+ 29: 		$has_attributes = function_exists( 'wc_get_attribute_taxonomies' ) && array() !== wc_get_attribute_taxonomies();
+ 30: 		return array(
+ 31: 			array(
+ 32: 				'key'      => 'connect',
+ 33: 				'label'    => __( 'Connect to Algolia', 'algolia-woo-indexer' ),
+ 34: 				'done'     => ! empty( $connection_status['connected'] ),
+ 35: 				'optional' => false,
+ 36: 				'url'      => admin_url( 'admin.php?page=algolia-woo-indexer-settings#algolia_woo_indexer_application_id' ),
+ 37: 				'link'     => __( 'Enter your Algolia details', 'algolia-woo-indexer' ),
+ 38: 			),
+ 39: 			array(
+ 40: 				'key'      => 'products',
+ 41: 				'label'    => __( 'Publish at least one product', 'algolia-woo-indexer' ),
+ 42: 				'done'     => $has_products,
+ 43: 				'optional' => false,
+ 44: 				'url'      => admin_url( 'post-new.php?post_type=product' ),
+ 45: 				'link'     => __( 'Add a product', 'algolia-woo-indexer' ),
+ 46: 			),
+ 47: 			array(
+ 48: 				'key'      => 'attributes',
+ 49: 				'label'    => __( 'Add attributes such as Color and Size, so shoppers can filter by them', 'algolia-woo-indexer' ),
+ 50: 				'done'     => $has_attributes,
+ 51: 				'optional' => true,
+ 52: 				'url'      => admin_url( 'edit.php?post_type=product&page=product_attributes' ),
+ 53: 				'link'     => __( 'Add attributes', 'algolia-woo-indexer' ),
+ 54: 			),
+ 55: 		);
+ 56: 	}
+ 57: 	/**
+ 58: 	 * Whether every required step is done, so the checklist can be hidden.
+ 59: 	 *
+ 60: 	 * @param list<array{key: string, label: string, done: bool, optional: bool, url: string, link: string}> $steps Checklist steps.
+ 61: 	 * @return bool
+ 62: 	 */
+ 63: 	public function is_ready( array $steps ): bool {
+ 64: 		foreach ( $steps as $step ) {
+ 65: 			if ( ! $step['optional'] && ! $step['done'] ) {
+ 66: 				return false;
+ 67: 			}
+ 68: 		}
+ 69: 		return true;
+ 70: 	}
+ 71: 	/**
+ 72: 	 * Print the checklist, unless the store is already ready.
+ 73: 	 *
+ 74: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
+ 75: 	 * @return void
+ 76: 	 */
+ 77: 	public function render( array $connection_status ): void {
+ 78: 		$steps = $this->get_steps( $connection_status );
+ 79: 		if ( $this->is_ready( $steps ) ) {
+ 80: 			return;
+ 81: 		}
+ 82: 		?>
+ 83: 		<div class="notice notice-info inline algowoo-checklist">
+ 84: 			<h2><?php echo esc_html__( 'Getting started', 'algolia-woo-indexer' ); ?></h2>
+ 85: 			<p><?php echo esc_html__( 'Finish these steps before sending products to Algolia. This box disappears when you are ready.', 'algolia-woo-indexer' ); ?></p>
+ 86: 			<ol>
+ 87: 				<?php foreach ( $steps as $step ) : ?>
+ 88: 					<?php list( $state, $icon, $text ) = $this->get_step_state( $step ); ?>
+ 89: 					<li class="algowoo-checklist-step algowoo-checklist-<?php echo esc_attr( $state ); ?>" data-algowoo-step="<?php echo esc_attr( $step['key'] ); ?>">
+ 90: 						<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+ 91: 						<span class="algowoo-checklist-state"><?php echo esc_html( $text ); ?></span>
+ 92: 						<span class="algowoo-checklist-label"><?php echo esc_html( $step['label'] ); ?></span>
+ 93: 						<?php if ( ! $step['done'] ) : ?>
+ 94: 							<a href="<?php echo esc_url( $step['url'] ); ?>"><?php echo esc_html( $step['link'] ); ?></a>
+ 95: 						<?php endif; ?>
+ 96: 					</li>
+ 97: 				<?php endforeach; ?>
+ 98: 			</ol>
+ 99: 		</div>
+100: 		<?php
+101: 	}
+102: 	/**
+103: 	 * The state of one checklist step, with its icon and visible text.
+104: 	 *
+105: 	 * The state is shown as visible text, not only as an icon or colour.
+106: 	 *
+107: 	 * @param array{key: string, label: string, done: bool, optional: bool, url: string, link: string} $step Checklist step.
+108: 	 * @return array{string, string, string} State slug, dashicon class and state text.
+109: 	 */
+110: 	private function get_step_state( array $step ): array {
+111: 		$states = array(
+112: 			'done'     => array( 'dashicons-yes-alt', __( 'Done', 'algolia-woo-indexer' ) ),
+113: 			'optional' => array( 'dashicons-marker', __( 'Optional', 'algolia-woo-indexer' ) ),
+114: 			'todo'     => array( 'dashicons-warning', __( 'To do', 'algolia-woo-indexer' ) ),
+115: 		);
+116: 		$state  = 'todo';
+117: 		if ( $step['optional'] ) {
+118: 			$state = 'optional';
+119: 		}
+120: 		if ( $step['done'] ) {
+121: 			$state = 'done';
+122: 		}
+123: 		return array( $state, $states[ $state ][0], $states[ $state ][1] );
+124: 	}
+125: }
 ````
 
 ## File: tests/Support/Builds_Products.php
@@ -10272,24 +10277,19 @@ uninstall.php
 127: }
 ````
 
-## File: phpcs.xml
-````xml
- 1: <?xml version="1.0"?>
- 2: <ruleset name="">
- 3: 	<description>Generally-applicable sniffs for WordPress plugins</description>
- 4: 	<rule ref="WordPress">
- 5: 		<exclude name="WordPress.Files.FileName.NotHyphenatedLowercase" />
- 6: 		<exclude name="WordPress.Files.FileName.InvalidClassFileName" />
- 7: 	</rule>
- 8: 	<rule ref="PHPCompatibility"/>
- 9: 	<config name="testVersion" value="8.5-"/>
-10: 	<arg name="extensions" value="php"/>
-11: 	<arg value="s"/>
-12: 	<exclude-pattern>*/dev-lib/*</exclude-pattern>
-13: 	<exclude-pattern>*/node_modules/*</exclude-pattern>
-14: 	<exclude-pattern>*/vendor/*</exclude-pattern>
-15: 	<exclude-pattern>.github/</exclude-pattern>
-16: </ruleset>
+## File: phpstan.neon.dist
+````
+ 1: parameters:
+ 2: 	level: 8
+ 3: 	phpVersion:
+ 4: 		min: 80500
+ 5: 		max: 80699
+ 6: 	paths:
+ 7: 		- classes
+ 8: 		- algolia-woo-indexer.php
+ 9: 		- uninstall.php
+10: 	scanFiles:
+11: 		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
 ````
 
 ## File: uninstall.php
@@ -10649,291 +10649,6 @@ uninstall.php
 231: 		}
 232: 	}
 233: }
-````
-
-## File: classes/class-algolia-connection-status.php
-````php
-  1: <?php
-  2: /**
-  3:  * Algolia connection checking and settings-page status notices.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo;
-  8: if ( ! defined( 'ABSPATH' ) ) {
-  9: 	exit; // @codeCoverageIgnore
- 10: }
- 11: /**
- 12:  * Check Algolia search access and render safe connection diagnostics.
- 13:  */
- 14: final class AlgoliaConnectionStatus {
- 15: 	/**
- 16: 	 * Connection status cached only for the current settings-page request.
- 17: 	 *
- 18: 	 * @var array|null
- 19: 	 */
- 20: 	private $connection_status = null;
- 21: 	/**
- 22: 	 * Remove the secret key from diagnostic text before it can be displayed.
- 23: 	 *
- 24: 	 * @param string   $message  Diagnostic text from WordPress or Algolia.
- 25: 	 * @param string[] $api_keys Configured API keys to redact.
- 26: 	 * @return string Plain text with the secret redacted and a bounded length.
- 27: 	 */
- 28: 	private function sanitize_connection_diagnostic( $message, $api_keys ) {
- 29: 		foreach ( $api_keys as $api_key ) {
- 30: 			$message = str_replace( array( $api_key, rawurlencode( $api_key ) ), '[redacted]', $message );
- 31: 		}
- 32: 		return wp_html_excerpt( sanitize_text_field( $message ), 500, '…' );
- 33: 	}
- 34: 	/**
- 35: 	 * Check authenticated index access once per request, without changing records.
- 36: 	 *
- 37: 	 * An empty search requires search permission and returns no product records.
- 38: 	 * This uses the Search API Key, never the separate Write API Key.
- 39: 	 *
- 40: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
- 41: 	 * @return array Notice type, emoji, title, explanatory message, and 'connected' => true
- 42: 	 *               when Algolia accepted the keys.
- 43: 	 */
- 44: 	public function get_algolia_connection_status( $settings ) {
- 45: 		if ( null !== $this->connection_status ) {
- 46: 			return $this->connection_status;
- 47: 		}
- 48: 		$status = array(
- 49: 			'type'    => 'warning',
- 50: 			'emoji'   => '⚙️',
- 51: 			'title'   => __( 'Connect your shop to Algolia', 'algolia-woo-indexer' ),
- 52: 			'message' => __( 'Fill in the four fields below and save. The connection is then checked each time you open this page.', 'algolia-woo-indexer' ),
- 53: 		);
- 54: 		// Do not allow this public method to expose connection details to other users.
- 55: 		if ( ! current_user_can( 'manage_options' ) ) {
- 56: 			return $status;
- 57: 		}
- 58: 		$settings                = $this->normalize_algolia_connection_settings( $settings );
- 59: 		$this->connection_status = $status;
- 60: 		if ( null !== $settings ) {
- 61: 			$this->connection_status = $this->check_algolia_connection( $settings );
- 62: 		}
- 63: 		return $this->connection_status;
- 64: 	}
- 65: 	/**
- 66: 	 * Normalize complete settings, rejecting missing values and placeholders.
- 67: 	 *
- 68: 	 * @param array $settings Saved connection settings.
- 69: 	 * @return array|null Trimmed settings, or null when configuration is incomplete.
- 70: 	 */
- 71: 	private function normalize_algolia_connection_settings( $settings ) {
- 72: 		foreach ( $settings as $name => $value ) {
- 73: 			if ( ! is_string( $value ) || '' === trim( $value ) || 0 === strcasecmp( trim( $value ), CHANGE_ME ) ) {
- 74: 				return null;
- 75: 			}
- 76: 			$settings[ $name ] = trim( $value );
- 77: 		}
- 78: 		return $settings;
- 79: 	}
- 80: 	/**
- 81: 	 * Make one connection-check request using normalized settings.
- 82: 	 *
- 83: 	 * @param array $settings Complete, trimmed connection settings.
- 84: 	 * @return array Connection notice, including diagnostics when needed.
- 85: 	 */
- 86: 	private function check_algolia_connection( $settings ) {
- 87: 		$status = array(
- 88: 			'type'    => 'error',
- 89: 			'emoji'   => '❌',
- 90: 			'title'   => __( 'Could not connect to Algolia', 'algolia-woo-indexer' ),
- 91: 			'message' => __( 'Check that the Application ID, Search API Key and index name match your Algolia dashboard, then save again.', 'algolia-woo-indexer' ),
- 92: 		);
- 93: 		// Constrain the hostname to an Algolia application, never an arbitrary URL.
- 94: 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $settings['application_id'] ) ) {
- 95: 			$status['title']   = __( 'Check your Application ID', 'algolia-woo-indexer' );
- 96: 			$status['message'] = __( 'The Application ID can only contain letters and numbers. You can copy it from the API Keys page in your Algolia dashboard.', 'algolia-woo-indexer' );
- 97: 			return $status;
- 98: 		}
- 99: 		$url = 'https://' . $settings['application_id'] . '.algolia.net/1/indexes/' . rawurlencode( $settings['index_name'] ) . '/query';
-100: 		// One bounded request, with no redirects that could forward the secret key.
-101: 		$response = wp_remote_post(
-102: 			$url,
-103: 			array(
-104: 				'timeout'             => 5,
-105: 				'redirection'         => 0,
-106: 				'limit_response_size' => 65536,
-107: 				'headers'             => array(
-108: 					'X-Algolia-Application-Id' => $settings['application_id'],
-109: 					'X-Algolia-API-Key'        => $settings['search_api_key'],
-110: 					'Content-Type'             => 'application/json',
-111: 				),
-112: 				'body'                => wp_json_encode(
-113: 					array(
-114: 						'query'       => '',
-115: 						'hitsPerPage' => 0,
-116: 						'analytics'   => false,
-117: 					)
-118: 				),
-119: 			)
-120: 		);
-121: 		return $this->get_algolia_response_status( $response, $settings, $status );
-122: 	}
-123: 	/**
-124: 	 * Translate an HTTP or transport response into a connection notice.
-125: 	 *
-126: 	 * @param array|\WP_Error $response WordPress HTTP response or transport error.
-127: 	 * @param array           $settings Connection settings containing the keys to redact.
-128: 	 * @param array           $status   Default error notice.
-129: 	 * @return array Connection notice with redacted diagnostic details on failure.
-130: 	 */
-131: 	private function get_algolia_response_status( $response, $settings, $status ) {
-132: 		if ( is_wp_error( $response ) ) {
-133: 			return $this->get_transport_error_status( $response, $settings, $status );
-134: 		}
-135: 		$code = wp_remote_retrieve_response_code( $response );
-136: 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-137: 		// A search response always has a hits array, even with hitsPerPage set to 0.
-138: 		if ( 200 === $code && is_array( $body['hits'] ?? null ) ) {
-139: 			return array(
-140: 				'type'      => 'success',
-141: 				'emoji'     => '✅',
-142: 				'title'     => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
-143: 				'message'   => __( 'Your shop is connected and ready to send products.', 'algolia-woo-indexer' ),
-144: 				'connected' => true,
-145: 			);
-146: 		}
-147: 		// A 404 means Algolia accepted the keys and only the index is missing.
-148: 		return 404 === $code
-149: 			? $this->get_missing_index_status( $settings, $status )
-150: 			: $this->get_http_error_status( $response, $code, $body, $settings, $status );
-151: 	}
-152: 	/**
-153: 	 * Describe a transport error, such as a DNS failure or a blocked connection.
-154: 	 *
-155: 	 * @param \WP_Error $response Transport error from the WordPress HTTP API.
-156: 	 * @param array     $settings Connection settings containing the keys to redact.
-157: 	 * @param array     $status   Default error notice.
-158: 	 * @return array Connection notice with redacted transport details.
-159: 	 */
-160: 	private function get_transport_error_status( $response, $settings, $status ) {
-161: 		$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
-162: 		$status['message'] = __( 'Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below.', 'algolia-woo-indexer' );
-163: 		$status['details'] = $this->sanitize_connection_diagnostic(
-164: 			sprintf(
-165: 				/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
-166: 				__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
-167: 				$response->get_error_code(),
-168: 				$response->get_error_message()
-169: 			),
-170: 			array( $settings['api_key'], $settings['search_api_key'] )
-171: 		);
-172: 		return $status;
-173: 	}
-174: 	/**
-175: 	 * Describe a missing index, which Algolia reports after accepting the keys.
-176: 	 *
-177: 	 * A missing index is expected for a new shop, so there is nothing to debug and
-178: 	 * the notice has no details.
-179: 	 *
-180: 	 * @param array $settings Connection settings containing the index name.
-181: 	 * @param array $status   Default error notice.
-182: 	 * @return array Connected warning notice.
-183: 	 */
-184: 	private function get_missing_index_status( $settings, $status ) {
-185: 		$status['type']    = 'warning';
-186: 		$status['emoji']   = '⚠️';
-187: 		$status['title']   = __( 'Connected, but the index does not exist yet', 'algolia-woo-indexer' );
-188: 		$status['message'] = sprintf(
-189: 			/* translators: %s: Algolia index name. */
-190: 			__( 'There is no index called "%s" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling.', 'algolia-woo-indexer' ),
-191: 			$settings['index_name']
-192: 		);
-193: 		$status['connected'] = true;
-194: 		return $status;
-195: 	}
-196: 	/**
-197: 	 * Describe a failed HTTP response, with advice for the codes a shop owner can act on.
-198: 	 *
-199: 	 * @param array $response WordPress HTTP response.
-200: 	 * @param mixed $code     HTTP response code.
-201: 	 * @param mixed $body     Decoded JSON response body.
-202: 	 * @param array $settings Connection settings containing the keys to redact.
-203: 	 * @param array $status   Default error notice.
-204: 	 * @return array Connection notice with redacted HTTP details.
-205: 	 */
-206: 	private function get_http_error_status( $response, $code, $body, $settings, $status ) {
-207: 		$details = $this->sanitize_connection_diagnostic(
-208: 			sprintf(
-209: 				/* translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic. */
-210: 				__( 'HTTP %1$d (%2$s): %3$s', 'algolia-woo-indexer' ),
-211: 				$code,
-212: 				wp_remote_retrieve_response_message( $response ),
-213: 				$this->get_algolia_response_reason( $body, $code )
-214: 			),
-215: 			array( $settings['api_key'], $settings['search_api_key'] )
-216: 		);
-217: 		$rejected_key = array(
-218: 			'title'   => __( 'Algolia did not accept the Search API Key', 'algolia-woo-indexer' ),
-219: 			'message' => __( 'Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again.', 'algolia-woo-indexer' ),
-220: 		);
-221: 		$advice       = array(
-222: 			400 => array(
-223: 				'message' => __( 'Algolia could not use these settings. Check the Application ID and index name, then save again.', 'algolia-woo-indexer' ),
-224: 			),
-225: 			401 => $rejected_key,
-226: 			403 => $rejected_key,
-227: 			429 => array(
-228: 				'title'   => __( 'Algolia is busy', 'algolia-woo-indexer' ),
-229: 				'message' => __( 'Too many requests were sent in a short time. Wait a minute, then reload this page.', 'algolia-woo-indexer' ),
-230: 			),
-231: 			500 => array(
-232: 				'title'   => __( 'Algolia is having problems', 'algolia-woo-indexer' ),
-233: 				'message' => __( 'This is usually temporary. Reload this page in a few minutes.', 'algolia-woo-indexer' ),
-234: 			),
-235: 		);
-236: 		// Every 5xx response gets the same advice. Other codes, and a malformed
-237: 		// response whose code is '' or null, keep the default notice.
-238: 		$key = (int) $code >= 500 ? 500 : (int) $code;
-239: 		return array_merge( $status, array( 'details' => $details ), $advice[ $key ] ?? array() );
-240: 	}
-241: 	/**
-242: 	 * Describe the API error or unexpected response without exposing raw HTML.
-243: 	 *
-244: 	 * @param mixed $body Decoded JSON response body.
-245: 	 * @param int   $code HTTP response code.
-246: 	 * @return string Diagnostic explanation before secret redaction.
-247: 	 */
-248: 	private function get_algolia_response_reason( $body, $code ) {
-249: 		$reason = __( 'The response did not include an Algolia error message.', 'algolia-woo-indexer' );
-250: 		if ( is_array( $body ) && isset( $body['message'] ) && is_string( $body['message'] ) ) {
-251: 			$reason = $body['message'];
-252: 		} elseif ( ! is_array( $body ) ) {
-253: 			$reason = __( 'The response was not valid JSON. A proxy, firewall, or upstream service may have returned it instead of Algolia.', 'algolia-woo-indexer' );
-254: 		} elseif ( 200 === $code ) {
-255: 			$reason = __( 'Algolia returned an unexpected search response, so index access could not be verified.', 'algolia-woo-indexer' );
-256: 		}
-257: 		return $reason;
-258: 	}
-259: 	/**
-260: 	 * Display the connection status before the settings forms.
-261: 	 *
-262: 	 * @param array $settings Saved connection settings from the main plugin wrapper.
-263: 	 * @return void
-264: 	 */
-265: 	public function display_algolia_connection_status( $settings ) {
-266: 		$status = $this->get_algolia_connection_status( $settings );
-267: 		?>
-268: 		<div class="notice notice-<?php echo esc_attr( $status['type'] ); ?> inline">
-269: 			<p><strong><?php echo esc_html( $status['title'] ); ?></strong></p>
-270: 			<p><?php echo esc_html( $status['message'] ); ?></p>
-271: 			<?php if ( ! empty( $status['details'] ) ) : ?>
-272: 				<details class="algowoo-connection-details">
-273: 					<summary><?php echo esc_html__( 'Technical details', 'algolia-woo-indexer' ); ?></summary>
-274: 					<p><?php echo esc_html__( 'Useful for your developer or hosting provider. API keys are never shown.', 'algolia-woo-indexer' ); ?></p>
-275: 					<p><code><?php echo esc_html( $status['details'] ); ?></code></p>
-276: 				</details>
-277: 			<?php endif; ?>
-278: 		</div>
-279: 		<?php
-280: 	}
-281: }
 ````
 
 ## File: classes/class-check-requirements.php
@@ -11466,6 +11181,289 @@ uninstall.php
 43:   and do not repeat it as fact
 ````
 
+## File: classes/class-algolia-connection-status.php
+````php
+  1: <?php
+  2: /**
+  3:  * Algolia connection checking and settings-page status notices.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo;
+  8: if ( ! defined( 'ABSPATH' ) ) {
+  9: 	exit; // @codeCoverageIgnore
+ 10: }
+ 11: /**
+ 12:  * Check Algolia search access and render safe connection diagnostics.
+ 13:  */
+ 14: final class AlgoliaConnectionStatus {
+ 15: 	/**
+ 16: 	 * Empty search request body, which needs search permission and returns no records.
+ 17: 	 */
+ 18: 	private const QUERY_BODY = '{"query":"","hitsPerPage":0,"analytics":false}';
+ 19: 	/**
+ 20: 	 * Connection status cached only for the current settings-page request.
+ 21: 	 *
+ 22: 	 * @var array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool}|null
+ 23: 	 */
+ 24: 	private $connection_status = null;
+ 25: 	/**
+ 26: 	 * Remove the secret key from diagnostic text before it can be displayed.
+ 27: 	 *
+ 28: 	 * @param string   $message  Diagnostic text from WordPress or Algolia.
+ 29: 	 * @param string[] $api_keys Configured API keys to redact.
+ 30: 	 * @return string Plain text with the secret redacted and a bounded length.
+ 31: 	 */
+ 32: 	private function sanitize_connection_diagnostic( $message, $api_keys ) {
+ 33: 		foreach ( $api_keys as $api_key ) {
+ 34: 			$message = str_replace( array( $api_key, rawurlencode( $api_key ) ), '[redacted]', $message );
+ 35: 		}
+ 36: 		return wp_html_excerpt( sanitize_text_field( $message ), 500, '…' );
+ 37: 	}
+ 38: 	/**
+ 39: 	 * Check authenticated index access once per request, without changing records.
+ 40: 	 *
+ 41: 	 * An empty search requires search permission and returns no product records.
+ 42: 	 * This uses the Search API Key, never the separate Write API Key.
+ 43: 	 *
+ 44: 	 * @param array<string, mixed> $settings Saved connection settings from the main plugin wrapper.
+ 45: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Notice type, emoji, title, explanatory message, and 'connected' => true
+ 46: 	 *               when Algolia accepted the keys.
+ 47: 	 */
+ 48: 	public function get_algolia_connection_status( $settings ) {
+ 49: 		if ( null !== $this->connection_status ) {
+ 50: 			return $this->connection_status;
+ 51: 		}
+ 52: 		$status = array(
+ 53: 			'type'    => 'warning',
+ 54: 			'emoji'   => '⚙️',
+ 55: 			'title'   => __( 'Connect your shop to Algolia', 'algolia-woo-indexer' ),
+ 56: 			'message' => __( 'Fill in the four fields below and save. The connection is then checked each time you open this page.', 'algolia-woo-indexer' ),
+ 57: 		);
+ 58: 		// Do not allow this public method to expose connection details to other users.
+ 59: 		if ( ! current_user_can( 'manage_options' ) ) {
+ 60: 			return $status;
+ 61: 		}
+ 62: 		$settings                = $this->normalize_algolia_connection_settings( $settings );
+ 63: 		$this->connection_status = $status;
+ 64: 		if ( null !== $settings ) {
+ 65: 			$this->connection_status = $this->check_algolia_connection( $settings );
+ 66: 		}
+ 67: 		return $this->connection_status;
+ 68: 	}
+ 69: 	/**
+ 70: 	 * Normalize complete settings, rejecting missing values and placeholders.
+ 71: 	 *
+ 72: 	 * @param array<string, mixed> $settings Saved connection settings.
+ 73: 	 * @return array<string, string>|null Trimmed settings, or null when configuration is incomplete.
+ 74: 	 */
+ 75: 	private function normalize_algolia_connection_settings( $settings ) {
+ 76: 		foreach ( $settings as $name => $value ) {
+ 77: 			if ( ! is_string( $value ) || '' === trim( $value ) || 0 === strcasecmp( trim( $value ), CHANGE_ME ) ) {
+ 78: 				return null;
+ 79: 			}
+ 80: 			$settings[ $name ] = trim( $value );
+ 81: 		}
+ 82: 		return $settings;
+ 83: 	}
+ 84: 	/**
+ 85: 	 * Make one connection-check request using normalized settings.
+ 86: 	 *
+ 87: 	 * @param array<string, string> $settings Complete, trimmed connection settings.
+ 88: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice, including diagnostics when needed.
+ 89: 	 */
+ 90: 	private function check_algolia_connection( $settings ) {
+ 91: 		$status = array(
+ 92: 			'type'    => 'error',
+ 93: 			'emoji'   => '❌',
+ 94: 			'title'   => __( 'Could not connect to Algolia', 'algolia-woo-indexer' ),
+ 95: 			'message' => __( 'Check that the Application ID, Search API Key and index name match your Algolia dashboard, then save again.', 'algolia-woo-indexer' ),
+ 96: 		);
+ 97: 		// Constrain the hostname to an Algolia application, never an arbitrary URL.
+ 98: 		if ( ! preg_match( '/^[a-zA-Z0-9]+$/', $settings['application_id'] ) ) {
+ 99: 			$status['title']   = __( 'Check your Application ID', 'algolia-woo-indexer' );
+100: 			$status['message'] = __( 'The Application ID can only contain letters and numbers. You can copy it from the API Keys page in your Algolia dashboard.', 'algolia-woo-indexer' );
+101: 			return $status;
+102: 		}
+103: 		$url = 'https://' . $settings['application_id'] . '.algolia.net/1/indexes/' . rawurlencode( $settings['index_name'] ) . '/query';
+104: 		// One bounded request, with no redirects that could forward the secret key.
+105: 		$response = wp_remote_post(
+106: 			$url,
+107: 			array(
+108: 				'timeout'             => 5,
+109: 				'redirection'         => 0,
+110: 				'limit_response_size' => 65536,
+111: 				'headers'             => array(
+112: 					'X-Algolia-Application-Id' => $settings['application_id'],
+113: 					'X-Algolia-API-Key'        => $settings['search_api_key'],
+114: 					'Content-Type'             => 'application/json',
+115: 				),
+116: 				'body'                => self::QUERY_BODY,
+117: 			)
+118: 		);
+119: 		return $this->get_algolia_response_status( $response, $settings, $status );
+120: 	}
+121: 	/**
+122: 	 * Translate an HTTP or transport response into a connection notice.
+123: 	 *
+124: 	 * @param array<string, mixed>|\WP_Error                                                                         $response WordPress HTTP response or transport error.
+125: 	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+126: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+127: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted diagnostic details on failure.
+128: 	 */
+129: 	private function get_algolia_response_status( $response, $settings, $status ) {
+130: 		if ( is_wp_error( $response ) ) {
+131: 			return $this->get_transport_error_status( $response, $settings, $status );
+132: 		}
+133: 		$code = wp_remote_retrieve_response_code( $response );
+134: 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+135: 		// A search response always has a hits array, even with hitsPerPage set to 0.
+136: 		if ( 200 === $code && is_array( $body['hits'] ?? null ) ) {
+137: 			return array(
+138: 				'type'      => 'success',
+139: 				'emoji'     => '✅',
+140: 				'title'     => __( 'Connected to Algolia', 'algolia-woo-indexer' ),
+141: 				'message'   => __( 'Your shop is connected and ready to send products.', 'algolia-woo-indexer' ),
+142: 				'connected' => true,
+143: 			);
+144: 		}
+145: 		// A 404 means Algolia accepted the keys and only the index is missing.
+146: 		return 404 === $code
+147: 			? $this->get_missing_index_status( $settings, $status )
+148: 			: $this->get_http_error_status( $response, $code, $body, $settings, $status );
+149: 	}
+150: 	/**
+151: 	 * Describe a transport error, such as a DNS failure or a blocked connection.
+152: 	 *
+153: 	 * @param \WP_Error                                                                                              $response Transport error from the WordPress HTTP API.
+154: 	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+155: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+156: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted transport details.
+157: 	 */
+158: 	private function get_transport_error_status( $response, $settings, $status ) {
+159: 		$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
+160: 		$status['message'] = __( 'Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below.', 'algolia-woo-indexer' );
+161: 		$status['details'] = $this->sanitize_connection_diagnostic(
+162: 			sprintf(
+163: 				/* translators: 1: WordPress HTTP error code, 2: Transport error message. */
+164: 				__( 'Transport error (%1$s): %2$s', 'algolia-woo-indexer' ),
+165: 				$response->get_error_code(),
+166: 				$response->get_error_message()
+167: 			),
+168: 			array( $settings['api_key'], $settings['search_api_key'] )
+169: 		);
+170: 		return $status;
+171: 	}
+172: 	/**
+173: 	 * Describe a missing index, which Algolia reports after accepting the keys.
+174: 	 *
+175: 	 * A missing index is expected for a new shop, so there is nothing to debug and
+176: 	 * the notice has no details.
+177: 	 *
+178: 	 * @param array<string, string>                                                                                  $settings Connection settings containing the index name.
+179: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+180: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connected warning notice.
+181: 	 */
+182: 	private function get_missing_index_status( $settings, $status ) {
+183: 		$status['type']    = 'warning';
+184: 		$status['emoji']   = '⚠️';
+185: 		$status['title']   = __( 'Connected, but the index does not exist yet', 'algolia-woo-indexer' );
+186: 		$status['message'] = sprintf(
+187: 			/* translators: %s: Algolia index name. */
+188: 			__( 'There is no index called "%s" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling.', 'algolia-woo-indexer' ),
+189: 			$settings['index_name']
+190: 		);
+191: 		$status['connected'] = true;
+192: 		return $status;
+193: 	}
+194: 	/**
+195: 	 * Describe a failed HTTP response, with advice for the codes a shop owner can act on.
+196: 	 *
+197: 	 * @param array<string, mixed>                                                                                   $response WordPress HTTP response.
+198: 	 * @param mixed                                                                                                  $code HTTP response code.
+199: 	 * @param mixed                                                                                                  $body Decoded JSON response body.
+200: 	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+201: 	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+202: 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted HTTP details.
+203: 	 */
+204: 	private function get_http_error_status( $response, $code, $body, $settings, $status ) {
+205: 		$details = $this->sanitize_connection_diagnostic(
+206: 			sprintf(
+207: 				/* translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic. */
+208: 				__( 'HTTP %1$d (%2$s): %3$s', 'algolia-woo-indexer' ),
+209: 				$code,
+210: 				wp_remote_retrieve_response_message( $response ),
+211: 				$this->get_algolia_response_reason( $body, $code )
+212: 			),
+213: 			array( $settings['api_key'], $settings['search_api_key'] )
+214: 		);
+215: 		$rejected_key = array(
+216: 			'title'   => __( 'Algolia did not accept the Search API Key', 'algolia-woo-indexer' ),
+217: 			'message' => __( 'Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again.', 'algolia-woo-indexer' ),
+218: 		);
+219: 		$advice       = array(
+220: 			400 => array(
+221: 				'message' => __( 'Algolia could not use these settings. Check the Application ID and index name, then save again.', 'algolia-woo-indexer' ),
+222: 			),
+223: 			401 => $rejected_key,
+224: 			403 => $rejected_key,
+225: 			429 => array(
+226: 				'title'   => __( 'Algolia is busy', 'algolia-woo-indexer' ),
+227: 				'message' => __( 'Too many requests were sent in a short time. Wait a minute, then reload this page.', 'algolia-woo-indexer' ),
+228: 			),
+229: 			500 => array(
+230: 				'title'   => __( 'Algolia is having problems', 'algolia-woo-indexer' ),
+231: 				'message' => __( 'This is usually temporary. Reload this page in a few minutes.', 'algolia-woo-indexer' ),
+232: 			),
+233: 		);
+234: 		// Every 5xx response gets the same advice. Other codes, and a malformed
+235: 		// response whose code is '' or null, keep the default notice.
+236: 		$key = (int) $code >= 500 ? 500 : (int) $code;
+237: 		return array_merge( $status, array( 'details' => $details ), $advice[ $key ] ?? array() );
+238: 	}
+239: 	/**
+240: 	 * Describe the API error or unexpected response without exposing raw HTML.
+241: 	 *
+242: 	 * @param mixed $body Decoded JSON response body.
+243: 	 * @param int   $code HTTP response code.
+244: 	 * @return string Diagnostic explanation before secret redaction.
+245: 	 */
+246: 	private function get_algolia_response_reason( $body, $code ) {
+247: 		$reason = __( 'The response did not include an Algolia error message.', 'algolia-woo-indexer' );
+248: 		if ( is_array( $body ) && isset( $body['message'] ) && is_string( $body['message'] ) ) {
+249: 			$reason = $body['message'];
+250: 		} elseif ( ! is_array( $body ) ) {
+251: 			$reason = __( 'The response was not valid JSON. A proxy, firewall, or upstream service may have returned it instead of Algolia.', 'algolia-woo-indexer' );
+252: 		} elseif ( 200 === $code ) {
+253: 			$reason = __( 'Algolia returned an unexpected search response, so index access could not be verified.', 'algolia-woo-indexer' );
+254: 		}
+255: 		return $reason;
+256: 	}
+257: 	/**
+258: 	 * Display the connection status before the settings forms.
+259: 	 *
+260: 	 * @param array<string, mixed> $settings Saved connection settings from the main plugin wrapper.
+261: 	 * @return void
+262: 	 */
+263: 	public function display_algolia_connection_status( $settings ) {
+264: 		$status = $this->get_algolia_connection_status( $settings );
+265: 		?>
+266: 		<div class="notice notice-<?php echo esc_attr( $status['type'] ); ?> inline">
+267: 			<p><strong><?php echo esc_html( $status['title'] ); ?></strong></p>
+268: 			<p><?php echo esc_html( $status['message'] ); ?></p>
+269: 			<?php if ( ! empty( $status['details'] ) ) : ?>
+270: 				<details class="algowoo-connection-details">
+271: 					<summary><?php echo esc_html__( 'Technical details', 'algolia-woo-indexer' ); ?></summary>
+272: 					<p><?php echo esc_html__( 'Useful for your developer or hosting provider. API keys are never shown.', 'algolia-woo-indexer' ); ?></p>
+273: 					<p><code><?php echo esc_html( $status['details'] ); ?></code></p>
+274: 				</details>
+275: 			<?php endif; ?>
+276: 		</div>
+277: 		<?php
+278: 	}
+279: }
+````
+
 ## File: tests/Unit/Indexer_Admin_Page_Test.php
 ````php
   1: <?php
@@ -11809,172 +11807,6 @@ uninstall.php
 43: }
 ````
 
-## File: .distignore
-````
- 1: # Files and folders excluded from the release zip built by
- 2: # .github/workflows/release.yml (rsync --exclude-from syntax).
- 3: # The plugin has no runtime Composer dependencies, so vendor/ (dev tools only)
- 4: # never belongs in the zip.
- 5: /vendor
- 6: /.git
- 7: /.github
- 8: /.roo
- 9: /.vscode
-10: /.idea
-11: /.phpunit.cache
-12: /build
-13: /DOCS
-14: /screenshots
-15: /tests
-16: /bin
-17: /.distignore
-18: /.gitignore
-19: /.gitattributes
-20: /AGENTS.md
-21: /composer.json
-22: /composer.lock
-23: /phpcs.xml
-24: /.markdownlint-cli2.jsonc
-25: /phpmd.xml
-26: /phpmd.baseline.xml
-27: /phpstan.neon.dist
-28: /phpunit.xml.dist
-29: /renovate.json
-30: /.scrutinizer.yml
-31: /repomix.config.json
-32: /repomix-output.*
-33: .DS_Store
-````
-
-## File: tests/Unit/Send_Products_Test.php
-````php
-  1: <?php
-  2: /**
-  3:  * Tests for the products AlgoliaProductSender asks WooCommerce for.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algowoo\AlgoliaProductSender;
-  9: use Algowoo\Tests\Support\Fakes_Algolia_Http;
- 10: use Algowoo\Tests\Support\Test_Case;
- 11: use Brain\Monkey\Functions;
- 12: use PHPUnit\Framework\Attributes\CoversClass;
- 13: /**
- 14:  * Covers the settings check and the wc_get_products() queries.
- 15:  */
- 16: #[CoversClass( AlgoliaProductSender::class )]
- 17: final class Send_Products_Test extends Test_Case {
- 18: 	use Fakes_Algolia_Http;
- 19: 	/**
- 20: 	 * Stub complete settings and an Algolia that accepts every write.
- 21: 	 *
- 22: 	 * @return void
- 23: 	 */
- 24: 	protected function setUp(): void {
- 25: 		parent::setUp();
- 26: 		$this->stub_options(
- 27: 			array(
- 28: 				'_algolia_woo_indexer_application_id' => 'APP',
- 29: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
- 30: 				'_algolia_woo_indexer_index_name'     => 'products',
- 31: 			)
- 32: 		);
- 33: 		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
- 34: 		Functions\when( 'wp_reset_postdata' )->justReturn( null );
- 35: 	}
- 36: 	/**
- 37: 	 * Incomplete settings queue the settings notice and stop before fetching products.
- 38: 	 *
- 39: 	 * @return void
- 40: 	 */
- 41: 	public function test_incomplete_settings_stop_early() {
- 42: 		$this->stub_options(
- 43: 			array(
- 44: 				'_algolia_woo_indexer_application_id' => 'APP',
- 45: 				'_algolia_woo_indexer_admin_api_key'  => '',
- 46: 				'_algolia_woo_indexer_index_name'     => 'products',
- 47: 			)
- 48: 		);
- 49: 		Functions\expect( 'wc_get_products' )->never();
- 50: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
- 51: 		$result = ( new AlgoliaProductSender() )->send_products( 7 );
- 52: 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
- 53: 		self::assertInstanceOf( \WP_Error::class, $result );
- 54: 		self::assertSame( 'algowoo_missing_settings', $result->get_error_code() );
- 55: 		self::assertSame( 'All settings need to be set for the plugin to work.', $result->get_error_message() );
- 56: 	}
- 57: 	/**
- 58: 	 * A list of IDs is fetched without a limit, so a bulk edit of more than ten products is sent whole.
- 59: 	 *
- 60: 	 * Without 'limit' WooCommerce falls back to posts_per_page, which is 10.
- 61: 	 *
- 62: 	 * @return void
- 63: 	 */
- 64: 	public function test_ids_are_fetched_without_a_limit() {
- 65: 		$queries = $this->record_calls( 'wc_get_products', array() );
- 66: 		( new AlgoliaProductSender() )->send_products( array( '7', 9, 7, 0 ) );
- 67: 		self::assertSame(
- 68: 			array(
- 69: 				'status'   => 'publish',
- 70: 				'include'  => array( 7, 9 ),
- 71: 				'limit'    => -1,
- 72: 				'paginate' => false,
- 73: 			),
- 74: 			$queries[0][0]
- 75: 		);
- 76: 	}
- 77: 	/**
- 78: 	 * An empty list of IDs fetches nothing, because an empty include would fetch every product.
- 79: 	 *
- 80: 	 * @return void
- 81: 	 */
- 82: 	public function test_empty_id_list_fetches_nothing() {
- 83: 		$queries = $this->record_calls( 'wc_get_products', array() );
- 84: 		$result = ( new AlgoliaProductSender() )->send_products( array() );
- 85: 		self::assertCount( 0, $queries );
- 86: 		self::assertSame(
- 87: 			array(
- 88: 				'sent'        => 0,
- 89: 				'removed'     => 0,
- 90: 				'not_removed' => 0,
- 91: 				'fetched'     => 0,
- 92: 			),
- 93: 			$result
- 94: 		);
- 95: 	}
- 96: 	/**
- 97: 	 * A page of the full send is a stable slice of the published products, ordered by ID.
- 98: 	 *
- 99: 	 * @return void
-100: 	 */
-101: 	public function test_page_query_is_ordered_by_id() {
-102: 		$queries = $this->record_calls( 'wc_get_products', array() );
-103: 		( new AlgoliaProductSender() )->send_page( 3, 50 );
-104: 		self::assertSame(
-105: 			array(
-106: 				'status'   => 'publish',
-107: 				'limit'    => 50,
-108: 				'page'     => 3,
-109: 				'orderby'  => 'ID',
-110: 				'order'    => 'ASC',
-111: 				'paginate' => false,
-112: 			),
-113: 			$queries[0][0]
-114: 		);
-115: 	}
-116: 	/**
-117: 	 * Settings that are not strings fall back to the placeholder.
-118: 	 *
-119: 	 * @return void
-120: 	 */
-121: 	public function test_connection_settings_placeholder() {
-122: 		$this->stub_options( array( '_algolia_woo_indexer_index_name' => 'products' ) );
-123: 		self::assertSame( array( 'change me', 'change me', 'products' ), ( new AlgoliaProductSender() )->get_connection_settings() );
-124: 	}
-125: }
-````
-
 ## File: composer.json
 ````json
  1: {
@@ -12098,6 +11930,190 @@ uninstall.php
 60:   Algolia mocked; see "Unit tests" in the root `AGENTS.md`. Integration
 61:   behaviour, such as real hooks, the database or Algolia itself, still has to
 62:   be reproduced inside a real WordPress plus WooCommerce install
+````
+
+## File: tests/Unit/Send_Products_Test.php
+````php
+  1: <?php
+  2: /**
+  3:  * Tests for the products AlgoliaProductSender asks WooCommerce for.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algowoo\AlgoliaProductSender;
+  9: use Algowoo\Tests\Support\Fakes_Algolia_Http;
+ 10: use Algowoo\Tests\Support\Test_Case;
+ 11: use Brain\Monkey\Functions;
+ 12: use PHPUnit\Framework\Attributes\CoversClass;
+ 13: /**
+ 14:  * Covers the settings check and the wc_get_products() queries.
+ 15:  */
+ 16: #[CoversClass( AlgoliaProductSender::class )]
+ 17: final class Send_Products_Test extends Test_Case {
+ 18: 	use Fakes_Algolia_Http;
+ 19: 	/**
+ 20: 	 * Stub complete settings and an Algolia that accepts every write.
+ 21: 	 *
+ 22: 	 * @return void
+ 23: 	 */
+ 24: 	protected function setUp(): void {
+ 25: 		parent::setUp();
+ 26: 		$this->stub_options(
+ 27: 			array(
+ 28: 				'_algolia_woo_indexer_application_id' => 'APP',
+ 29: 				'_algolia_woo_indexer_admin_api_key'  => 'write-key',
+ 30: 				'_algolia_woo_indexer_index_name'     => 'products',
+ 31: 			)
+ 32: 		);
+ 33: 		$this->fake_algolia_responses( array( self::acknowledged_response() ) );
+ 34: 		Functions\when( 'wp_reset_postdata' )->justReturn( null );
+ 35: 	}
+ 36: 	/**
+ 37: 	 * Incomplete settings queue the settings notice and stop before fetching products.
+ 38: 	 *
+ 39: 	 * @return void
+ 40: 	 */
+ 41: 	public function test_incomplete_settings_stop_early() {
+ 42: 		$this->stub_options(
+ 43: 			array(
+ 44: 				'_algolia_woo_indexer_application_id' => 'APP',
+ 45: 				'_algolia_woo_indexer_admin_api_key'  => '',
+ 46: 				'_algolia_woo_indexer_index_name'     => 'products',
+ 47: 			)
+ 48: 		);
+ 49: 		Functions\expect( 'wc_get_products' )->never();
+ 50: 		$notices = $this->capture_hook_callbacks( 'admin_notices' );
+ 51: 		$result = ( new AlgoliaProductSender() )->send_products( 7 );
+ 52: 		self::assertStringContainsString( 'All settings need to be set', $this->render_notices( $notices )[0] );
+ 53: 		self::assertInstanceOf( \WP_Error::class, $result );
+ 54: 		self::assertSame( 'algowoo_missing_settings', $result->get_error_code() );
+ 55: 		self::assertSame( 'All settings need to be set for the plugin to work.', $result->get_error_message() );
+ 56: 	}
+ 57: 	/**
+ 58: 	 * A list of IDs is fetched without a limit, so a bulk edit of more than ten products is sent whole.
+ 59: 	 *
+ 60: 	 * Without 'limit' WooCommerce falls back to posts_per_page, which is 10.
+ 61: 	 *
+ 62: 	 * @return void
+ 63: 	 */
+ 64: 	public function test_ids_are_fetched_without_a_limit() {
+ 65: 		$queries = $this->record_calls( 'wc_get_products', array() );
+ 66: 		( new AlgoliaProductSender() )->send_products( array( '7', 9, 7, 0 ) );
+ 67: 		self::assertSame(
+ 68: 			array(
+ 69: 				'status'   => 'publish',
+ 70: 				'include'  => array( 7, 9 ),
+ 71: 				'limit'    => -1,
+ 72: 				'paginate' => false,
+ 73: 			),
+ 74: 			$queries[0][0]
+ 75: 		);
+ 76: 	}
+ 77: 	/**
+ 78: 	 * An empty list of IDs fetches nothing, because an empty include would fetch every product.
+ 79: 	 *
+ 80: 	 * @return void
+ 81: 	 */
+ 82: 	public function test_empty_id_list_fetches_nothing() {
+ 83: 		$queries = $this->record_calls( 'wc_get_products', array() );
+ 84: 		$result = ( new AlgoliaProductSender() )->send_products( array() );
+ 85: 		self::assertCount( 0, $queries );
+ 86: 		self::assertSame(
+ 87: 			array(
+ 88: 				'sent'        => 0,
+ 89: 				'removed'     => 0,
+ 90: 				'not_removed' => 0,
+ 91: 				'fetched'     => 0,
+ 92: 			),
+ 93: 			$result
+ 94: 		);
+ 95: 	}
+ 96: 	/**
+ 97: 	 * A page of the full send is a stable slice of the published products, ordered by ID.
+ 98: 	 *
+ 99: 	 * @return void
+100: 	 */
+101: 	public function test_page_query_is_ordered_by_id() {
+102: 		$queries = $this->record_calls( 'wc_get_products', array() );
+103: 		( new AlgoliaProductSender() )->send_page( 3, 50 );
+104: 		self::assertSame(
+105: 			array(
+106: 				'status'   => 'publish',
+107: 				'limit'    => 50,
+108: 				'page'     => 3,
+109: 				'orderby'  => 'ID',
+110: 				'order'    => 'ASC',
+111: 				'paginate' => false,
+112: 			),
+113: 			$queries[0][0]
+114: 		);
+115: 	}
+116: 	/**
+117: 	 * A paginated result object from WooCommerce is treated as no products, not counted or sent.
+118: 	 *
+119: 	 * @return void
+120: 	 */
+121: 	public function test_paginated_result_sends_nothing() {
+122: 		Functions\when( 'wc_get_products' )->justReturn( (object) array( 'products' => array() ) );
+123: 		$result = ( new AlgoliaProductSender() )->send_page( 1, 50 );
+124: 		self::assertSame(
+125: 			array(
+126: 				'sent'        => 0,
+127: 				'removed'     => 0,
+128: 				'not_removed' => 0,
+129: 				'fetched'     => 0,
+130: 			),
+131: 			$result
+132: 		);
+133: 	}
+134: 	/**
+135: 	 * Settings that are not strings fall back to the placeholder.
+136: 	 *
+137: 	 * @return void
+138: 	 */
+139: 	public function test_connection_settings_placeholder() {
+140: 		$this->stub_options( array( '_algolia_woo_indexer_index_name' => 'products' ) );
+141: 		self::assertSame( array( 'change me', 'change me', 'products' ), ( new AlgoliaProductSender() )->get_connection_settings() );
+142: 	}
+143: }
+````
+
+## File: .distignore
+````
+ 1: # Files and folders excluded from the release zip built by
+ 2: # .github/workflows/release.yml (rsync --exclude-from syntax).
+ 3: # The plugin has no runtime Composer dependencies, so vendor/ (dev tools only)
+ 4: # never belongs in the zip.
+ 5: /vendor
+ 6: /.git
+ 7: /.github
+ 8: /.roo
+ 9: /.vscode
+10: /.idea
+11: /.phpunit.cache
+12: /build
+13: /DOCS
+14: /screenshots
+15: /tests
+16: /bin
+17: /.distignore
+18: /.gitignore
+19: /.gitattributes
+20: /AGENTS.md
+21: /composer.json
+22: /composer.lock
+23: /phpcs.xml
+24: /.markdownlint-cli2.jsonc
+25: /phpmd.xml
+26: /phpmd.baseline.xml
+27: /phpstan.neon.dist
+28: /phpunit.xml.dist
+29: /renovate.json
+30: /.scrutinizer.yml
+31: /repomix.config.json
+32: /repomix-output.*
+33: .DS_Store
 ````
 
 ## File: classes/class-algolia-woo-indexer.php
@@ -13283,260 +13299,6 @@ uninstall.php
 187: 1.0   - Initial version
 ````
 
-## File: classes/class-send-products.php
-````php
-  1: <?php
-  2: /**
-  3:  * Algolia Woo Indexer class for sending products
-  4:  * Called from main plugin file algolia-woo-indexer.php
-  5:  *
-  6:  * @package algolia-woo-indexer
-  7:  */
-  8: namespace Algowoo;
-  9: use WP_Error;
- 10: /**
- 11:  * Abort if this file is called directly
- 12:  */
- 13: if ( ! defined( 'ABSPATH' ) ) {
- 14: 	exit; // @codeCoverageIgnore
- 15: }
- 16: /**
- 17:  * Define the plugin version and the database table name
- 18:  */
- 19: define( 'ALGOWOO_DB_OPTION', '_algolia_woo_indexer' );
- 20: define( 'ALGOWOO_CURRENT_DB_VERSION', '0.3' );
- 21: /**
- 22:  * Define application constants
- 23:  */
- 24: define( 'CHANGE_ME', 'change me' );
- 25: /**
- 26:  * Database table names
- 27:  */
- 28: define( 'INDEX_NAME', '_index_name' );
- 29: define( 'AUTOMATICALLY_SEND_NEW_PRODUCTS', '_automatically_send_new_products' );
- 30: define( 'ALGOLIA_APP_ID', '_application_id' );
- 31: define( 'ALGOLIA_SEARCH_API_KEY', '_search_api_key' );
- 32: // Keep the legacy option suffix so existing saved keys remain available.
- 33: define( 'ALGOLIA_API_KEY', '_admin_api_key' );
- 34: // Field keys the user unchecked on the Indexed Fields page. Missing or empty means every field is sent.
- 35: define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
- 36: // Result of the last automatic send, shown on the Settings page. Not autoloaded.
- 37: define( 'ALGOWOO_LAST_AUTO_SEND', '_last_auto_send' );
- 38: // Progress and result of the last "send all", shown on the Settings page. Not autoloaded.
- 39: define( 'ALGOWOO_LAST_FULL_SEND', '_last_full_send' );
- 40: /**
- 41:  * Send WooCommerce products to Algolia, and remove the ones that no longer belong there.
- 42:  */
- 43: final class AlgoliaProductSender {
- 44: 	/**
- 45: 	 * Requirement checks, used to refuse sending with incomplete settings.
- 46: 	 *
- 47: 	 * @var AlgoliaRequirements
- 48: 	 */
- 49: 	private $requirements;
- 50: 	/**
- 51: 	 * Create a sender.
- 52: 	 *
- 53: 	 * @param AlgoliaRequirements|null $requirements Optional requirement checks.
- 54: 	 */
- 55: 	public function __construct( ?AlgoliaRequirements $requirements = null ) {
- 56: 		$this->requirements = $requirements ?? new AlgoliaRequirements();
- 57: 	}
- 58: 	/**
- 59: 	 * Read the Application ID, Write API Key and index name.
- 60: 	 *
- 61: 	 * A setting that is not a string falls back to the placeholder, which the
- 62: 	 * requirement check treats as missing.
- 63: 	 *
- 64: 	 * @return array{0: string, 1: string, 2: string} Application ID, Write API Key and index name.
- 65: 	 */
- 66: 	public function get_connection_settings() {
- 67: 		return array(
- 68: 			$this->get_setting( ALGOLIA_APP_ID ),
- 69: 			$this->get_setting( ALGOLIA_API_KEY ),
- 70: 			$this->get_setting( INDEX_NAME ),
- 71: 		);
- 72: 	}
- 73: 	/**
- 74: 	 * Bring the given products up to date in Algolia.
- 75: 	 *
- 76: 	 * Published products are saved. Every other requested ID, such as a
- 77: 	 * product that was trashed, deleted, unpublished or hidden, is removed
- 78: 	 * from the index, so the index never keeps a product the shop no longer
- 79: 	 * shows.
- 80: 	 *
- 81: 	 * @param int|string|int[] $ids ID of a product, or a list of IDs.
- 82: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
- 83: 	 */
- 84: 	public function send_products( $ids ) {
- 85: 		$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
- 86: 		return $this->send(
- 87: 			array(
- 88: 				'status'   => 'publish',
- 89: 				'include'  => $ids,
- 90: 				'limit'    => -1,
- 91: 				'paginate' => false,
- 92: 			),
- 93: 			$ids
- 94: 		);
- 95: 	}
- 96: 	/**
- 97: 	 * Send one page of every published product, ordered by ID.
- 98: 	 *
- 99: 	 * Used by the background "send all", so no request has to load the
-100: 	 * whole catalogue.
-101: 	 *
-102: 	 * @param int $page     Page number, starting at 1.
-103: 	 * @param int $per_page Products per page.
-104: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
-105: 	 */
-106: 	public function send_page( $page, $per_page ) {
-107: 		return $this->send(
-108: 			array(
-109: 				'status'   => 'publish',
-110: 				'limit'    => $per_page,
-111: 				'page'     => $page,
-112: 				'orderby'  => 'ID',
-113: 				'order'    => 'ASC',
-114: 				'paginate' => false,
-115: 			),
-116: 			array()
-117: 		);
-118: 	}
-119: 	/**
-120: 	 * Fetch the products, then save and remove their records in one write.
-121: 	 *
-122: 	 * The settings check queues its own admin notice when a value is missing.
-123: 	 * Every other outcome is returned for the caller to report.
-124: 	 *
-125: 	 * @param array<string, mixed> $query         Arguments for wc_get_products().
-126: 	 * @param int[]                $requested_ids IDs that were asked for, which are removed when not published.
-127: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error
-128: 	 */
-129: 	private function send( array $query, array $requested_ids ) {
-130: 		list( $algolia_application_id, $algolia_api_key, $algolia_index_name ) = $this->get_connection_settings();
-131: 		if ( ! $this->requirements->check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
-132: 			return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
-133: 		}
-134: 		// An empty include list would fetch every product.
-135: 		$products = isset( $query['include'] ) && array() === $requested_ids ? array() : wc_get_products( $query );
-136: 		list( $records, $delete_ids ) = $this->split_products( $products, $requested_ids );
-137: 		$writer = new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key );
-138: 		$error  = $this->write( $writer, $algolia_index_name, $records );
-139: 		if ( null !== $error ) {
-140: 			return $error;
-141: 		}
-142: 		$removed = $this->remove( $writer, $algolia_index_name, $delete_ids );
-143: 		return array(
-144: 			'sent'        => count( $records ),
-145: 			'removed'     => $removed,
-146: 			'not_removed' => count( $delete_ids ) - $removed,
-147: 			'fetched'     => count( $products ),
-148: 		);
-149: 	}
-150: 	/**
-151: 	 * Build records for the products that belong in the index, and list the IDs to remove.
-152: 	 *
-153: 	 * @param array<int, \WC_Product> $products      Published products that were fetched.
-154: 	 * @param int[]                   $requested_ids IDs that were asked for.
-155: 	 * @return array{0: list<array<string, mixed>>, 1: list<int>} Records to save and IDs to remove.
-156: 	 */
-157: 	private function split_products( $products, array $requested_ids ) {
-158: 		$builder     = new AlgoliaRecordBuilder();
-159: 		$records     = array();
-160: 		$indexed_ids = array();
-161: 		$fetched_ids = array();
-162: 		foreach ( $products as $product ) {
-163: 			$fetched_ids[] = $product->get_id();
-164: 			if ( $builder->should_index( $product ) ) {
-165: 				$records[]     = $builder->build_record( $product );
-166: 				$indexed_ids[] = $product->get_id();
-167: 			}
-168: 		}
-169: 		wp_reset_postdata();
-170: 		$delete_ids = array_values( array_diff( array_unique( array_merge( $requested_ids, $fetched_ids ) ), $indexed_ids ) );
-171: 		return array( $records, $delete_ids );
-172: 	}
-173: 	/**
-174: 	 * Save the records in Algolia.
-175: 	 *
-176: 	 * Access is validated through the write itself, so the key needs no key or
-177: 	 * index listing permissions. Nothing is sent when there is nothing to save.
-178: 	 *
-179: 	 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
-180: 	 * @param string                           $index_name Index to write to.
-181: 	 * @param array<int, array<string, mixed>> $records    Records to save.
-182: 	 * @return \WP_Error|null The error, or null when Algolia confirmed the write.
-183: 	 */
-184: 	private function write( AlgoliaBatchWriter $writer, $index_name, array $records ) {
-185: 		if ( array() === $records ) {
-186: 			return null;
-187: 		}
-188: 		$responses = $writer->save_objects( $index_name, $records );
-189: 		if ( null === $responses ) {
-190: 			return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
-191: 		}
-192: 		return $this->is_acknowledged( $responses )
-193: 			? null
-194: 			: new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
-195: 	}
-196: 	/**
-197: 	 * Remove records from Algolia, if the Write API Key is allowed to.
-198: 	 *
-199: 	 * Removal is optional: keys set up for earlier versions only have Add
-200: 	 * records (addObject) permission. The removals go in their own request
-201: 	 * after the saves, so a refusal never stops products being sent. It is
-202: 	 * written to the WooCommerce log and counted as not removed.
-203: 	 *
-204: 	 * @param AlgoliaBatchWriter $writer     Writer holding the Application ID and Write API Key.
-205: 	 * @param string             $index_name Index to remove the records from.
-206: 	 * @param int[]              $delete_ids IDs of the records to remove.
-207: 	 * @return int Number of records removed: all of them, or none when Algolia refused.
-208: 	 */
-209: 	private function remove( AlgoliaBatchWriter $writer, $index_name, array $delete_ids ) {
-210: 		if ( array() === $delete_ids ) {
-211: 			return 0;
-212: 		}
-213: 		$responses = $writer->save_objects( $index_name, array(), $delete_ids );
-214: 		if ( null !== $responses && $this->is_acknowledged( $responses ) ) {
-215: 			return count( $delete_ids );
-216: 		}
-217: 		if ( function_exists( 'wc_get_logger' ) ) {
-218: 			wc_get_logger()->warning( 'Products could not be removed from Algolia. Give the Write API Key Delete records (deleteObject) permission to remove products that leave the shop. Product IDs: ' . implode( ', ', $delete_ids ), array( 'source' => 'algolia-woo-indexer' ) );
-219: 		}
-220: 		return 0;
-221: 	}
-222: 	/**
-223: 	 * Read a connection setting, falling back to the placeholder.
-224: 	 *
-225: 	 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
-226: 	 * @return string
-227: 	 */
-228: 	private function get_setting( $suffix ) {
-229: 		$value = get_option( ALGOWOO_DB_OPTION . $suffix );
-230: 		return is_string( $value ) ? $value : CHANGE_ME;
-231: 	}
-232: 	/**
-233: 	 * Check that Algolia acknowledged every batch with a task ID.
-234: 	 *
-235: 	 * The writer returns one decoded response per batch, and an empty body
-236: 	 * decodes to null, so a missing taskID means the write was not confirmed.
-237: 	 *
-238: 	 * @param array<int, mixed> $responses Return value of AlgoliaBatchWriter::save_objects().
-239: 	 * @return bool True when there is at least one batch and each has a taskID.
-240: 	 */
-241: 	private function is_acknowledged( array $responses ) {
-242: 		$unacknowledged = array_filter(
-243: 			$responses,
-244: 			static function ( $response ) {
-245: 				return ! is_array( $response ) || ! isset( $response['taskID'] );
-246: 			}
-247: 		);
-248: 		return array() !== $responses && array() === $unacknowledged;
-249: 	}
-250: }
-````
-
 ## File: tests/Unit/Send_Products_Algolia_Test.php
 ````php
   1: <?php
@@ -13770,6 +13532,264 @@ uninstall.php
 229: }
 ````
 
+## File: classes/class-send-products.php
+````php
+  1: <?php
+  2: /**
+  3:  * Algolia Woo Indexer class for sending products
+  4:  * Called from main plugin file algolia-woo-indexer.php
+  5:  *
+  6:  * @package algolia-woo-indexer
+  7:  */
+  8: namespace Algowoo;
+  9: use WP_Error;
+ 10: /**
+ 11:  * Abort if this file is called directly
+ 12:  */
+ 13: if ( ! defined( 'ABSPATH' ) ) {
+ 14: 	exit; // @codeCoverageIgnore
+ 15: }
+ 16: /**
+ 17:  * Define the plugin version and the database table name
+ 18:  */
+ 19: define( 'ALGOWOO_DB_OPTION', '_algolia_woo_indexer' );
+ 20: define( 'ALGOWOO_CURRENT_DB_VERSION', '0.3' );
+ 21: /**
+ 22:  * Define application constants
+ 23:  */
+ 24: define( 'CHANGE_ME', 'change me' );
+ 25: /**
+ 26:  * Database table names
+ 27:  */
+ 28: define( 'INDEX_NAME', '_index_name' );
+ 29: define( 'AUTOMATICALLY_SEND_NEW_PRODUCTS', '_automatically_send_new_products' );
+ 30: define( 'ALGOLIA_APP_ID', '_application_id' );
+ 31: define( 'ALGOLIA_SEARCH_API_KEY', '_search_api_key' );
+ 32: // Keep the legacy option suffix so existing saved keys remain available.
+ 33: define( 'ALGOLIA_API_KEY', '_admin_api_key' );
+ 34: // Field keys the user unchecked on the Indexed Fields page. Missing or empty means every field is sent.
+ 35: define( 'ALGOWOO_EXCLUDED_FIELDS', '_excluded_fields' );
+ 36: // Result of the last automatic send, shown on the Settings page. Not autoloaded.
+ 37: define( 'ALGOWOO_LAST_AUTO_SEND', '_last_auto_send' );
+ 38: // Progress and result of the last "send all", shown on the Settings page. Not autoloaded.
+ 39: define( 'ALGOWOO_LAST_FULL_SEND', '_last_full_send' );
+ 40: /**
+ 41:  * Send WooCommerce products to Algolia, and remove the ones that no longer belong there.
+ 42:  */
+ 43: final class AlgoliaProductSender {
+ 44: 	/**
+ 45: 	 * Requirement checks, used to refuse sending with incomplete settings.
+ 46: 	 *
+ 47: 	 * @var AlgoliaRequirements
+ 48: 	 */
+ 49: 	private $requirements;
+ 50: 	/**
+ 51: 	 * Create a sender.
+ 52: 	 *
+ 53: 	 * @param AlgoliaRequirements|null $requirements Optional requirement checks.
+ 54: 	 */
+ 55: 	public function __construct( ?AlgoliaRequirements $requirements = null ) {
+ 56: 		$this->requirements = $requirements ?? new AlgoliaRequirements();
+ 57: 	}
+ 58: 	/**
+ 59: 	 * Read the Application ID, Write API Key and index name.
+ 60: 	 *
+ 61: 	 * A setting that is not a string falls back to the placeholder, which the
+ 62: 	 * requirement check treats as missing.
+ 63: 	 *
+ 64: 	 * @return array{0: string, 1: string, 2: string} Application ID, Write API Key and index name.
+ 65: 	 */
+ 66: 	public function get_connection_settings() {
+ 67: 		return array(
+ 68: 			$this->get_setting( ALGOLIA_APP_ID ),
+ 69: 			$this->get_setting( ALGOLIA_API_KEY ),
+ 70: 			$this->get_setting( INDEX_NAME ),
+ 71: 		);
+ 72: 	}
+ 73: 	/**
+ 74: 	 * Bring the given products up to date in Algolia.
+ 75: 	 *
+ 76: 	 * Published products are saved. Every other requested ID, such as a
+ 77: 	 * product that was trashed, deleted, unpublished or hidden, is removed
+ 78: 	 * from the index, so the index never keeps a product the shop no longer
+ 79: 	 * shows.
+ 80: 	 *
+ 81: 	 * @param int|string|int[] $ids ID of a product, or a list of IDs.
+ 82: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
+ 83: 	 */
+ 84: 	public function send_products( $ids ) {
+ 85: 		$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+ 86: 		return $this->send(
+ 87: 			array(
+ 88: 				'status'   => 'publish',
+ 89: 				'include'  => $ids,
+ 90: 				'limit'    => -1,
+ 91: 				'paginate' => false,
+ 92: 			),
+ 93: 			$ids
+ 94: 		);
+ 95: 	}
+ 96: 	/**
+ 97: 	 * Send one page of every published product, ordered by ID.
+ 98: 	 *
+ 99: 	 * Used by the background "send all", so no request has to load the
+100: 	 * whole catalogue.
+101: 	 *
+102: 	 * @param int $page     Page number, starting at 1.
+103: 	 * @param int $per_page Products per page.
+104: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error Counts, or the error that stopped the send.
+105: 	 */
+106: 	public function send_page( $page, $per_page ) {
+107: 		return $this->send(
+108: 			array(
+109: 				'status'   => 'publish',
+110: 				'limit'    => $per_page,
+111: 				'page'     => $page,
+112: 				'orderby'  => 'ID',
+113: 				'order'    => 'ASC',
+114: 				'paginate' => false,
+115: 			),
+116: 			array()
+117: 		);
+118: 	}
+119: 	/**
+120: 	 * Fetch the products, then save and remove their records in one write.
+121: 	 *
+122: 	 * The settings check queues its own admin notice when a value is missing.
+123: 	 * Every other outcome is returned for the caller to report.
+124: 	 *
+125: 	 * @param array<string, mixed> $query         Arguments for wc_get_products().
+126: 	 * @param int[]                $requested_ids IDs that were asked for, which are removed when not published.
+127: 	 * @return array{sent: int, removed: int, not_removed: int, fetched: int}|\WP_Error
+128: 	 */
+129: 	private function send( array $query, array $requested_ids ) {
+130: 		list( $algolia_application_id, $algolia_api_key, $algolia_index_name ) = $this->get_connection_settings();
+131: 		if ( ! $this->requirements->check_algolia_input_values( $algolia_application_id, $algolia_api_key, $algolia_index_name ) ) {
+132: 			return new WP_Error( 'algowoo_missing_settings', __( 'All settings need to be set for the plugin to work.', 'algolia-woo-indexer' ) );
+133: 		}
+134: 		// An empty include list would fetch every product.
+135: 		$products = isset( $query['include'] ) && array() === $requested_ids ? array() : wc_get_products( $query );
+136: 		// wc_get_products() returns an object only for paginated queries, which this class never makes.
+137: 		if ( ! is_array( $products ) ) {
+138: 			$products = array();
+139: 		}
+140: 		list( $records, $delete_ids ) = $this->split_products( $products, $requested_ids );
+141: 		$writer = new AlgoliaBatchWriter( $algolia_application_id, $algolia_api_key );
+142: 		$error  = $this->write( $writer, $algolia_index_name, $records );
+143: 		if ( null !== $error ) {
+144: 			return $error;
+145: 		}
+146: 		$removed = $this->remove( $writer, $algolia_index_name, $delete_ids );
+147: 		return array(
+148: 			'sent'        => count( $records ),
+149: 			'removed'     => $removed,
+150: 			'not_removed' => count( $delete_ids ) - $removed,
+151: 			'fetched'     => count( $products ),
+152: 		);
+153: 	}
+154: 	/**
+155: 	 * Build records for the products that belong in the index, and list the IDs to remove.
+156: 	 *
+157: 	 * @param array<int, \WC_Product> $products      Published products that were fetched.
+158: 	 * @param int[]                   $requested_ids IDs that were asked for.
+159: 	 * @return array{0: list<array<string, mixed>>, 1: list<int>} Records to save and IDs to remove.
+160: 	 */
+161: 	private function split_products( $products, array $requested_ids ) {
+162: 		$builder     = new AlgoliaRecordBuilder();
+163: 		$records     = array();
+164: 		$indexed_ids = array();
+165: 		$fetched_ids = array();
+166: 		foreach ( $products as $product ) {
+167: 			$fetched_ids[] = $product->get_id();
+168: 			if ( $builder->should_index( $product ) ) {
+169: 				$records[]     = $builder->build_record( $product );
+170: 				$indexed_ids[] = $product->get_id();
+171: 			}
+172: 		}
+173: 		wp_reset_postdata();
+174: 		$delete_ids = array_values( array_diff( array_unique( array_merge( $requested_ids, $fetched_ids ) ), $indexed_ids ) );
+175: 		return array( $records, $delete_ids );
+176: 	}
+177: 	/**
+178: 	 * Save the records in Algolia.
+179: 	 *
+180: 	 * Access is validated through the write itself, so the key needs no key or
+181: 	 * index listing permissions. Nothing is sent when there is nothing to save.
+182: 	 *
+183: 	 * @param AlgoliaBatchWriter               $writer     Writer holding the Application ID and Write API Key.
+184: 	 * @param string                           $index_name Index to write to.
+185: 	 * @param array<int, array<string, mixed>> $records    Records to save.
+186: 	 * @return \WP_Error|null The error, or null when Algolia confirmed the write.
+187: 	 */
+188: 	private function write( AlgoliaBatchWriter $writer, $index_name, array $records ) {
+189: 		if ( array() === $records ) {
+190: 			return null;
+191: 		}
+192: 		$responses = $writer->save_objects( $index_name, $records );
+193: 		if ( null === $responses ) {
+194: 			return new WP_Error( 'algowoo_send_failed', __( 'Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products.', 'algolia-woo-indexer' ) );
+195: 		}
+196: 		return $this->is_acknowledged( $responses )
+197: 			? null
+198: 			: new WP_Error( 'algowoo_not_acknowledged', __( 'No response from the server. Please check your settings and try again.', 'algolia-woo-indexer' ) );
+199: 	}
+200: 	/**
+201: 	 * Remove records from Algolia, if the Write API Key is allowed to.
+202: 	 *
+203: 	 * Removal is optional: keys set up for earlier versions only have Add
+204: 	 * records (addObject) permission. The removals go in their own request
+205: 	 * after the saves, so a refusal never stops products being sent. It is
+206: 	 * written to the WooCommerce log and counted as not removed.
+207: 	 *
+208: 	 * @param AlgoliaBatchWriter $writer     Writer holding the Application ID and Write API Key.
+209: 	 * @param string             $index_name Index to remove the records from.
+210: 	 * @param int[]              $delete_ids IDs of the records to remove.
+211: 	 * @return int Number of records removed: all of them, or none when Algolia refused.
+212: 	 */
+213: 	private function remove( AlgoliaBatchWriter $writer, $index_name, array $delete_ids ) {
+214: 		if ( array() === $delete_ids ) {
+215: 			return 0;
+216: 		}
+217: 		$responses = $writer->save_objects( $index_name, array(), $delete_ids );
+218: 		if ( null !== $responses && $this->is_acknowledged( $responses ) ) {
+219: 			return count( $delete_ids );
+220: 		}
+221: 		if ( function_exists( 'wc_get_logger' ) ) {
+222: 			wc_get_logger()->warning( 'Products could not be removed from Algolia. Give the Write API Key Delete records (deleteObject) permission to remove products that leave the shop. Product IDs: ' . implode( ', ', $delete_ids ), array( 'source' => 'algolia-woo-indexer' ) );
+223: 		}
+224: 		return 0;
+225: 	}
+226: 	/**
+227: 	 * Read a connection setting, falling back to the placeholder.
+228: 	 *
+229: 	 * @param string $suffix Option suffix appended to ALGOWOO_DB_OPTION.
+230: 	 * @return string
+231: 	 */
+232: 	private function get_setting( $suffix ) {
+233: 		$value = get_option( ALGOWOO_DB_OPTION . $suffix );
+234: 		return is_string( $value ) ? $value : CHANGE_ME;
+235: 	}
+236: 	/**
+237: 	 * Check that Algolia acknowledged every batch with a task ID.
+238: 	 *
+239: 	 * The writer returns one decoded response per batch, and an empty body
+240: 	 * decodes to null, so a missing taskID means the write was not confirmed.
+241: 	 *
+242: 	 * @param array<int, mixed> $responses Return value of AlgoliaBatchWriter::save_objects().
+243: 	 * @return bool True when there is at least one batch and each has a taskID.
+244: 	 */
+245: 	private function is_acknowledged( array $responses ) {
+246: 		$unacknowledged = array_filter(
+247: 			$responses,
+248: 			static function ( $response ) {
+249: 				return ! is_array( $response ) || ! isset( $response['taskID'] );
+250: 			}
+251: 		);
+252: 		return array() !== $responses && array() === $unacknowledged;
+253: 	}
+254: }
+````
+
 ## File: README.md
 ````markdown
   1: [![Scrutinizer Code Quality](https://img.shields.io/scrutinizer/quality/g/w3bdesign/wp-algolia-woo-indexer/master?style=flat-square&logo=scrutinizer)](https://scrutinizer-ci.com/g/w3bdesign/wp-algolia-woo-indexer/?branch=master)
@@ -13842,7 +13862,7 @@ uninstall.php
  68: - PHPUnit test suite with at least 90% line coverage, enforced in GitHub
  69:   Actions. Run it with `composer test`, or `composer test:coverage` for a
  70:   coverage report (needs the `pcov` extension)
- 71: - PHPMD (`phpmd.xml`) and PHPStan level 5 (`phpstan.neon.dist`) static
+ 71: - PHPMD (`phpmd.xml`) and PHPStan level 8 (`phpstan.neon.dist`) static
  72:   analysis, enforced in GitHub Actions. Run them with `composer phpmd` and
  73:   `composer phpstan`
  74: - AI Assistant guidance files (`AGENTS.md` and `.roo/rules-*/AGENTS.md`) for
@@ -14575,167 +14595,170 @@ uninstall.php
 568:    class comments must use `/** */`
 569: 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
 570:    `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in CI,
-571:    not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5 to 8.6,
+571:    not only by Codacy. Config is `phpstan.neon.dist`: level 8, PHP 8.5 to 8.6,
 572:    production code only (`classes/`, the main plugin file, `uninstall.php`),
 573:    with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is no
 574:    baseline; keep it at zero errors. Docblock types are trusted, so a wrong
 575:    `@param` or `@return` shows up as a real error: fix the docblock to match
 576:    what the code accepts rather than ignoring the error. Write PHPMD tags as
 577:    `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes. PHPStan cannot parse
-578:    the unquoted form, and PHPMD and Codacy accept both. Level 6 currently
-579:    reports missing array value types; raising the level is the next step
-580: 
-581: ## Development Commands
-582: 
-583: - Install dependencies: `composer install`
-584: - Run the unit tests: `composer test`
-585: - Coverage report: `composer test:coverage` (needs the `pcov` extension)
-586: - Run PHP_CodeSniffer: `composer phpcs`. `phpcs.xml` lists no files, so a
-587:   bare `vendor/bin/phpcs` errors; pass a path (`vendor/bin/phpcs .`)
-588: - Fix coding standards: `composer phpcbf`. `phpcs-autofix.yml` also
-589:   applies automatic fixes in CI
-590: - Run PHPMD: `composer phpmd`. **It analyses each file separately, as
-591:   Codacy does.** Analysed together, PHPMD resolves class names across files
-592:   and reports lower values; analysed alone, an unqualified class name in a
-593:   docblock (`@var AlgoliaSettingsPage`) counts as a separate dependency, so
-594:   `CouplingBetweenObjects` (maximum 13) fired on Codacy but not locally. In a
-595:   class with many dependencies, write docblock types fully qualified
-596:   (`@var \Algowoo\AlgoliaSettingsPage`), as `class-algolia-woo-indexer.php`
-597:   does
-598: - Check SonarCloud's rules before pushing: `composer sonar`
-599:   (`bin/sonar-check.php`). SonarCloud only analyses pushed code, so this
-600:   approximates the four rules that have fired on this project: `php:S1142`
-601:   (more than 3 `return`s in a function), `php:S1192` (a string literal of 5+
-602:   characters repeated 3+ times in one file), `php:S1848` (`new X();` as a
-603:   statement, object unused) and `php:S127` (a `for` loop body that changes
-604:   the counter of the update clause; use a `while` loop instead). The rules
-605:   follow their implementations in SonarSource/sonar-php, including the
-606:   exceptions: array keys, arguments of translation functions, PHPUnit test
-607:   cases, identifier-like literals and HTML fragments do not count for
-608:   `S1192`. It was checked against
-609:   SonarCloud's own history and reproduced every finding of PR #284 and
-610:   #286. It knows only these four rules, so SonarCloud can still report
-611:   others; read them from the API below after a push
-612: - SonarCloud uses the project's "WordPress" profile (191 rules). Besides the
-613:   four above, write code that keeps these, which no local tool checks:
-614:   - cognitive complexity of at most 15 per function (`S3776`), nesting of
-615:     at most 3 levels (`S2004`), at most 150 lines (`S138`) and 7
-616:     parameters (`S107`) per function
-617:   - no nested ternaries (`S3358`); merge an `if` that only holds another
-618:     `if` (`S1066`); return a boolean expression instead of wrapping it in
-619:     `if`/`else` (`S1126`)
-620:   - no `continue` or `return` that changes nothing (`S3626`); a `for` with
-621:     no init or update clause becomes a `while` (`S1264`)
-622:   - no commented-out code (`S125`), no methods or branches with identical
-623:     bodies (`S4144`, `S1871`), no hard-coded URIs or IP addresses (`S1075`,
-624:     `S1313`)
-625:   - in tests, use the dedicated assertion (`assertSame`, not
-626:     `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
-627:     reason (`S1607`)
-628: - Scrutinizer rates a method B from a cyclomatic complexity of 7. Its PHP
-629:   engine only runs on Scrutinizer, but Lizard counts the same way and
-630:   flagged exactly the methods Scrutinizer rated B. Keep every method at 6
-631:   or less, and check with Lizard (`pip install lizard` in a temporary
-632:   virtual environment): `lizard -l php classes bin algolia-woo-indexer.php
-633:   uninstall.php -C 6 -w` must print nothing. Lower it by moving a
-634:   condition or a loop into a small private method with a clear name
-635: - For a full check with every rule, run SonarQube Community Build locally,
-636:   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
-637:   3 GB of memory, so use it only when asked or before a large change. What
-638:   is not obvious:
-639:   - It needs a full JDK 21; with a JRE the search engine stops with
-640:     `Module jdk.jlink not found`
-641:   - Bind it to `127.0.0.1` (`sonar.web.host`)
-642:   - The default "Sonar way" profile misses rules SonarCloud reports here,
-643:     such as `S127` and `S1142`. Copy the project's "WordPress" profile from
-644:     SonarCloud's public API, with each rule's severity and parameters.
-645:     `activate_rule` needs the local profile's key, not its name. The 19
-646:     `phpsecurity` rules do not exist in the Community Build
-647:   - A scan with no findings proves nothing until a file that breaks `S127`
-648:     is reported
-649:   - Keep the scanner's working directory outside the plugin, and stop the
-650:     server and delete the folder afterwards
-651: - Run PHPStan: `composer phpstan`
-652: - **Lint Markdown yourself after changing any `.md` file, before handing
-653:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
-654:   wait for Codacy to report it after a push. The rules are in
-655:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
-656:   pull requests: an 80-character line limit (`MD013`; a line whose only
-657:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
-658:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
-659:   write `<https://example.com>`). It needs Node. If Node is not installed,
-660:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
-661:   temporary folder and put its `bin` on `PATH`; no system install is needed.
-662:   There is deliberately no CI workflow for this, because Codacy already
-663:   runs markdownlint on every pull request
-664: - **Read the Codacy and SonarCloud findings of a pull request from their
-665:   public APIs instead of asking the maintainer to paste them.** Neither
-666:   needs a token for this repository:
-667:   - Codacy:
-668:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
-669:   - SonarCloud:
-670:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
-671: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
-672:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
-673:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
-674:   entry updates the SHA and the comment together. Pin new actions the same
-675:   way. Resolve a SHA with
-676:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
-677:   falling back to `refs/tags/<tag>` for lightweight tags
-678: 
-679: ## Unit tests
-680: 
-681: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
-682:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
-683:   shared base class and helpers. Class and file names use WordPress style
-684:   (`Send_Products_Test`) so PHPCS passes without exclusions
-685: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
-686:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
-687:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
-688:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
-689:   targets; the README badge reads from Codecov) and **fails below 90% line
-690:   coverage**. The code is at 100%; keep it there where practical. The only lines
-691:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
-692:   guard's `exit;` and the one after the legacy-settings redirect carry
-693:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
-694:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
-695:   for real by including every plugin file in a child PHP process without
-696:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
-697:   remove the dead code
-698: - `tests/bootstrap.php` defines `ABSPATH` to point at
-699:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
-700:   deliberately empty. `Test_Case`
-701:   loads the class files once per process, in the main plugin file's order.
-702:   The global `define()`s mean they can never be loaded twice
-703: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
-704:   The plugin calls `filter_input()`, `extension_loaded()`,
-705:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
-706:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
-707:   versions that delegate to a `Built_In_Functions` instance held in the
-708:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
-709:   use `$this->override_built_in()` and `$this->set_post_data()` from the
-710:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
-711:   `filter_input()` never sees request data under the CLI. Shims must exist
-712:   before any plugin file loads, because PHP caches how an unqualified call
-713:   resolves. To fake another built-in, add a shim there
-714: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
-715:   in `setUp()`, a later `Functions\expect()` for that function in the test
-716:   is silently ignored, including `->never()`. Record calls in the `when()`
-717:   alias and assert on them instead, or don't stub it in `setUp()`
-718: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
-719:   `product()` stubs every getter the record builder reads (a `variable`
-720:   product is a `WC_Product_Variable` mock with two variations),
-721:   `stub_product_terms()` stubs the terms and image functions, and
-722:   `full_record()` is the record a simple product gets. The full-send tests
-723:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
-724:   written during the test, as WordPress does
-725: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
-726:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
-727:   with a queue of responses and records each request, and
-728:   `posted_records()` decodes the records that were sent.
-729:   `Batch_Writer_Test` covers the writer itself.
-730:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
-731:   error tests. `Uninstall_Test` runs in a separate
-732:   process with `$load_plugin_classes = false`, because `uninstall.php`
-733:   defines `ALGOWOO_DB_OPTION` itself
+578:    the unquoted form, and PHPMD and Codacy accept both. Level 8 needs a
+579:    value type on every array (`array<string, mixed>`, `list<int>` or an
+580:    `array{...}` shape) and a check for every nullable or union return, such
+581:    as the `array|stdClass` from `wc_get_products()`. Narrow with `is_array()`,
+582:    `is_wp_error()` or `instanceof` rather than with casts or inline `@var`
+583: 
+584: ## Development Commands
+585: 
+586: - Install dependencies: `composer install`
+587: - Run the unit tests: `composer test`
+588: - Coverage report: `composer test:coverage` (needs the `pcov` extension)
+589: - Run PHP_CodeSniffer: `composer phpcs`. `phpcs.xml` lists no files, so a
+590:   bare `vendor/bin/phpcs` errors; pass a path (`vendor/bin/phpcs .`)
+591: - Fix coding standards: `composer phpcbf`. `phpcs-autofix.yml` also
+592:   applies automatic fixes in CI
+593: - Run PHPMD: `composer phpmd`. **It analyses each file separately, as
+594:   Codacy does.** Analysed together, PHPMD resolves class names across files
+595:   and reports lower values; analysed alone, an unqualified class name in a
+596:   docblock (`@var AlgoliaSettingsPage`) counts as a separate dependency, so
+597:   `CouplingBetweenObjects` (maximum 13) fired on Codacy but not locally. In a
+598:   class with many dependencies, write docblock types fully qualified
+599:   (`@var \Algowoo\AlgoliaSettingsPage`), as `class-algolia-woo-indexer.php`
+600:   does
+601: - Check SonarCloud's rules before pushing: `composer sonar`
+602:   (`bin/sonar-check.php`). SonarCloud only analyses pushed code, so this
+603:   approximates the four rules that have fired on this project: `php:S1142`
+604:   (more than 3 `return`s in a function), `php:S1192` (a string literal of 5+
+605:   characters repeated 3+ times in one file), `php:S1848` (`new X();` as a
+606:   statement, object unused) and `php:S127` (a `for` loop body that changes
+607:   the counter of the update clause; use a `while` loop instead). The rules
+608:   follow their implementations in SonarSource/sonar-php, including the
+609:   exceptions: array keys, arguments of translation functions, PHPUnit test
+610:   cases, identifier-like literals and HTML fragments do not count for
+611:   `S1192`. It was checked against
+612:   SonarCloud's own history and reproduced every finding of PR #284 and
+613:   #286. It knows only these four rules, so SonarCloud can still report
+614:   others; read them from the API below after a push
+615: - SonarCloud uses the project's "WordPress" profile (191 rules). Besides the
+616:   four above, write code that keeps these, which no local tool checks:
+617:   - cognitive complexity of at most 15 per function (`S3776`), nesting of
+618:     at most 3 levels (`S2004`), at most 150 lines (`S138`) and 7
+619:     parameters (`S107`) per function
+620:   - no nested ternaries (`S3358`); merge an `if` that only holds another
+621:     `if` (`S1066`); return a boolean expression instead of wrapping it in
+622:     `if`/`else` (`S1126`)
+623:   - no `continue` or `return` that changes nothing (`S3626`); a `for` with
+624:     no init or update clause becomes a `while` (`S1264`)
+625:   - no commented-out code (`S125`), no methods or branches with identical
+626:     bodies (`S4144`, `S1871`), no hard-coded URIs or IP addresses (`S1075`,
+627:     `S1313`)
+628:   - in tests, use the dedicated assertion (`assertSame`, not
+629:     `assertTrue( $a === $b )`, `S5785`) and give `markTestSkipped()` a
+630:     reason (`S1607`)
+631: - Scrutinizer rates a method B from a cyclomatic complexity of 7. Its PHP
+632:   engine only runs on Scrutinizer, but Lizard counts the same way and
+633:   flagged exactly the methods Scrutinizer rated B. Keep every method at 6
+634:   or less, and check with Lizard (`pip install lizard` in a temporary
+635:   virtual environment): `lizard -l php classes bin algolia-woo-indexer.php
+636:   uninstall.php -C 6 -w` must print nothing. Lower it by moving a
+637:   condition or a loop into a small private method with a clear name
+638: - For a full check with every rule, run SonarQube Community Build locally,
+639:   unpacked into a temporary folder. It needs about 1.2 GB of downloads and
+640:   3 GB of memory, so use it only when asked or before a large change. What
+641:   is not obvious:
+642:   - It needs a full JDK 21; with a JRE the search engine stops with
+643:     `Module jdk.jlink not found`
+644:   - Bind it to `127.0.0.1` (`sonar.web.host`)
+645:   - The default "Sonar way" profile misses rules SonarCloud reports here,
+646:     such as `S127` and `S1142`. Copy the project's "WordPress" profile from
+647:     SonarCloud's public API, with each rule's severity and parameters.
+648:     `activate_rule` needs the local profile's key, not its name. The 19
+649:     `phpsecurity` rules do not exist in the Community Build
+650:   - A scan with no findings proves nothing until a file that breaks `S127`
+651:     is reported
+652:   - Keep the scanner's working directory outside the plugin, and stop the
+653:     server and delete the folder afterwards
+654: - Run PHPStan: `composer phpstan`
+655: - **Lint Markdown yourself after changing any `.md` file, before handing
+656:   the work over:** `npx --yes markdownlint-cli2` in the plugin folder. Do not
+657:   wait for Codacy to report it after a push. The rules are in
+658:   `.markdownlint-cli2.jsonc` and match what Codacy's markdownlint reports on
+659:   pull requests: an 80-character line limit (`MD013`; a line whose only
+660:   overflow is one unbroken URL is allowed), no hard tabs (`MD010`, so
+661:   indent code examples in Markdown with spaces) and no bare URLs (`MD034`,
+662:   write `<https://example.com>`). It needs Node. If Node is not installed,
+663:   unpack the official Linux tarball from `https://nodejs.org/dist/` into a
+664:   temporary folder and put its `bin` on `PATH`; no system install is needed.
+665:   There is deliberately no CI workflow for this, because Codacy already
+666:   runs markdownlint on every pull request
+667: - **Read the Codacy and SonarCloud findings of a pull request from their
+668:   public APIs instead of asking the maintainer to paste them.** Neither
+669:   needs a token for this repository:
+670:   - Codacy:
+671:     `https://app.codacy.com/api/v3/analysis/organizations/gh/w3bdesign/repositories/wp-algolia-woo-indexer/pull-requests/<number>/issues?status=new`
+672:   - SonarCloud:
+673:     `https://sonarcloud.io/api/issues/search?componentKeys=w3bdesign_algolia-woo-indexer&pullRequest=<number>&resolved=false`
+674: - **GitHub Actions are pinned to full commit SHAs** with a trailing version
+675:   comment (`uses: actions/checkout@<40-char sha> # v7.0.1`), never to a tag
+676:   such as `@v7`, because tags can be moved. Dependabot's `github-actions`
+677:   entry updates the SHA and the comment together. Pin new actions the same
+678:   way. Resolve a SHA with
+679:   `git ls-remote https://github.com/<owner>/<repo> 'refs/tags/<tag>^{}'`,
+680:   falling back to `refs/tags/<tag>` for lightweight tags
+681: 
+682: ## Unit tests
+683: 
+684: - PHPUnit 13 with Brain Monkey and Mockery, with no WordPress install.
+685:   `tests/Unit/*_Test.php` holds the tests and `tests/Support/` holds the
+686:   shared base class and helpers. Class and file names use WordPress style
+687:   (`Send_Products_Test`) so PHPCS passes without exclusions
+688: - CI: `.github/workflows/phpunit.yml` runs the suite on PHP 8.5 (with
+689:   coverage) and PHP 8.6 (without), uploads the 8.5 job's
+690:   `build/coverage/clover.xml` to Codecov (`codecov/codecov-action`, token in the
+691:   `CODECOV_TOKEN` secret; `.github/codecov.yml` sets 90% project and patch
+692:   targets; the README badge reads from Codecov) and **fails below 90% line
+693:   coverage**. The code is at 100%; keep it there where practical. The only lines
+694:   excluded are `exit` calls, which would end PHPUnit itself: each direct-access
+695:   guard's `exit;` and the one after the legacy-settings redirect carry
+696:   `// @codeCoverageIgnore`. The comment must be exactly that, with nothing after
+697:   it, or php-code-coverage ignores it. `Direct_Access_Test` checks the guards
+698:   for real by including every plugin file in a child PHP process without
+699:   `ABSPATH`. Never use `@codeCoverageIgnore` for anything else: write a test, or
+700:   remove the dead code
+701: - `tests/bootstrap.php` defines `ABSPATH` to point at
+702:   `tests/fixtures/wordpress/`, whose `wp-admin/includes/plugin.php` is
+703:   deliberately empty. `Test_Case`
+704:   loads the class files once per process, in the main plugin file's order.
+705:   The global `define()`s mean they can never be loaded twice
+706: - **PHP built-ins are faked through namespaced shims, not Brain Monkey.**
+707:   The plugin calls `filter_input()`, `extension_loaded()`,
+708:   `function_exists()`, `version_compare()` and `phpversion()` unqualified
+709:   inside `namespace Algowoo`, so `tests/shims.php` defines `Algowoo\*`
+710:   versions that delegate to a `Built_In_Functions` instance held in the
+711:   global `$algowoo_built_ins`, created in `tests/bootstrap.php`. In tests,
+712:   use `$this->override_built_in()` and `$this->set_post_data()` from the
+713:   `Overrides_Built_Ins` trait; the latter simulates `$_POST`, because
+714:   `filter_input()` never sees request data under the CLI. Shims must exist
+715:   before any plugin file loads, because PHP caches how an unqualified call
+716:   resolves. To fake another built-in, add a shim there
+717: - **Brain Monkey trap:** when a function is stubbed with `Functions\when()`
+718:   in `setUp()`, a later `Functions\expect()` for that function in the test
+719:   is silently ignored, including `->never()`. Record calls in the `when()`
+720:   alias and assert on them instead, or don't stub it in `setUp()`
+721: - Mock products come from the `Builds_Products` trait (`tests/Support/`):
+722:   `product()` stubs every getter the record builder reads (a `variable`
+723:   product is a `WC_Product_Variable` mock with two variations),
+724:   `stub_product_terms()` stubs the terms and image functions, and
+725:   `full_record()` is the record a simple product gets. The full-send tests
+726:   share `Full_Send_Test_Case`, whose `get_option()` stub reads back options
+727:   written during the test, as WordPress does
+728: - Requests to Algolia are faked with the `Fakes_Algolia_Http` trait
+729:   (`tests/Support/`): `fake_algolia_responses()` stubs `wp_remote_post()`
+730:   with a queue of responses and records each request, and
+731:   `posted_records()` decodes the records that were sent.
+732:   `Batch_Writer_Test` covers the writer itself.
+733:   `tests/fixtures/class-wp-error.php` is a minimal `WP_Error` for transport
+734:   error tests. `Uninstall_Test` runs in a separate
+735:   process with `$load_plugin_classes = false`, because `uninstall.php`
+736:   defines `ALGOWOO_DB_OPTION` itself
 ````
