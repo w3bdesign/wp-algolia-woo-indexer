@@ -235,7 +235,7 @@ final class AlgoliaAutoSendQueue {
 	 */
 	public function send_now( $product_ids ) {
 		$result = $this->sender->send_products( array_map( 'intval', (array) $product_ids ) );
-		$error  = is_wp_error( $result ) ? $result->get_error_message() : '';
+		$error  = $result instanceof \WP_Error ? $result->get_error_message() : '';
 		$counts = is_array( $result ) ? $result : array(
 			'sent'        => 0,
 			'removed'     => 0,

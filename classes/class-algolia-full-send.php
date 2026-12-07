@@ -134,7 +134,7 @@ final class AlgoliaFullSend {
 		$result   = $this->sender->send_page( $page, $per_page );
 		$status   = $this->get_status();
 
-		if ( is_wp_error( $result ) ) {
+		if ( $result instanceof \WP_Error ) {
 			$status['error'] = $result->get_error_message();
 			$status['done']  = true;
 			$this->save_status( $status );
