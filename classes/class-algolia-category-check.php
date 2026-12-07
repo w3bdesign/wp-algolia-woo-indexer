@@ -73,7 +73,8 @@ final class AlgoliaCategoryCheck {
 	 * of the first few for the list.
 	 *
 	 * @param int $limit How many products to return with their name and edit link.
-	 * @return array{total: int, products: list<array{id: int, name: string, edit_url: string}>}
+	 * @return array The number of products ('total') and the first $limit of them ('products'), each with its id, name and edit_url.
+	 * @phpstan-return array{total: int, products: list<array{id: int, name: string, edit_url: string}>}
 	 */
 	public function find_uncategorized( $limit = self::LIST_LIMIT ): array {
 		$query = array(
