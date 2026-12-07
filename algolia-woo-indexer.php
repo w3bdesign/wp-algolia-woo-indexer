@@ -8,7 +8,7 @@
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
  * Requires Plugins: woocommerce
- * Version:         1.1.4
+ * Version:         1.1.5
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *

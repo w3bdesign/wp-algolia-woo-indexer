@@ -4,7 +4,7 @@ Tags: algolia, woocommerce, search, algolia search, algolia indexing
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.5
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -93,6 +93,10 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 == Changelog ==
 
+= 1.1.5 =
+* Do not send products without a category to Algolia, and remove the ones already there. Uncategorized, WooCommerce's default category, does not count as a category. The README already said such products were not sent, but they were
+* List the products without a category on the Settings page, above "Send products to Algolia", with links to edit them
+
 = 1.1.4 =
 * Fix automatic indexing of bulk edits of more than 10 products, which sent only the first 10
 * Remove products from Algolia when they are trashed, deleted, unpublished, made private or hidden, and send them again when they are restored or republished. This needs the Delete records (deleteObject) permission on the Write API Key, which is optional: existing keys keep working, and the Settings page says how many products could not be removed
@@ -155,6 +159,9 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 
 == Upgrade Notice ==
+= 1.1.5 =
+Products that are only in Uncategorized are no longer sent to Algolia, and are removed from the index the next time they are sent. Check the Settings page for the list, give those products a category, then send your products again. No settings change.
+
 = 1.1.4 =
 No settings or key change is needed. To have products that leave the shop removed from Algolia, add Delete records (deleteObject) permission to the Write API Key. Send all products again to add the new fields to existing records. Products are now sent in the background; the Settings page shows the progress.
 
@@ -180,6 +187,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 == Version history ==
 
+1.1.5 - Require a category, and list products without one on the Settings page
 1.1.4 - Remove products from the index, background "send all", more fields and filters
 1.1.3 - Require PHP 8.5 or newer, without a version warning
 1.1.2 - Send products with the WordPress HTTP API; no bundled vendor/ folder
