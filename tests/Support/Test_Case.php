@@ -55,6 +55,7 @@ abstract class Test_Case extends TestCase {
 		'class-algolia-field-catalog.php',
 		'class-algolia-field-selection.php',
 		'class-algolia-record-filter.php',
+		'class-algolia-category-check.php',
 		'class-algolia-record-builder.php',
 		'class-algolia-indexed-fields-page.php',
 		'class-algolia-admin-screens.php',

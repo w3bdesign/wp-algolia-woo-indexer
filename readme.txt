@@ -4,7 +4,7 @@ Tags: algolia, woocommerce, search, algolia search, algolia indexing
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 8.5
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: AGPLv3 or later
 License URI: https://www.gnu.org/licenses/agpl-3.0.html
 
@@ -66,7 +66,7 @@ By default: objectID, product_name, product_image, short_description, permalink,
 One record is sent per parent product. It contains every attribute value its variations use, for example all the colours and sizes it comes in. Its regular_price, sale_price and price come from its cheapest variation, the one WooCommerce shows as the "From" price, so the three prices always belong together. Variations are not sent as separate records and stock per combination is not tracked. Custom attributes added to a single product are not sent.
 
 = How does "Send products to Algolia" work? =
-The button returns straight away and the products are sent in the background by WooCommerce's Action Scheduler (Tools > Scheduled Actions, group "algolia-woo-indexer"), 200 products per job, so large catalogs do not time out. The Settings page shows how far the send has got and its result. A second click while a send is running is refused. Products hidden from the shop and search results are removed from the index instead of sent.
+The button returns straight away and the products are sent in the background by WooCommerce's Action Scheduler (Tools > Scheduled Actions, group "algolia-woo-indexer"), 200 products per job, so large catalogs do not time out. The Settings page shows how far the send has got and its result. A second click while a send is running is refused. Products hidden from the shop and search results, and products without a category, are removed from the index instead of sent.
 
 = Are products removed from Algolia? =
 Yes, when the Write API Key has Delete records (deleteObject) permission and automatic indexing is switched on: trashing, deleting, unpublishing, making private or hiding a product removes its record, and restoring or republishing it sends it again. Without that permission, products are still sent; the removals are skipped, written to the WooCommerce log, and counted on the Settings page. Records of products deleted while the plugin was deactivated or automatic indexing was off are not removed by "Send products to Algolia"; delete them in the Algolia dashboard, or clear the index and send all products again.
@@ -75,8 +75,11 @@ Yes, when the Write API Key has Delete records (deleteObject) permission and aut
 Three filters are available:
 
 * `algowoo_product_record( array $record, WC_Product $product )` changes the record sent for a product, after the Indexed Fields selection is applied. Return an array. The objectID is always kept.
-* `algowoo_should_index_product( bool $index, WC_Product $product )` decides whether a published product belongs in the index. It is false for hidden and password-protected products. A product that returns false is removed from the index.
+* `algowoo_should_index_product( bool $index, WC_Product $product )` decides whether a published product belongs in the index. It is false for hidden, password-protected and uncategorized products. A product that returns false is removed from the index.
 * `algowoo_full_send_page_size( int $per_page )` sets how many products each background job sends. The default is 200.
+
+= Why are some products not sent? =
+All products must have a category. Uncategorized, WooCommerce's default category, does not count as a category. Products that are only in Uncategorized are not sent to Algolia, and are removed from the index if they are already there. The Settings page lists them under "Product indexing", with links to edit them. Give them a category, then send your products again. Hidden and password-protected products are not sent either.
 
 = Why did an upload fail? =
 Check connectivity, the Application ID, index name, and the key's Add records (addObject) permission for that index. A Search API Key or a key restricted to another index cannot upload products.
@@ -85,9 +88,14 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 == Screenshots ==
 1. Settings page
 2. Indexed Fields page
+3. Warning about products without a category
 
 
 == Changelog ==
+
+= 1.1.5 =
+* Do not send products without a category to Algolia, and remove the ones already there. Uncategorized, WooCommerce's default category, does not count as a category. The README already said such products were not sent, but they were
+* List the products without a category on the Settings page, above "Send products to Algolia", with links to edit them
 
 = 1.1.4 =
 * Fix automatic indexing of bulk edits of more than 10 products, which sent only the first 10
@@ -151,6 +159,9 @@ Check connectivity, the Application ID, index name, and the key's Add records (a
 
 
 == Upgrade Notice ==
+= 1.1.5 =
+Products that are only in Uncategorized are no longer sent to Algolia, and are removed from the index the next time they are sent. Check the Settings page for the list, give those products a category, then send your products again. No settings change.
+
 = 1.1.4 =
 No settings or key change is needed. To have products that leave the shop removed from Algolia, add Delete records (deleteObject) permission to the Write API Key. Send all products again to add the new fields to existing records. Products are now sent in the background; the Settings page shows the progress.
 
@@ -176,6 +187,7 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
 
 == Version history ==
 
+1.1.5 - Require a category, and list products without one on the Settings page
 1.1.4 - Remove products from the index, background "send all", more fields and filters
 1.1.3 - Require PHP 8.5 or newer, without a version warning
 1.1.2 - Send products with the WordPress HTTP API; no bundled vendor/ folder

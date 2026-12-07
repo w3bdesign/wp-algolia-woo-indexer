@@ -8,7 +8,7 @@
  * Requires PHP: 8.5
  * WC requires at least: 11.2.1
  * Requires Plugins: woocommerce
- * Version:         1.1.4
+ * Version:         1.1.5
  * License:         AGPLv3 or later
  * License URI:     https://www.gnu.org/licenses/agpl-3.0.html
  *
@@ -77,6 +77,11 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-field-selectio
  * Class applying the field selection to the records sent to Algolia.
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-filter.php';
+
+/**
+ * Class requiring every product to have a real category before it is sent.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-category-check.php';
 
 /**
  * Class building the Algolia record for a product.

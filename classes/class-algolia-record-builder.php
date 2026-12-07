@@ -28,12 +28,21 @@ final class AlgoliaRecordBuilder {
 	private $fields;
 
 	/**
-	 * Create a builder for one send, so the field selection is read once.
+	 * Category rule applied to every product.
 	 *
-	 * @param AlgoliaRecordFilter|null $fields Field selection, or null for the saved one.
+	 * @var AlgoliaCategoryCheck
 	 */
-	public function __construct( ?AlgoliaRecordFilter $fields = null ) {
-		$this->fields = $fields ?? new AlgoliaRecordFilter();
+	private $categories;
+
+	/**
+	 * Create a builder for one send, so the field selection and default category are read once.
+	 *
+	 * @param AlgoliaRecordFilter|null  $fields     Field selection, or null for the saved one.
+	 * @param AlgoliaCategoryCheck|null $categories Category rule, or null for a new one.
+	 */
+	public function __construct( ?AlgoliaRecordFilter $fields = null, ?AlgoliaCategoryCheck $categories = null ) {
+		$this->fields     = $fields ?? new AlgoliaRecordFilter();
+		$this->categories = $categories ?? new AlgoliaCategoryCheck();
 	}
 
 	/**
@@ -42,8 +51,10 @@ final class AlgoliaRecordBuilder {
 	 * Products hidden from both the shop and search results are left out by
 	 * default, and so are password-protected products: they are published,
 	 * but WooCommerce only shows their description after the password, and
-	 * the index can be read with the public Search API Key. A product left out
-	 * is also removed from the index.
+	 * the index can be read with the public Search API Key. So are products
+	 * without a real category: every product must be in a category other than
+	 * WooCommerce's default one (Uncategorized). A product left out is also
+	 * removed from the index.
 	 *
 	 * @param \WC_Product $product Published product.
 	 * @return bool
@@ -55,11 +66,13 @@ final class AlgoliaRecordBuilder {
 		 * Return false to keep a product out of the index. It is removed from
 		 * the index when it is already there.
 		 *
-		 * @param bool        $index   Whether to index the product. False for hidden and password-protected products.
+		 * @param bool        $index   Whether to index the product. False for hidden, password-protected and uncategorized products.
 		 * @param \WC_Product $product The product.
 		 */
 		// WordPress itself decides whether a post is protected with empty().
-		$index = 'hidden' !== $product->get_catalog_visibility() && empty( $product->get_post_password() );
+		$index = 'hidden' !== $product->get_catalog_visibility()
+			&& empty( $product->get_post_password() )
+			&& $this->categories->is_categorized( $product );
 
 		return (bool) apply_filters( 'algowoo_should_index_product', $index, $product );
 	}

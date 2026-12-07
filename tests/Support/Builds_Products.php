@@ -30,6 +30,13 @@ trait Builds_Products {
 	protected $post_password = '';
 
 	/**
+	 * Category IDs that product() reports. Term 15 is a real category, not the default one.
+	 *
+	 * @var int[]
+	 */
+	protected $category_ids = array( 15 );
+
+	/**
 	 * Build a mock WooCommerce product.
 	 *
 	 * Products of type 'variable' are WC_Product_Variable mocks, whose cheapest
@@ -84,6 +91,11 @@ trait Builds_Products {
 		$product->shouldReceive( 'get_sku' )->andReturn( 'SKU-' . $product_id );
 		$product->shouldReceive( 'get_stock_status' )->andReturn( 'instock' );
 		$product->shouldReceive( 'get_catalog_visibility' )->andReturn( $visibility );
+		$product->shouldReceive( 'get_category_ids' )->andReturnUsing(
+			function () {
+				return $this->category_ids;
+			}
+		);
 		$product->shouldReceive( 'get_post_password' )->andReturnUsing(
 			function () {
 				return $this->post_password;

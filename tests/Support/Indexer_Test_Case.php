@@ -68,6 +68,9 @@ abstract class Indexer_Test_Case extends Test_Case {
 				return basename( dirname( $file ) ) . '/' . basename( $file );
 			}
 		);
+		// Every product has a real category unless a test says otherwise.
+		Functions\when( 'get_terms' )->justReturn( array() );
+		Functions\when( 'get_posts' )->justReturn( array() );
 		$this->stub_options( array() );
 	}
 

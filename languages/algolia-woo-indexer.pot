@@ -8,15 +8,17 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-05T22:05:19+00:00\n"
-"Project-Id-Version: Algolia WooCommerce Indexer 1.1.3\n"
+"POT-Creation-Date: 2026-12-07T05:08:04+00:00\n"
+"Project-Id-Version: Algolia Woo Indexer 1.1.5\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-algolia-woo-indexer\n"
 "X-Domain: algolia-woo-indexer\n"
 "X-Generator: WP-CLI 3.0.1\n"
 
 #. Plugin Name of the plugin
 #: algolia-woo-indexer.php:3
-msgid "Algolia WooCommerce Indexer"
+#: classes/class-algolia-woo-indexer.php:215
+#: classes/class-algolia-woo-indexer.php:216
+msgid "Algolia Woo Indexer"
 msgstr ""
 
 #. Description of the plugin
@@ -29,118 +31,136 @@ msgstr ""
 msgid "Daniel Fjeldstad"
 msgstr ""
 
-#: classes/class-algolia-admin-screens.php:135
-#: classes/class-algolia-woo-indexer.php:375
+#: classes/class-algolia-admin-screens.php:136
+#: classes/class-algolia-woo-indexer.php:226
 msgid "Settings"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:58
+#. translators: %s: Number of products without a category.
+#: classes/class-algolia-category-check.php:137
+#, php-format
+msgid "%s product has no category and will not be sent to Algolia"
+msgid_plural "%s products have no category and will not be sent to Algolia"
+msgstr[0] ""
+msgstr[1] ""
+
+#: classes/class-algolia-category-check.php:143
+msgid "All products must have a category. Uncategorized does not count as a category. Give these products a category, then send your products again."
+msgstr ""
+
+#. translators: %s: Number of products without a category.
+#: classes/class-algolia-category-check.php:178
+#, php-format
+msgid "View all %s products without a category"
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:63
 msgid "Connect your shop to Algolia"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:59
+#: classes/class-algolia-connection-status.php:64
 msgid "Fill in the four fields below and save. The connection is then checked each time you open this page."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:103
+#: classes/class-algolia-connection-status.php:108
 msgid "Could not connect to Algolia"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:104
+#: classes/class-algolia-connection-status.php:109
 msgid "Check that the Application ID, Search API Key and index name match your Algolia dashboard, then save again."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:109
+#: classes/class-algolia-connection-status.php:114
 msgid "Check your Application ID"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:110
+#: classes/class-algolia-connection-status.php:115
 msgid "The Application ID can only contain letters and numbers. You can copy it from the API Keys page in your Algolia dashboard."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:151
+#: classes/class-algolia-connection-status.php:161
+msgid "Connected to Algolia"
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:162
+msgid "Your shop is connected and ready to send products."
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:182
 msgid "Could not reach Algolia"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:152
+#: classes/class-algolia-connection-status.php:183
 msgid "Your website could not reach Algolia. First check that the Application ID is correct. If it is, your hosting provider may be blocking the connection: send them the technical details below."
 msgstr ""
 
 #. translators: 1: WordPress HTTP error code, 2: Transport error message.
-#: classes/class-algolia-connection-status.php:156
+#: classes/class-algolia-connection-status.php:187
 #, php-format
 msgid "Transport error (%1$s): %2$s"
 msgstr ""
 
-#. translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic.
-#: classes/class-algolia-connection-status.php:170
-#, php-format
-msgid "HTTP %1$d (%2$s): %3$s"
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:182
-msgid "Connected to Algolia"
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:183
-msgid "Your shop is connected and ready to send products."
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:187
-msgid "Algolia could not use these settings. Check the Application ID and index name, then save again."
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:189
-msgid "Algolia did not accept the Search API Key"
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:190
-msgid "Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again."
-msgstr ""
-
-#: classes/class-algolia-connection-status.php:196
+#: classes/class-algolia-connection-status.php:209
 msgid "Connected, but the index does not exist yet"
 msgstr ""
 
 #. translators: %s: Algolia index name.
-#: classes/class-algolia-connection-status.php:199
+#: classes/class-algolia-connection-status.php:212
 #, php-format
 msgid "There is no index called \"%s\" in Algolia yet. It is created the first time you send products. If it should already exist, check the spelling."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:205
+#. translators: 1: HTTP response code, 2: HTTP reason phrase, 3: API error or response diagnostic.
+#: classes/class-algolia-connection-status.php:233
+#, php-format
+msgid "HTTP %1$d (%2$s): %3$s"
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:242
+msgid "Algolia did not accept the Search API Key"
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:243
+msgid "Copy the Search API Key from the same Algolia application as the Application ID, paste it below and save again."
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:247
+msgid "Algolia could not use these settings. Check the Application ID and index name, then save again."
+msgstr ""
+
+#: classes/class-algolia-connection-status.php:252
 msgid "Algolia is busy"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:206
+#: classes/class-algolia-connection-status.php:253
 msgid "Too many requests were sent in a short time. Wait a minute, then reload this page."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:208
+#: classes/class-algolia-connection-status.php:256
 msgid "Algolia is having problems"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:209
+#: classes/class-algolia-connection-status.php:257
 msgid "This is usually temporary. Reload this page in a few minutes."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:223
+#: classes/class-algolia-connection-status.php:275
 msgid "The response did not include an Algolia error message."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:227
+#: classes/class-algolia-connection-status.php:279
 msgid "The response was not valid JSON. A proxy, firewall, or upstream service may have returned it instead of Algolia."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:229
+#: classes/class-algolia-connection-status.php:281
 msgid "Algolia returned an unexpected search response, so index access could not be verified."
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:248
+#: classes/class-algolia-connection-status.php:300
 msgid "Technical details"
 msgstr ""
 
-#: classes/class-algolia-connection-status.php:249
+#: classes/class-algolia-connection-status.php:301
 msgid "Useful for your developer or hosting provider. API keys are never shown."
 msgstr ""
 
@@ -176,47 +196,103 @@ msgstr ""
 msgid "The product short description."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:58
+#: classes/class-algolia-field-catalog.php:55
+msgid "Product URL"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:55
+msgid "The address of the product page in the shop."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:56
+msgid "SKU"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:56
+msgid "The stock keeping unit, empty when the product has none."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:60
 msgid "Pricing"
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:59
+#: classes/class-algolia-field-catalog.php:61
 msgid "Prices and whether the product is on sale."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:61
+#: classes/class-algolia-field-catalog.php:63
 msgid "Regular price"
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:61
-msgid "The regular price, or the highest variation price."
+#: classes/class-algolia-field-catalog.php:63
+msgid "The regular price. For a variable product, that of its cheapest variation."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:62
+#: classes/class-algolia-field-catalog.php:64
 msgid "Sale price"
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:62
-msgid "The sale price, or the lowest variation price."
+#: classes/class-algolia-field-catalog.php:64
+msgid "The sale price. For a variable product, that of its cheapest variation, or its regular price when it is not on sale."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:63
+#: classes/class-algolia-field-catalog.php:65
 msgid "On sale flag"
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:63
+#: classes/class-algolia-field-catalog.php:65
 msgid "Whether the product is currently on sale."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:67
+#: classes/class-algolia-field-catalog.php:66
+msgid "Current price"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:66
+msgid "The price customers pay now, as a number for sorting and numeric filters. For a variable product, that of its cheapest variation."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:70
+msgid "Catalog"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:71
+msgid "Where the product sits in the shop, and whether it can be bought."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:73
+msgid "Categories"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:73
+msgid "The names of the product categories."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:74
+msgid "Tags"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:74
+msgid "The names of the product tags."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:75
+msgid "Stock status"
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:75
+msgid "instock, outofstock or onbackorder."
+msgstr ""
+
+#: classes/class-algolia-field-catalog.php:79
 msgid "Attributes"
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:68
+#: classes/class-algolia-field-catalog.php:80
 msgid "Global WooCommerce attributes, sent together in an \"attributes\" object."
 msgstr ""
 
-#: classes/class-algolia-field-catalog.php:109
+#: classes/class-algolia-field-catalog.php:121
 msgid "Every value the product has. For a variable product, every option its variations come in."
 msgstr ""
 
@@ -224,84 +300,113 @@ msgstr ""
 msgid "Product fields that are not sent to Algolia."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:46
-#: classes/class-algolia-woo-indexer.php:424
+#: classes/class-algolia-full-send.php:89
+msgid "Products are already being sent to Algolia. Wait for that send to finish, then try again."
+msgstr ""
+
+#. translators: %s: Number of published products.
+#: classes/class-algolia-full-send.php:107
+#, php-format
+msgid "Sending %s product to Algolia. The progress is shown below."
+msgid_plural "Sending %s products to Algolia. The progress is shown below."
+msgstr[0] ""
+msgstr[1] ""
+
+#: classes/class-algolia-full-send.php:244
+msgid "There are no published products to send yet. Publish a product in WooCommerce, then send again."
+msgstr ""
+
+#: classes/class-algolia-full-send.php:246
+#: classes/class-algolia-setup-checklist.php:50
+msgid "Add a product"
+msgstr ""
+
+#: classes/class-algolia-indexed-fields-page.php:74
+msgid "Default field selection restored. All fields will be sent."
+msgstr ""
+
+#: classes/class-algolia-indexed-fields-page.php:79
+msgid "Field selection saved."
+msgstr ""
+
+#: classes/class-algolia-indexed-fields-page.php:89
+#: classes/class-algolia-settings-page.php:173
 msgid "Action not allowed."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:50
-#: classes/class-algolia-woo-indexer.php:382
-#: classes/class-algolia-woo-indexer.php:383
+#: classes/class-algolia-indexed-fields-page.php:93
+#: classes/class-algolia-woo-indexer.php:233
+#: classes/class-algolia-woo-indexer.php:234
 msgid "Indexed Fields"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:51
+#: classes/class-algolia-indexed-fields-page.php:94
 msgid "Choose which product data is sent to Algolia. Everything is sent by default."
 msgstr ""
 
 #. translators: %s: name of a group of fields, such as Pricing.
-#: classes/class-algolia-indexed-fields-page.php:84
+#: classes/class-algolia-indexed-fields-page.php:127
 #, php-format
 msgid "in %s"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:91
+#: classes/class-algolia-indexed-fields-page.php:134
 msgid "Select all"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:93
+#: classes/class-algolia-indexed-fields-page.php:136
 msgid "Deselect all"
 msgstr ""
 
 #. translators: %s: name of the field in the Algolia record, such as product_name.
-#: classes/class-algolia-indexed-fields-page.php:132
+#: classes/class-algolia-indexed-fields-page.php:175
 #, php-format
 msgid "Sent as %s."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:148
+#: classes/class-algolia-indexed-fields-page.php:191
 msgid "No product attributes yet."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:149
+#: classes/class-algolia-indexed-fields-page.php:192
 msgid "Attributes such as Color and Size appear here once you create them, and are then sent automatically."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:150
+#: classes/class-algolia-indexed-fields-page.php:193
 msgid "Create attributes under Products → Attributes"
 msgstr ""
 
 #. translators: 1: number of fields that will be sent, 2: total number of fields.
-#: classes/class-algolia-indexed-fields-page.php:169
+#: classes/class-algolia-indexed-fields-page.php:212
 #, php-format
 msgid "Sending %1$s of %2$s field"
 msgid_plural "Sending %1$s of %2$s fields"
 msgstr[0] ""
 msgstr[1] ""
 
-#: classes/class-algolia-indexed-fields-page.php:173
+#: classes/class-algolia-indexed-fields-page.php:216
 msgid "Summary"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:177
+#: classes/class-algolia-indexed-fields-page.php:220
 msgid "The product ID is always sent, so Algolia can tell your products apart."
 msgstr ""
 
 #. translators: %s: link to the plugin's Settings page.
-#: classes/class-algolia-indexed-fields-page.php:182
+#: classes/class-algolia-indexed-fields-page.php:225
 #, php-format
 msgid "Changes apply the next time products are sent. To update products already in Algolia, send them again from the %s."
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:183
+#: classes/class-algolia-indexed-fields-page.php:226
 msgid "Settings page"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:191
+#: classes/class-algolia-indexed-fields-page.php:234
 msgid "Save Changes"
 msgstr ""
 
-#: classes/class-algolia-indexed-fields-page.php:193
+#: classes/class-algolia-indexed-fields-page.php:236
 msgid "Restore defaults"
 msgstr ""
 
@@ -310,7 +415,7 @@ msgid "Connect your WooCommerce catalog to Algolia."
 msgstr ""
 
 #: classes/class-algolia-settings-fields.php:53
-#: classes/class-algolia-woo-indexer.php:109
+#: classes/class-algolia-settings-page.php:90
 msgid "Search API Key"
 msgstr ""
 
@@ -319,16 +424,121 @@ msgid "Used only to check the connection. This key must have search access to th
 msgstr ""
 
 #: classes/class-algolia-settings-fields.php:75
-msgid "Use a dedicated key with only Add records (addObject) permission, restricted to this index. Do not use an Admin or Search API Key."
+msgid "Saved. Leave blank to keep the current key."
 msgstr ""
 
-#: classes/class-algolia-settings-fields.php:91
+#: classes/class-algolia-settings-fields.php:76
+msgid "Paste your Write API Key"
+msgstr ""
+
+#: classes/class-algolia-settings-fields.php:83
+msgid "Use a dedicated key restricted to this index, with Add records (addObject) permission. Add Delete records (deleteObject) to also remove products that leave the shop. Do not use an Admin or Search API Key."
+msgstr ""
+
+#: classes/class-algolia-settings-fields.php:99
 msgid "Created automatically when products are first sent, if it does not already exist."
 msgstr ""
 
-#: classes/class-algolia-settings-fields.php:110
+#: classes/class-algolia-settings-fields.php:118
 msgid "Send new products to Algolia when they are published."
 msgstr ""
+
+#: classes/class-algolia-settings-page.php:80
+msgid "Algolia Woo Plugin Settings"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:89
+msgid "Application ID"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:91
+msgid "Write API Key"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:92
+msgid "Index name"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:93
+msgid "Automatic indexing"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:178
+#: classes/class-algolia-woo-indexer.php:225
+msgid "Algolia Woo Indexer Settings"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:187
+msgid "Save Settings"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:191
+msgid "Product indexing"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:192
+msgid "Send your products using the saved connection settings. Save any changes above before starting."
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:201
+msgid "Send products to Algolia"
+msgstr ""
+
+#. translators: %s: Time since the send started, such as "5 mins".
+#: classes/class-algolia-settings-page.php:221
+#, php-format
+msgid "started %s ago"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:224
+msgid "The last send of all products failed"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:224
+msgid "Fix the problem, then send all products again."
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:230
+#, php-format
+msgid "Last send of all products: %1$s product sent, %2$s removed (%3$s)."
+msgid_plural "Last send of all products: %1$s products sent, %2$s removed (%3$s)."
+msgstr[0] ""
+msgstr[1] ""
+
+#: classes/class-algolia-settings-page.php:232
+#, php-format
+msgid "Sending all products to Algolia: %1$s of %2$s sent so far (%3$s). Reload the page to update."
+msgstr ""
+
+#. translators: %s: Time since the send, such as "5 mins".
+#: classes/class-algolia-settings-page.php:262
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:265
+msgid "The last automatic send failed"
+msgstr ""
+
+#: classes/class-algolia-settings-page.php:265
+msgid "Products saved since then may be out of date in Algolia. Fix the problem, then send all products below."
+msgstr ""
+
+#. translators: 1: Number of products updated, 2: Number of products removed, 3: Time since the send, such as "5 mins ago".
+#: classes/class-algolia-settings-page.php:275
+#, php-format
+msgid "Last automatic send: %1$s product updated, %2$s removed, %3$s."
+msgid_plural "Last automatic send: %1$s products updated, %2$s removed, %3$s."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: Number of products.
+#: classes/class-algolia-settings-page.php:304
+#, php-format
+msgid "%s product that left the shop is still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard."
+msgid_plural "%s products that left the shop are still in Algolia. To remove products automatically, give the Write API Key the Delete records (deleteObject) permission in Algolia. Until then, delete them in the Algolia dashboard."
+msgstr[0] ""
+msgstr[1] ""
 
 #: classes/class-algolia-setup-checklist.php:38
 msgid "Connect to Algolia"
@@ -340,11 +550,6 @@ msgstr ""
 
 #: classes/class-algolia-setup-checklist.php:46
 msgid "Publish at least one product"
-msgstr ""
-
-#: classes/class-algolia-setup-checklist.php:50
-#: classes/class-send-products.php:142
-msgid "Add a product"
 msgstr ""
 
 #: classes/class-algolia-setup-checklist.php:54
@@ -363,150 +568,85 @@ msgstr ""
 msgid "Finish these steps before sending products to Algolia. This box disappears when you are ready."
 msgstr ""
 
-#: classes/class-algolia-setup-checklist.php:113
+#: classes/class-algolia-setup-checklist.php:121
 msgid "Done"
 msgstr ""
 
-#: classes/class-algolia-setup-checklist.php:114
+#: classes/class-algolia-setup-checklist.php:122
 msgid "Optional"
 msgstr ""
 
-#: classes/class-algolia-setup-checklist.php:115
+#: classes/class-algolia-setup-checklist.php:123
 msgid "To do"
 msgstr ""
 
-#: classes/class-algolia-woo-indexer.php:99
-msgid "Algolia Woo Plugin Settings"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:108
-msgid "Application ID"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:110
-msgid "Write API Key"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:111
-msgid "Index name"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:112
-msgid "Automatic indexing"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:229
+#: classes/class-algolia-woo-indexer.php:171
 msgid "WooCommerce plugin must be enabled for Algolia Woo Indexer to work."
 msgstr ""
 
-#: classes/class-algolia-woo-indexer.php:319
-msgid "Default field selection restored. All fields will be sent."
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:324
-msgid "Field selection saved."
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:364
-#: classes/class-algolia-woo-indexer.php:365
-msgid "Algolia Woo Indexer"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:374
-#: classes/class-algolia-woo-indexer.php:428
-msgid "Algolia Woo Indexer Settings"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:437
-msgid "Save Settings"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:441
-msgid "Product indexing"
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:442
-msgid "Send your products using the saved connection settings. Save any changes above before starting."
-msgstr ""
-
-#: classes/class-algolia-woo-indexer.php:446
-msgid "Send products to Algolia"
-msgstr ""
-
-#: classes/class-check-requirements.php:55
-msgid "All settings need to be set for the plugin to work."
-msgstr ""
-
-#: classes/class-check-requirements.php:103
-msgid "Algolia Woo Indexer requires the \"mbstring\" PHP extension to be enabled. Please contact your hosting provider."
-msgstr ""
-
-#: classes/class-check-requirements.php:105
-msgid "Algolia Woo Indexer needs \"mbregex\" NOT to be disabled. Please contact your hosting provider."
-msgstr ""
-
-#: classes/class-check-requirements.php:109
-msgid "Algolia Woo Indexer requires the \"cURL\" PHP extension to be enabled. Please contact your hosting provider."
-msgstr ""
-
-#: classes/class-send-products.php:140
-msgid "There are no published products to send yet. Publish a product in WooCommerce, then send again."
-msgstr ""
-
-#: classes/class-send-products.php:163
-msgid "No response from the server. Please check your settings and try again."
-msgstr ""
-
-#: classes/class-send-products.php:306
-msgid "Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products."
-msgstr ""
-
-#. translators: 1: Number of products sent, 2: Algolia index name.
-#: classes/class-send-products.php:351
-#, php-format
-msgid "%1$s product sent to Algolia index \"%2$s\". Indexing may still be in progress."
-msgid_plural "%1$s products sent to Algolia index \"%2$s\". Indexing may still be in progress."
-msgstr[0] ""
-msgstr[1] ""
-
-#: classes/class-verify-nonces.php:42
-#: classes/class-verify-nonces.php:46
-#: classes/class-verify-nonces.php:70
-#: classes/class-verify-nonces.php:74
-#: classes/class-verify-nonces.php:99
-#: classes/class-verify-nonces.php:103
-msgid "Action is not allowed."
-msgstr ""
-
-#: classes/class-verify-nonces.php:42
-#: classes/class-verify-nonces.php:46
-#: classes/class-verify-nonces.php:70
-#: classes/class-verify-nonces.php:74
-#: classes/class-verify-nonces.php:99
-#: classes/class-verify-nonces.php:103
-msgid "Error!"
-msgstr ""
-
-#: classes/class-check-requirements.php:69
+#: classes/class-check-requirements.php:60
 msgid "Ask your hosting provider to upgrade PHP."
 msgstr ""
 
-#: classes/class-check-requirements.php:76
+#: classes/class-check-requirements.php:67
 msgid "Update WordPress under Dashboard > Updates."
 msgstr ""
 
-#: classes/class-check-requirements.php:98
+#: classes/class-check-requirements.php:89
 msgid "Update WooCommerce on the Plugins screen."
 msgstr ""
 
 #. translators: 1: Product name such as PHP or WordPress, 2: Minimum version, 3: Version running on the site, 4: How to upgrade.
-#: classes/class-check-requirements.php:124
+#: classes/class-check-requirements.php:115
 #, php-format
 msgid "Algolia Woo Indexer requires %1$s %2$s or newer, but this site runs %1$s %3$s, which is not supported. %4$s"
 msgstr ""
 
 #. translators: 1: Product name such as PHP or WordPress, 2: Minimum version, 3: Version running on the site, 4: How to upgrade.
-#: classes/class-check-requirements.php:138
+#: classes/class-check-requirements.php:129
 #, php-format
 msgid "Algolia Woo Indexer requires %1$s %2$s or newer, but this site runs %1$s %3$s. It may keep working, but it is not tested on this version. %4$s"
+msgstr ""
+
+#: classes/class-check-requirements.php:154
+#: classes/class-send-products.php:147
+msgid "All settings need to be set for the plugin to work."
+msgstr ""
+
+#: classes/class-check-requirements.php:193
+msgid "Algolia Woo Indexer requires the \"mbstring\" PHP extension to be enabled. Please contact your hosting provider."
+msgstr ""
+
+#: classes/class-check-requirements.php:195
+msgid "Algolia Woo Indexer needs \"mbregex\" NOT to be disabled. Please contact your hosting provider."
+msgstr ""
+
+#: classes/class-check-requirements.php:199
+msgid "Algolia Woo Indexer requires the \"cURL\" PHP extension to be enabled. Please contact your hosting provider."
+msgstr ""
+
+#: classes/class-send-products.php:221
+msgid "Unable to send products to Algolia. Check your connection, Application ID, index name, and Write API Key. The key must have addObject permission for the configured index. A Search API Key cannot upload products."
+msgstr ""
+
+#: classes/class-send-products.php:226
+msgid "No response from the server. Please check your settings and try again."
+msgstr ""
+
+#: classes/class-verify-nonces.php:41
+#: classes/class-verify-nonces.php:45
+#: classes/class-verify-nonces.php:69
+#: classes/class-verify-nonces.php:73
+#: classes/class-verify-nonces.php:98
+#: classes/class-verify-nonces.php:102
+msgid "Action is not allowed."
+msgstr ""
+
+#: classes/class-verify-nonces.php:41
+#: classes/class-verify-nonces.php:45
+#: classes/class-verify-nonces.php:69
+#: classes/class-verify-nonces.php:73
+#: classes/class-verify-nonces.php:98
+#: classes/class-verify-nonces.php:102
+msgid "Error!"
 msgstr ""

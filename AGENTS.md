@@ -129,7 +129,9 @@ repository.
   callbacks and read the static `AlgoliaSettingsPage::get_algolia_settings()`
 - Other classes: `AlgoliaConnectionStatus`, `AlgoliaSetupChecklist`
   (`class-algolia-setup-checklist.php`), `AlgoliaAdminScreens`,
-  `AlgoliaBatchWriter`, `AlgoliaRecordBuilder`
+  `AlgoliaBatchWriter`, `AlgoliaCategoryCheck`
+  (`class-algolia-category-check.php`: the category rule and the Settings
+  page warning that lists uncategorized products), `AlgoliaRecordBuilder`
   (`class-algolia-record-builder.php`: one record per product, prices and
   the two record filters), `AlgoliaFullSend` (`class-algolia-full-send.php`:
   the background "send all"), `AlgoliaAutoSendQueue` and
@@ -430,10 +432,25 @@ repository.
   `algowoo_product_record` filter runs; `objectID` is always set back to the
   product ID
 - `should_index()` is false for products whose catalog visibility is
-  `hidden` **and for password-protected products**, which are published but
+  `hidden`, **for password-protected products**, which are published but
   whose description WooCommerce only shows after the password, while the
-  index is readable with the public Search API Key. It can be changed with
-  the `algowoo_should_index_product` filter
+  index is readable with the public Search API Key, **and for products
+  without a real category**. It can be changed with the
+  `algowoo_should_index_product` filter
+- **Every product needs a category other than the default one.**
+  WooCommerce puts a product without a category in `default_product_cat`
+  (usually Uncategorized), so `AlgoliaCategoryCheck::is_categorized()`
+  requires at least one other ID in `$product->get_category_ids()`, which
+  WooCommerce already loaded, so it adds no queries. The default category ID
+  is read once per `AlgoliaCategoryCheck`, and the record builder makes one
+  per send. Uncategorized products fall into the sender's removals like any
+  other rejected product. `AlgoliaSettingsPage::render()` calls
+  `AlgoliaCategoryCheck::render()` in the "Product indexing" section, above
+  the send button: a `notice-warning inline` naming up to 20 products
+  (`LIST_LIMIT`) with edit links, plus a "View all" link to the products
+  list filtered by the default category's slug. It finds them with one
+  `get_posts()` call for IDs only, `tax_query` `NOT IN` every other
+  `product_cat` term, and drops the `tax_query` when there is no other term
 - `attributes` is a nested object keyed by the attribute slug without
   `pa_`, with term names as values
   (`{ "color": [ "Blue", "Red" ] }`), usable as the facet
@@ -464,8 +481,8 @@ repository.
   and on a missing index (404), not the notice type. It reuses the cached
   connection result, so it adds no request to Algolia, and counts products
   with the cached `wp_count_posts( 'product' )`. There is deliberately no
-  category step: WooCommerce assigns Uncategorized by default, and the
-  README's category claim has not been traced to code
+  category step: uncategorized products get their own warning in the
+  "Product indexing" section instead (see `AlgoliaCategoryCheck`)
 - **An empty catalog is explained, not silent.** When "Send products to
   Algolia" finds no published products, `AlgoliaFullSend::start()` queues a
   dismissible `notice-warning` that links to `post-new.php?post_type=product`
@@ -500,10 +517,11 @@ repository.
   singleton behaviour and a non-existent `prepare_product_data()` method.
   If any of that reappears, delete it
 - `README.md` states the plugin will not submit products without a
-  category. The maintainer has confirmed this by testing, so keep the
-  claim. No code in `classes/` filters on categories, so the behaviour
-  comes from outside the plugin's own code. Do not implement category
-  filtering unasked
+  category. Before `AlgoliaCategoryCheck` no code enforced it: on a real
+  WordPress 7.1.5 / WooCommerce 11.3.1 site the old sender sent
+  Uncategorized products. The rule now lives in
+  `AlgoliaRecordBuilder::should_index()`; keep the README, `readme.txt` and
+  the code in agreement
 - The legacy `_index_in_stock` option is only deleted by `uninstall.php`.
   There is no in-stock setting, and `README.md` no longer claims one
 
