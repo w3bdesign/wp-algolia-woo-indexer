@@ -18,7 +18,6 @@
 /.gitignore
 /.gitattributes
 /AGENTS.md
-/TODO.md
 /composer.json
 /composer.lock
 /phpcs.xml

@@ -568,15 +568,18 @@ one says nothing about the others.
    class comments must use `/** */`
 4. **PHPStan** via `.github/workflows/static-analysis.yml`, which also runs
    `composer phpmd` so the in-repo `phpmd.xml` and baseline are enforced in CI,
-   not only by Codacy. Config is `phpstan.neon.dist`: level 5, PHP 8.5 to 8.6,
+   not only by Codacy. Config is `phpstan.neon.dist`: level 8, PHP 8.5 to 8.6,
    production code only (`classes/`, the main plugin file, `uninstall.php`),
    with `szepeviktor/phpstan-wordpress` and the WooCommerce stubs. There is no
    baseline; keep it at zero errors. Docblock types are trusted, so a wrong
    `@param` or `@return` shows up as a real error: fix the docblock to match
    what the code accepts rather than ignoring the error. Write PHPMD tags as
    `@SuppressWarnings("PHPMD.StaticAccess")`, with quotes. PHPStan cannot parse
-   the unquoted form, and PHPMD and Codacy accept both. Level 6 currently
-   reports missing array value types; raising the level is the next step
+   the unquoted form, and PHPMD and Codacy accept both. Level 8 needs a
+   value type on every array (`array<string, mixed>`, `list<int>` or an
+   `array{...}` shape) and a check for every nullable or union return, such
+   as the `array|stdClass` from `wc_get_products()`. Narrow with `is_array()`,
+   `is_wp_error()` or `instanceof` rather than with casts or inline `@var`
 
 ## Development Commands
 

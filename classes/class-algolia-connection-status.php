@@ -17,9 +17,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class AlgoliaConnectionStatus {
 
 	/**
+	 * Empty search request body, which needs search permission and returns no records.
+	 */
+	private const QUERY_BODY = '{"query":"","hitsPerPage":0,"analytics":false}';
+
+	/**
 	 * Connection status cached only for the current settings-page request.
 	 *
-	 * @var array|null
+	 * @var array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool}|null
 	 */
 	private $connection_status = null;
 
@@ -43,8 +48,8 @@ final class AlgoliaConnectionStatus {
 	 * An empty search requires search permission and returns no product records.
 	 * This uses the Search API Key, never the separate Write API Key.
 	 *
-	 * @param array $settings Saved connection settings from the main plugin wrapper.
-	 * @return array Notice type, emoji, title, explanatory message, and 'connected' => true
+	 * @param array<string, mixed> $settings Saved connection settings from the main plugin wrapper.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Notice type, emoji, title, explanatory message, and 'connected' => true
 	 *               when Algolia accepted the keys.
 	 */
 	public function get_algolia_connection_status( $settings ) {
@@ -76,8 +81,8 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Normalize complete settings, rejecting missing values and placeholders.
 	 *
-	 * @param array $settings Saved connection settings.
-	 * @return array|null Trimmed settings, or null when configuration is incomplete.
+	 * @param array<string, mixed> $settings Saved connection settings.
+	 * @return array<string, string>|null Trimmed settings, or null when configuration is incomplete.
 	 */
 	private function normalize_algolia_connection_settings( $settings ) {
 		foreach ( $settings as $name => $value ) {
@@ -93,8 +98,8 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Make one connection-check request using normalized settings.
 	 *
-	 * @param array $settings Complete, trimmed connection settings.
-	 * @return array Connection notice, including diagnostics when needed.
+	 * @param array<string, string> $settings Complete, trimmed connection settings.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice, including diagnostics when needed.
 	 */
 	private function check_algolia_connection( $settings ) {
 		$status = array(
@@ -125,13 +130,7 @@ final class AlgoliaConnectionStatus {
 					'X-Algolia-API-Key'        => $settings['search_api_key'],
 					'Content-Type'             => 'application/json',
 				),
-				'body'                => wp_json_encode(
-					array(
-						'query'       => '',
-						'hitsPerPage' => 0,
-						'analytics'   => false,
-					)
-				),
+				'body'                => self::QUERY_BODY,
 			)
 		);
 
@@ -141,10 +140,10 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Translate an HTTP or transport response into a connection notice.
 	 *
-	 * @param array|\WP_Error $response WordPress HTTP response or transport error.
-	 * @param array           $settings Connection settings containing the keys to redact.
-	 * @param array           $status   Default error notice.
-	 * @return array Connection notice with redacted diagnostic details on failure.
+	 * @param array<string, mixed>|\WP_Error                                                                         $response WordPress HTTP response or transport error.
+	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted diagnostic details on failure.
 	 */
 	private function get_algolia_response_status( $response, $settings, $status ) {
 		if ( is_wp_error( $response ) ) {
@@ -174,10 +173,10 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Describe a transport error, such as a DNS failure or a blocked connection.
 	 *
-	 * @param \WP_Error $response Transport error from the WordPress HTTP API.
-	 * @param array     $settings Connection settings containing the keys to redact.
-	 * @param array     $status   Default error notice.
-	 * @return array Connection notice with redacted transport details.
+	 * @param \WP_Error                                                                                              $response Transport error from the WordPress HTTP API.
+	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted transport details.
 	 */
 	private function get_transport_error_status( $response, $settings, $status ) {
 		$status['title']   = __( 'Could not reach Algolia', 'algolia-woo-indexer' );
@@ -200,9 +199,9 @@ final class AlgoliaConnectionStatus {
 	 * A missing index is expected for a new shop, so there is nothing to debug and
 	 * the notice has no details.
 	 *
-	 * @param array $settings Connection settings containing the index name.
-	 * @param array $status   Default error notice.
-	 * @return array Connected warning notice.
+	 * @param array<string, string>                                                                                  $settings Connection settings containing the index name.
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connected warning notice.
 	 */
 	private function get_missing_index_status( $settings, $status ) {
 		$status['type']    = 'warning';
@@ -220,12 +219,12 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Describe a failed HTTP response, with advice for the codes a shop owner can act on.
 	 *
-	 * @param array $response WordPress HTTP response.
-	 * @param mixed $code     HTTP response code.
-	 * @param mixed $body     Decoded JSON response body.
-	 * @param array $settings Connection settings containing the keys to redact.
-	 * @param array $status   Default error notice.
-	 * @return array Connection notice with redacted HTTP details.
+	 * @param array<string, mixed>                                                                                   $response WordPress HTTP response.
+	 * @param mixed                                                                                                  $code HTTP response code.
+	 * @param mixed                                                                                                  $body Decoded JSON response body.
+	 * @param array<string, string>                                                                                  $settings Connection settings containing the keys to redact.
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $status Default error notice.
+	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted HTTP details.
 	 */
 	private function get_http_error_status( $response, $code, $body, $settings, $status ) {
 		$details = $this->sanitize_connection_diagnostic(
@@ -287,7 +286,7 @@ final class AlgoliaConnectionStatus {
 	/**
 	 * Display the connection status before the settings forms.
 	 *
-	 * @param array $settings Saved connection settings from the main plugin wrapper.
+	 * @param array<string, mixed> $settings Saved connection settings from the main plugin wrapper.
 	 * @return void
 	 */
 	public function display_algolia_connection_status( $settings ) {

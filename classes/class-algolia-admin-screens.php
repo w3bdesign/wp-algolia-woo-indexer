@@ -42,8 +42,8 @@ final class AlgoliaAdminScreens {
 	 * suffixes stored by admin_menu() are matched first. The untranslated
 	 * suffixes are the fallback when admin_menu() has not stored them.
 	 *
-	 * @param string $hook_suffix Current admin page hook.
-	 * @param array  $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
+	 * @param string                $hook_suffix Current admin page hook.
+	 * @param array<string, string> $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
 	 * @return string 'settings', 'fields' or an empty string for other pages.
 	 */
 	public function get_plugin_page( $hook_suffix, array $page_hooks ) {
@@ -63,8 +63,8 @@ final class AlgoliaAdminScreens {
 	/**
 	 * Enqueue the admin stylesheet on both plugin pages, and the field picker script on Indexed Fields.
 	 *
-	 * @param string $hook_suffix Current admin page hook.
-	 * @param array  $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
+	 * @param string                $hook_suffix Current admin page hook.
+	 * @param array<string, string> $page_hooks  Stored hook suffixes keyed by 'settings' and 'fields'.
 	 * @return void
 	 */
 	public function enqueue_assets( $hook_suffix, array $page_hooks ) {
@@ -129,8 +129,8 @@ final class AlgoliaAdminScreens {
 	/**
 	 * Add a Settings link to the plugin's row on the Plugins screen.
 	 *
-	 * @param array $links Existing action links.
-	 * @return array Action links with the Settings link first.
+	 * @param array<int|string, string> $links Existing action links.
+	 * @return array<int|string, string> Action links with the Settings link first.
 	 */
 	public function add_settings_action_link( $links ) {
 		$settings_link = '<a href="' . esc_url( $this->settings_url() ) . '">' . esc_html__( 'Settings', 'algolia-woo-indexer' ) . '</a>';
