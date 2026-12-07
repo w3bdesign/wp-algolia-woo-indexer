@@ -146,7 +146,7 @@ final class AlgoliaConnectionStatus {
 	 * @return array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} Connection notice with redacted diagnostic details on failure.
 	 */
 	private function get_algolia_response_status( $response, $settings, $status ) {
-		if ( is_wp_error( $response ) ) {
+		if ( $response instanceof \WP_Error ) {
 			return $this->get_transport_error_status( $response, $settings, $status );
 		}
 

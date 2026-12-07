@@ -134,7 +134,7 @@ final class AlgoliaBatchWriter {
 	private function post_to_hosts( $path, array $args ) {
 		foreach ( $this->get_hosts() as $host ) {
 			$response = wp_remote_post( 'https://' . $host . $path, $args );
-			if ( is_wp_error( $response ) ) {
+			if ( $response instanceof \WP_Error ) {
 				continue;
 			}
 
