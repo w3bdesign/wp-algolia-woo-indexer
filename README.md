@@ -10,6 +10,8 @@
 
 ![Indexed Fields page](/screenshots/screenshot2.jpg)
 
+![Warning about products without a category](/screenshots/screenshot3.jpg)
+
 # Algolia Woo Indexer
 
 - Used in production at <https://flora-di-berna.ch>
@@ -29,6 +31,12 @@ Note that this plugin is designed for developers developing headless Ecommerce
 solutions.
 
 ### This plugin will NOT submit products without a category
+
+Every product must be in at least one category other than WooCommerce's
+default category (usually **Uncategorized**). Products without one are not
+sent, and are removed from the index if they are already there. The
+Settings page lists them under **Product indexing**, with links to edit
+them, so you can give them a category and send your products again.
 
 ## Basic Features
 
@@ -179,9 +187,9 @@ neither are password-protected products.
   record sent for a product, after the Indexed Fields selection is applied.
   Return an array; the `objectID` is always kept
 - `algowoo_should_index_product( bool $index, WC_Product $product )` decides
-  whether a published product belongs in the index. It is `false` for hidden
-  and password-protected products. A product that returns `false` is removed
-  from the index
+  whether a published product belongs in the index. It is `false` for hidden,
+  password-protected and uncategorized products. A product that returns
+  `false` is removed from the index
 - `algowoo_full_send_page_size( int $per_page )` sets how many products each
   background job of `Send products to Algolia` sends. The default is 200
 

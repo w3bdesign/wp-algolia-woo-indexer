@@ -79,6 +79,11 @@ require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-field-selectio
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-filter.php';
 
 /**
+ * Class requiring every product to have a real category before it is sent.
+ */
+require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-category-check.php';
+
+/**
  * Class building the Algolia record for a product.
  */
 require_once plugin_dir_path( __FILE__ ) . 'classes/class-algolia-record-builder.php';

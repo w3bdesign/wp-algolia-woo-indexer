@@ -173,4 +173,25 @@ final class Settings_Full_Send_Test extends Indexer_Test_Case {
 		self::assertStringContainsString( '1 product that left the shop is still in Algolia.', $output );
 		self::assertSame( 1, substr_count( $output, 'left the shop' ) );
 	}
+
+	/**
+	 * Uncategorized products are listed in the Product indexing section, above the send button.
+	 *
+	 * @return void
+	 */
+	public function test_uncategorized_products_listed() {
+		Functions\when( 'get_posts' )->justReturn( array( 7 ) );
+		Functions\when( 'get_the_title' )->justReturn( 'Plain T-shirt' );
+		Functions\when( 'get_edit_post_link' )->justReturn( 'https://shop.test/wp-admin/post.php?post=7&action=edit' );
+
+		$output = $this->render_with_status( false );
+
+		$heading = strpos( $output, '<h2>Product indexing</h2>' );
+		$warning = strpos( $output, 'algowoo-uncategorized' );
+		$button  = strpos( $output, 'send_products_to_algolia' );
+		self::assertNotFalse( $warning );
+		self::assertGreaterThan( $heading, $warning );
+		self::assertLessThan( $button, $warning );
+		self::assertStringContainsString( '>Plain T-shirt</a>', $output );
+	}
 }

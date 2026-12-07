@@ -193,6 +193,7 @@ final class AlgoliaSettingsPage {
 			<?php
 			$this->render_full_send_status();
 			$this->render_last_auto_send();
+			( new AlgoliaCategoryCheck() )->render();
 			?>
 			<form action="<?php echo esc_url( $form_url ); ?>" method="POST">
 				<?php wp_nonce_field( 'send_products_to_algolia_nonce_action', 'send_products_to_algolia_nonce_name' ); ?>

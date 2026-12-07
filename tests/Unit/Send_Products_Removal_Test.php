@@ -92,4 +92,22 @@ final class Send_Products_Removal_Test extends Indexer_Test_Case {
 
 		self::assertSame( array( 1, 0, 1 ), array( $result['sent'], $result['removed'], $result['not_removed'] ) );
 	}
+
+	/**
+	 * A published product without a real category is not saved, and is removed from the index.
+	 *
+	 * @return void
+	 */
+	public function test_uncategorized_product_removed() {
+		$this->category_ids = array();
+		$requests           = $this->fake_algolia_responses( array( self::acknowledged_response() ) );
+
+		$result = ( new AlgoliaProductSender() )->send_products( array( 7 ) );
+
+		self::assertSame( array( 0, 1, 0 ), array( $result['sent'], $result['removed'], $result['not_removed'] ) );
+		self::assertCount( 1, $requests );
+		$body = json_decode( $requests[0][1]['body'], true );
+		self::assertSame( array( 'deleteObject' ), array_column( $body['requests'], 'action' ) );
+		self::assertSame( '7', (string) $body['requests'][0]['body']['objectID'] );
+	}
 }
