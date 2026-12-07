@@ -149,6 +149,10 @@ final class AlgoliaProductSender {
 
 		// An empty include list would fetch every product.
 		$products = isset( $query['include'] ) && array() === $requested_ids ? array() : wc_get_products( $query );
+		// wc_get_products() returns an object only for paginated queries, which this class never makes.
+		if ( ! is_array( $products ) ) {
+			$products = array();
+		}
 
 		list( $records, $delete_ids ) = $this->split_products( $products, $requested_ids );
 

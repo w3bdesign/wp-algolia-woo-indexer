@@ -133,6 +133,27 @@ final class Send_Products_Test extends Test_Case {
 	}
 
 	/**
+	 * A paginated result object from WooCommerce is treated as no products, not counted or sent.
+	 *
+	 * @return void
+	 */
+	public function test_paginated_result_sends_nothing() {
+		Functions\when( 'wc_get_products' )->justReturn( (object) array( 'products' => array() ) );
+
+		$result = ( new AlgoliaProductSender() )->send_page( 1, 50 );
+
+		self::assertSame(
+			array(
+				'sent'        => 0,
+				'removed'     => 0,
+				'not_removed' => 0,
+				'fetched'     => 0,
+			),
+			$result
+		);
+	}
+
+	/**
 	 * Settings that are not strings fall back to the placeholder.
 	 *
 	 * @return void

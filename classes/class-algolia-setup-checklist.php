@@ -24,7 +24,7 @@ final class AlgoliaSetupChecklist {
 	/**
 	 * The checklist steps for a connection status.
 	 *
-	 * @param array $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
 	 * @return list<array{key: string, label: string, done: bool, optional: bool, url: string, link: string}>
 	 */
 	public function get_steps( array $connection_status ): array {
@@ -79,7 +79,7 @@ final class AlgoliaSetupChecklist {
 	/**
 	 * Print the checklist, unless the store is already ready.
 	 *
-	 * @param array $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
+	 * @param array{type: string, emoji: string, title: string, message: string, details?: string, connected?: bool} $connection_status Result of AlgoliaConnectionStatus::get_algolia_connection_status().
 	 * @return void
 	 */
 	public function render( array $connection_status ): void {

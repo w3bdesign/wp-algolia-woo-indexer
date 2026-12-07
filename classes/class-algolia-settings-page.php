@@ -56,7 +56,7 @@ final class AlgoliaSettingsPage {
 	/**
 	 * Retrieve the saved connection settings.
 	 *
-	 * @return array Saved Application ID, write and search keys, and index name.
+	 * @return array{application_id: mixed, api_key: mixed, search_api_key: mixed, index_name: mixed} Saved Application ID, write and search keys, and index name.
 	 */
 	public static function get_algolia_settings() {
 		return array(
