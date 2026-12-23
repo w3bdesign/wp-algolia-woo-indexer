@@ -538,6 +538,46 @@ uninstall.php
 22: }
 ````
 
+## File: tests/Support/Wp_Die_Exception.php
+````php
+ 1: <?php
+ 2: /**
+ 3:  * Exception thrown by the wp_die() test stub.
+ 4:  *
+ 5:  * @package algolia-woo-indexer
+ 6:  */
+ 7: namespace Algowoo\Tests\Support;
+ 8: /**
+ 9:  * Carries the title and HTTP response code wp_die() was called with, so tests can assert on them.
+10:  */
+11: final class Wp_Die_Exception extends \RuntimeException {
+12: 	/**
+13: 	 * Title passed to wp_die().
+14: 	 *
+15: 	 * @var string
+16: 	 */
+17: 	public $title;
+18: 	/**
+19: 	 * HTTP response code from the 'response' argument passed to wp_die(), or 0 when absent.
+20: 	 *
+21: 	 * @var int
+22: 	 */
+23: 	public $response;
+24: 	/**
+25: 	 * Create the exception.
+26: 	 *
+27: 	 * @param string $message  Message passed to wp_die().
+28: 	 * @param string $title    Title passed to wp_die().
+29: 	 * @param int    $response HTTP response code passed to wp_die().
+30: 	 */
+31: 	public function __construct( $message, $title, $response ) {
+32: 		parent::__construct( $message );
+33: 		$this->title    = $title;
+34: 		$this->response = $response;
+35: 	}
+36: }
+````
+
 ## File: tests/Unit/Settings_Key_And_Checkbox_Test.php
 ````php
  1: <?php
@@ -2094,46 +2134,6 @@ uninstall.php
 48: }
 ````
 
-## File: tests/Support/Wp_Die_Exception.php
-````php
- 1: <?php
- 2: /**
- 3:  * Exception thrown by the wp_die() test stub.
- 4:  *
- 5:  * @package algolia-woo-indexer
- 6:  */
- 7: namespace Algowoo\Tests\Support;
- 8: /**
- 9:  * Carries the title and HTTP response code wp_die() was called with, so tests can assert on them.
-10:  */
-11: final class Wp_Die_Exception extends \RuntimeException {
-12: 	/**
-13: 	 * Title passed to wp_die().
-14: 	 *
-15: 	 * @var string
-16: 	 */
-17: 	public $title;
-18: 	/**
-19: 	 * HTTP response code from the 'response' argument passed to wp_die(), or 0 when absent.
-20: 	 *
-21: 	 * @var int
-22: 	 */
-23: 	public $response;
-24: 	/**
-25: 	 * Create the exception.
-26: 	 *
-27: 	 * @param string $message  Message passed to wp_die().
-28: 	 * @param string $title    Title passed to wp_die().
-29: 	 * @param int    $response HTTP response code passed to wp_die().
-30: 	 */
-31: 	public function __construct( $message, $title, $response ) {
-32: 		parent::__construct( $message );
-33: 		$this->title    = $title;
-34: 		$this->response = $response;
-35: 	}
-36: }
-````
-
 ## File: tests/Unit/Batch_Writer_Test.php
 ````php
   1: <?php
@@ -3592,73 +3592,6 @@ uninstall.php
 13:   "globs": ["**/*.md"],
 14:   "ignores": ["vendor/**", "node_modules/**", "DOCS/**", "build/**"]
 15: }
-````
-
-## File: .github/workflows/phpcs-autofix.yml
-````yaml
- 1: name: PHP CodeSniffer Autofix
- 2: permissions:
- 3:   contents: write
- 4:   pull-requests: write
- 5: on:
- 6:   pull_request:
- 7:     branches:
- 8:       - master
- 9:   workflow_dispatch:
-10: jobs:
-11:   phpcs_autofix:
-12:     runs-on: ubuntu-latest
-13:     steps:
-14:       - name: Checkout code
-15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-16:         with:
-17:           ref: ${{ github.head_ref }}
-18:       - name: Set up PHP
-19:         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-20:         with:
-21:           php-version: "8.5"
-22:           extensions: mbstring, xml, ctype, iconv, json
-23:           tools: composer
-24:       # composer.json already declares php_codesniffer, wpcs and
-25:       # phpcompatibility-wp under require-dev, and already sets the two
-26:       # required allow-plugins entries. Installing from it keeps the job
-27:       # reproducible and avoids rewriting composer.json inside the runner.
-28:       - name: Install dependencies
-29:         run: composer install --no-interaction --no-progress
-30:       - name: Run PHPCBF to fix coding standards
-31:         run: vendor/bin/phpcbf --standard=phpcs.xml --extensions=php . || true
-32:       - name: Commit and Push PHPCBF fixes
-33:         env:
-34:           HEAD_REF: ${{ github.head_ref }}
-35:           REF_NAME: ${{ github.ref_name }}
-36:         run: |
-37:           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
-38:           git config --local user.name "github-actions[bot]"
-39:           echo "Current git status:"
-40:           git status
-41:           # Add all changed files. phpcbf modifies files in place.
-42:           # We expect only .php files to be changed by phpcbf.
-43:           git add .
-44:           # Check again if staging made any difference to status, then commit
-45:           echo "Git status after add:"
-46:           git status
-47:           if git diff --staged --quiet; then
-48:             echo "No changes staged, nothing to commit."
-49:           else
-50:             echo "Staged changes found, attempting commit..."
-51:             git commit -m "Apply PHPCBF fixes [skip ci]" -m "Automated PHPCBF fixes." --no-verify
-52:             # Determine the branch to push to
-53:             # For PRs, github.head_ref is the source branch name.
-54:             # For workflow_dispatch, github.ref_name is the branch the workflow was run on.
-55:             if [[ -n "$HEAD_REF" ]]; then
-56:               BRANCH_NAME="$HEAD_REF"
-57:             else
-58:               BRANCH_NAME="$REF_NAME"
-59:             fi
-60:             echo "Pushing changes to branch: $BRANCH_NAME"
-61:             git push origin "$BRANCH_NAME"
-62:             echo "Changes pushed successfully."
-63:           fi
 ````
 
 ## File: bin/sonar/class-sonar-check.php
@@ -6388,6 +6321,119 @@ uninstall.php
 152: }
 ````
 
+## File: tests/Unit/Plugin_File_Test.php
+````php
+  1: <?php
+  2: /**
+  3:  * Tests for the main plugin file, algolia-woo-indexer.php.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algowoo\AlgoliaWooIndexer;
+  9: use Algowoo\AlgoliaPluginLifecycle;
+ 10: use ArrayObject;
+ 11: use Algowoo\Tests\Support\Test_Case;
+ 12: use Brain\Monkey\Functions;
+ 13: use PHPUnit\Framework\Attributes\PreserveGlobalState;
+ 14: use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+ 15: /**
+ 16:  * Covers the bootstrap: loading classes, lifecycle hooks and WooCommerce compatibility.
+ 17:  *
+ 18:  * There is no CoversClass attribute, because a plain file has no class to
+ 19:  * name. Coverage is attributed to whatever the test executes.
+ 20:  *
+ 21:  * WordPress loads the plugin file once per request, so each test runs in its
+ 22:  * own process and loads it once with require_once. That also keeps the
+ 23:  * FeaturesUtil alias mock from leaking into other tests.
+ 24:  */
+ 25: #[RunTestsInSeparateProcesses]
+ 26: #[PreserveGlobalState( false )]
+ 27: final class Plugin_File_Test extends Test_Case {
+ 28: 	/**
+ 29: 	 * Load the plugin file as WordPress would, returning the before_woocommerce_init callbacks.
+ 30: 	 *
+ 31: 	 * @return ArrayObject
+ 32: 	 */
+ 33: 	private function load_plugin_file() {
+ 34: 		Functions\when( 'plugin_dir_path' )->alias(
+ 35: 			static function ( $file ) {
+ 36: 				return dirname( $file ) . '/';
+ 37: 			}
+ 38: 		);
+ 39: 		Functions\when( 'is_admin' )->justReturn( false );
+ 40: 		Functions\when( 'get_option' )->justReturn( false );
+ 41: 		$callbacks = $this->capture_hook_callbacks( 'before_woocommerce_init' );
+ 42: 		require_once self::plugin_dir() . '/algolia-woo-indexer.php';
+ 43: 		return $callbacks;
+ 44: 	}
+ 45: 	/**
+ 46: 	 * The singleton is created, and the lifecycle hooks are registered on one lifecycle object.
+ 47: 	 *
+ 48: 	 * @return void
+ 49: 	 */
+ 50: 	public function test_registers_lifecycle_hooks() {
+ 51: 		$plugin_file  = self::plugin_dir() . '/algolia-woo-indexer.php';
+ 52: 		$registered   = array();
+ 53: 		$record_hooks = static function ( $kind ) use ( &$registered ) {
+ 54: 			return static function ( $file, $callback ) use ( $kind, &$registered ) {
+ 55: 				$registered[ $kind ] = array( $file, $callback );
+ 56: 			};
+ 57: 		};
+ 58: 		Functions\when( 'register_activation_hook' )->alias( $record_hooks( 'activation' ) );
+ 59: 		Functions\when( 'register_deactivation_hook' )->alias( $record_hooks( 'deactivation' ) );
+ 60: 		$textdomain = $this->capture_hook_callbacks( 'plugins_loaded' );
+ 61: 		$this->load_plugin_file();
+ 62: 		// The plugin file builds the plugin once.
+ 63: 		self::assertCount( 1, $textdomain );
+ 64: 		self::assertInstanceOf( AlgoliaWooIndexer::class, $textdomain[0][0] );
+ 65: 		$lifecycle = $registered['activation'][1][0];
+ 66: 		self::assertInstanceOf( AlgoliaPluginLifecycle::class, $lifecycle );
+ 67: 		self::assertSame( array( $plugin_file, array( $lifecycle, 'activate' ) ), $registered['activation'] );
+ 68: 		self::assertSame( array( $plugin_file, array( $lifecycle, 'deactivate' ) ), $registered['deactivation'] );
+ 69: 	}
+ 70: 	/**
+ 71: 	 * Without WooCommerce's FeaturesUtil the compatibility callback does nothing.
+ 72: 	 *
+ 73: 	 * @return void
+ 74: 	 */
+ 75: 	public function test_compat_skipped_without_woocommerce() {
+ 76: 		Functions\when( 'register_activation_hook' )->justReturn( null );
+ 77: 		Functions\when( 'register_deactivation_hook' )->justReturn( null );
+ 78: 		$callbacks = $this->load_plugin_file();
+ 79: 		self::assertCount( 1, $callbacks );
+ 80: 		self::assertNull( $callbacks[0]() );
+ 81: 	}
+ 82: 	/**
+ 83: 	 * With WooCommerce loaded, HPOS and Cart/Checkout Blocks compatibility are declared.
+ 84: 	 *
+ 85: 	 * @return void
+ 86: 	 */
+ 87: 	public function test_declares_hpos_and_blocks() {
+ 88: 		$plugin_file = self::plugin_dir() . '/algolia-woo-indexer.php';
+ 89: 		$declared    = new ArrayObject();
+ 90: 		mock( 'alias:Automattic\WooCommerce\Utilities\FeaturesUtil' )
+ 91: 			->shouldReceive( 'declare_compatibility' )
+ 92: 			->andReturnUsing(
+ 93: 				static function ( ...$args ) use ( $declared ) {
+ 94: 					$declared[] = $args;
+ 95: 				}
+ 96: 			);
+ 97: 		Functions\when( 'register_activation_hook' )->justReturn( null );
+ 98: 		Functions\when( 'register_deactivation_hook' )->justReturn( null );
+ 99: 		$callbacks = $this->load_plugin_file();
+100: 		$callbacks[0]();
+101: 		self::assertSame(
+102: 			array(
+103: 				array( 'custom_order_tables', $plugin_file, true ),
+104: 				array( 'cart_checkout_blocks', $plugin_file, true ),
+105: 			),
+106: 			$declared->getArrayCopy()
+107: 		);
+108: 	}
+109: }
+````
+
 ## File: tests/Unit/Send_Products_Removal_Test.php
 ````php
  1: <?php
@@ -6832,6 +6878,180 @@ uninstall.php
 82: }
 ````
 
+## File: tests/Unit/Verify_Nonces_Test.php
+````php
+  1: <?php
+  2: /**
+  3:  * Tests for AlgoliaNonces.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algowoo\AlgoliaNonces;
+  9: use Algowoo\Tests\Support\Test_Case;
+ 10: use Algowoo\Tests\Support\Wp_Die_Exception;
+ 11: use Brain\Monkey\Functions;
+ 12: use PHPUnit\Framework\Attributes\CoversClass;
+ 13: use PHPUnit\Framework\Attributes\DataProvider;
+ 14: /**
+ 15:  * Covers the settings and send-products form verification.
+ 16:  */
+ 17: #[CoversClass( AlgoliaNonces::class )]
+ 18: final class Verify_Nonces_Test extends Test_Case {
+ 19: 	const SETTINGS_FIELD  = 'algolia_woo_indexer_admin_api_nonce_name';
+ 20: 	const SETTINGS_ACTION = 'algolia_woo_indexer_admin_api_nonce_action';
+ 21: 	const SEND_FIELD      = 'send_products_to_algolia_nonce_name';
+ 22: 	const SEND_ACTION     = 'send_products_to_algolia_nonce_action';
+ 23: 	const SEND_FLAG       = 'send_products_to_algolia';
+ 24: 	/**
+ 25: 	 * Assert that the callback calls wp_die() with a 403 response.
+ 26: 	 *
+ 27: 	 * @param callable $callback Code expected to die.
+ 28: 	 * @return void
+ 29: 	 */
+ 30: 	private function assert_dies_with_403( callable $callback ) {
+ 31: 		try {
+ 32: 			$callback();
+ 33: 		} catch ( Wp_Die_Exception $exception ) {
+ 34: 			self::assertSame( 'Action is not allowed.', $exception->getMessage() );
+ 35: 			self::assertSame( 'Error!', $exception->title );
+ 36: 			self::assertSame( 403, $exception->response );
+ 37: 			return;
+ 38: 		}
+ 39: 		self::fail( 'Expected wp_die() to be called.' );
+ 40: 	}
+ 41: 	/**
+ 42: 	 * POST data where the settings form was not really submitted.
+ 43: 	 *
+ 44: 	 * @return array<string, array{array}>
+ 45: 	 */
+ 46: 	public static function settings_not_submitted() {
+ 47: 		return array(
+ 48: 			'no POST data'     => array( array() ),
+ 49: 			'empty nonce'      => array( array( self::SETTINGS_FIELD => '' ) ),
+ 50: 			'array nonce'      => array( array( self::SETTINGS_FIELD => array( 'x' ) ) ),
+ 51: 			'only send fields' => array( array( self::SEND_FLAG => 'true' ) ),
+ 52: 		);
+ 53: 	}
+ 54: 	/**
+ 55: 	 * Without a settings nonce there is nothing to authorise, so it returns false.
+ 56: 	 *
+ 57: 	 * @param array $post Simulated POST data.
+ 58: 	 * @return void
+ 59: 	 */
+ 60: 	#[DataProvider( 'settings_not_submitted' )]
+ 61: 	public function test_settings_form_not_submitted( array $post ) {
+ 62: 		$this->set_post_data( $post );
+ 63: 		Functions\expect( 'current_user_can' )->never();
+ 64: 		Functions\expect( 'wp_verify_nonce' )->never();
+ 65: 		self::assertFalse( ( new AlgoliaNonces() )->verify_settings_nonce() );
+ 66: 	}
+ 67: 	/**
+ 68: 	 * A user without manage_options is stopped before the nonce is checked.
+ 69: 	 *
+ 70: 	 * @return void
+ 71: 	 */
+ 72: 	public function test_settings_needs_capability() {
+ 73: 		$this->set_post_data( array( self::SETTINGS_FIELD => 'abc' ) );
+ 74: 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
+ 75: 		Functions\expect( 'wp_verify_nonce' )->never();
+ 76: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
+ 77: 	}
+ 78: 	/**
+ 79: 	 * An invalid nonce from an administrator is rejected.
+ 80: 	 *
+ 81: 	 * @return void
+ 82: 	 */
+ 83: 	public function test_settings_rejects_bad_nonce() {
+ 84: 		$this->set_post_data( array( self::SETTINGS_FIELD => 'forged' ) );
+ 85: 		Functions\when( 'current_user_can' )->justReturn( true );
+ 86: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SETTINGS_ACTION )->andReturn( false );
+ 87: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
+ 88: 	}
+ 89: 	/**
+ 90: 	 * A valid nonce from an administrator is accepted after unslashing and sanitizing it.
+ 91: 	 *
+ 92: 	 * @return void
+ 93: 	 */
+ 94: 	public function test_settings_accepts_valid_nonce() {
+ 95: 		$this->set_post_data( array( self::SETTINGS_FIELD => ' abc\\123 ' ) );
+ 96: 		Functions\when( 'current_user_can' )->justReturn( true );
+ 97: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc123', self::SETTINGS_ACTION )->andReturn( 1 );
+ 98: 		self::assertTrue( ( new AlgoliaNonces() )->verify_settings_nonce() );
+ 99: 	}
+100: 	/**
+101: 	 * Without the hidden send flag there is nothing to authorise, even with a nonce.
+102: 	 *
+103: 	 * @return void
+104: 	 */
+105: 	public function test_send_form_not_submitted() {
+106: 		$this->set_post_data( array( self::SEND_FIELD => 'abc' ) );
+107: 		Functions\expect( 'current_user_can' )->never();
+108: 		Functions\expect( 'wp_verify_nonce' )->never();
+109: 		self::assertFalse( ( new AlgoliaNonces() )->verify_send_products_nonce() );
+110: 	}
+111: 	/**
+112: 	 * A user without manage_options cannot send products.
+113: 	 *
+114: 	 * @return void
+115: 	 */
+116: 	public function test_send_needs_capability() {
+117: 		$this->set_post_data(
+118: 			array(
+119: 				self::SEND_FLAG  => 'true',
+120: 				self::SEND_FIELD => 'abc',
+121: 			)
+122: 		);
+123: 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
+124: 		Functions\expect( 'wp_verify_nonce' )->never();
+125: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
+126: 	}
+127: 	/**
+128: 	 * A missing nonce is rejected without calling wp_verify_nonce().
+129: 	 *
+130: 	 * @return void
+131: 	 */
+132: 	public function test_send_rejects_missing_nonce() {
+133: 		$this->set_post_data( array( self::SEND_FLAG => 'true' ) );
+134: 		Functions\when( 'current_user_can' )->justReturn( true );
+135: 		Functions\expect( 'wp_verify_nonce' )->never();
+136: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
+137: 	}
+138: 	/**
+139: 	 * An invalid nonce is rejected.
+140: 	 *
+141: 	 * @return void
+142: 	 */
+143: 	public function test_send_rejects_bad_nonce() {
+144: 		$this->set_post_data(
+145: 			array(
+146: 				self::SEND_FLAG  => 'true',
+147: 				self::SEND_FIELD => 'forged',
+148: 			)
+149: 		);
+150: 		Functions\when( 'current_user_can' )->justReturn( true );
+151: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SEND_ACTION )->andReturn( false );
+152: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
+153: 	}
+154: 	/**
+155: 	 * A valid nonce and the send flag from an administrator are accepted.
+156: 	 *
+157: 	 * @return void
+158: 	 */
+159: 	public function test_send_accepts_valid_request() {
+160: 		$this->set_post_data(
+161: 			array(
+162: 				self::SEND_FLAG  => 'true',
+163: 				self::SEND_FIELD => 'abc',
+164: 			)
+165: 		);
+166: 		Functions\when( 'current_user_can' )->justReturn( true );
+167: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc', self::SEND_ACTION )->andReturn( 2 );
+168: 		self::assertTrue( ( new AlgoliaNonces() )->verify_send_products_nonce() );
+169: 	}
+170: }
+````
+
 ## File: tests/Unit/WooCommerce_Version_Notice_Test.php
 ````php
  1: <?php
@@ -6973,139 +7193,71 @@ uninstall.php
 16: </ruleset>
 ````
 
-## File: .github/workflows/phpunit.yml
+## File: .github/workflows/phpcs-autofix.yml
 ````yaml
- 1: name: PHPUnit
- 2: on:
- 3:   pull_request:
- 4:   push:
- 5:     branches:
- 6:       - master
- 7:   workflow_dispatch:
- 8: permissions:
- 9:   contents: read
-10: concurrency:
-11:   group: phpunit-${{ github.ref }}
-12:   cancel-in-progress: true
-13: jobs:
-14:   phpunit:
-15:     name: PHPUnit (PHP ${{ matrix.php }})
-16:     runs-on: ubuntu-latest
-17:     # Add a newer PHP here with experimental: true to report failures without blocking.
-18:     continue-on-error: ${{ matrix.experimental }}
-19:     strategy:
-20:       fail-fast: false
-21:       matrix:
-22:         include:
-23:           - php: "8.5"
-24:             experimental: false
-25:             coverage: true
-26:           - php: "8.6"
-27:             experimental: false
-28:             coverage: false
-29:     steps:
-30:       - name: Checkout code
-31:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-32:         with:
-33:           persist-credentials: false
-34:       - name: Set up PHP
-35:         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-36:         with:
-37:           php-version: ${{ matrix.php }}
-38:           extensions: mbstring, curl, xml, dom, json, tokenizer
-39:           coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
-40:           tools: composer
-41:       # composer.lock is not committed, so dependencies resolve fresh on each run.
-42:       # The platform config in composer.json pins resolution to PHP 8.5.
-43:       - name: Install dependencies
-44:         run: composer install --no-interaction --no-progress --prefer-dist
-45:       - name: Run PHPUnit
-46:         if: ${{ !matrix.coverage }}
-47:         run: vendor/bin/phpunit --colors=always
-48:       - name: Run PHPUnit with coverage
-49:         if: ${{ matrix.coverage }}
-50:         run: vendor/bin/phpunit --colors=always --coverage-text --coverage-clover=build/coverage/clover.xml
-51:       # Runs before the coverage gate so Codecov also sees a drop below the minimum.
-52:       # Needs the CODECOV_TOKEN repository secret; pull requests from forks
-53:       # have no secrets and upload tokenless, which Codecov allows for public repos.
-54:       - name: Upload coverage to Codecov
-55:         if: ${{ matrix.coverage }}
-56:         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-57:         with:
-58:           token: ${{ secrets.CODECOV_TOKEN }}
-59:           files: build/coverage/clover.xml
-60:           disable_search: true
-61:           flags: phpunit
-62:           fail_ci_if_error: false
-63:       - name: Enforce minimum line coverage
-64:         if: ${{ matrix.coverage }}
-65:         env:
-66:           MIN_LINE_COVERAGE: "90"
-67:         run: |
-68:           php -r '
-69:             $metrics = simplexml_load_file("build/coverage/clover.xml")->project->metrics;
-70:             $covered = (int) $metrics["coveredstatements"];
-71:             $total   = (int) $metrics["statements"];
-72:             $percent = $total > 0 ? 100 * $covered / $total : 0;
-73:             $minimum = (float) getenv("MIN_LINE_COVERAGE");
-74:             $line    = sprintf("Line coverage: %.2f%% (%d/%d), minimum %.0f%%", $percent, $covered, $total, $minimum);
-75:             file_put_contents(getenv("GITHUB_STEP_SUMMARY"), "### PHPUnit\n\n" . $line . "\n", FILE_APPEND);
-76:             echo $line, PHP_EOL;
-77:             exit($percent >= $minimum ? 0 : 1);
-78:           '
-79:       - name: Upload coverage report
-80:         if: ${{ matrix.coverage && always() }}
-81:         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-82:         with:
-83:           name: coverage-clover
-84:           path: build/coverage/clover.xml
-85:           if-no-files-found: ignore
-````
-
-## File: .github/workflows/static-analysis.yml
-````yaml
- 1: name: Static analysis
- 2: on:
- 3:   pull_request:
- 4:   push:
- 5:     branches:
- 6:       - master
- 7:   workflow_dispatch:
- 8: permissions:
- 9:   contents: read
-10: concurrency:
-11:   group: static-analysis-${{ github.ref }}
-12:   cancel-in-progress: true
-13: jobs:
-14:   static-analysis:
-15:     name: ${{ matrix.tool.name }}
-16:     runs-on: ubuntu-latest
-17:     strategy:
-18:       fail-fast: false
-19:       matrix:
-20:         tool:
-21:           - name: PHPStan
-22:             script: phpstan
-23:           - name: PHPMD
-24:             script: phpmd
-25:     steps:
-26:       - name: Checkout code
-27:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-28:         with:
-29:           persist-credentials: false
-30:       - name: Set up PHP
-31:         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-32:         with:
-33:           php-version: "8.5"
-34:           extensions: mbstring, curl, xml, dom, json, tokenizer
-35:           coverage: none
-36:           tools: composer
-37:       # composer.lock is not committed, so dependencies resolve fresh on each run.
-38:       # The platform config in composer.json pins resolution to PHP 8.5.
-39:       - name: Install dependencies
-40:         run: composer install --no-interaction --no-progress --prefer-dist
-41:       - name: Run ${{ matrix.tool.name }}
-42:         run: composer ${{ matrix.tool.script }}
+ 1: name: PHP CodeSniffer Autofix
+ 2: permissions:
+ 3:   contents: write
+ 4:   pull-requests: write
+ 5: on:
+ 6:   pull_request:
+ 7:     branches:
+ 8:       - master
+ 9:   workflow_dispatch:
+10: jobs:
+11:   phpcs_autofix:
+12:     runs-on: ubuntu-latest
+13:     steps:
+14:       - name: Checkout code
+15:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+16:         with:
+17:           ref: ${{ github.head_ref }}
+18:       - name: Set up PHP
+19:         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+20:         with:
+21:           php-version: "8.5"
+22:           extensions: mbstring, xml, ctype, iconv, json
+23:           tools: composer
+24:       # composer.json already declares php_codesniffer, wpcs and
+25:       # phpcompatibility-wp under require-dev, and already sets the two
+26:       # required allow-plugins entries. Installing from it keeps the job
+27:       # reproducible and avoids rewriting composer.json inside the runner.
+28:       - name: Install dependencies
+29:         run: composer install --no-interaction --no-progress
+30:       - name: Run PHPCBF to fix coding standards
+31:         run: vendor/bin/phpcbf --standard=phpcs.xml --extensions=php . || true
+32:       - name: Commit and Push PHPCBF fixes
+33:         env:
+34:           HEAD_REF: ${{ github.head_ref }}
+35:           REF_NAME: ${{ github.ref_name }}
+36:         run: |
+37:           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+38:           git config --local user.name "github-actions[bot]"
+39:           echo "Current git status:"
+40:           git status
+41:           # Add all changed files. phpcbf modifies files in place.
+42:           # We expect only .php files to be changed by phpcbf.
+43:           git add .
+44:           # Check again if staging made any difference to status, then commit
+45:           echo "Git status after add:"
+46:           git status
+47:           if git diff --staged --quiet; then
+48:             echo "No changes staged, nothing to commit."
+49:           else
+50:             echo "Staged changes found, attempting commit..."
+51:             git commit -m "Apply PHPCBF fixes [skip ci]" -m "Automated PHPCBF fixes." --no-verify
+52:             # Determine the branch to push to
+53:             # For PRs, github.head_ref is the source branch name.
+54:             # For workflow_dispatch, github.ref_name is the branch the workflow was run on.
+55:             if [[ -n "$HEAD_REF" ]]; then
+56:               BRANCH_NAME="$HEAD_REF"
+57:             else
+58:               BRANCH_NAME="$REF_NAME"
+59:             fi
+60:             echo "Pushing changes to branch: $BRANCH_NAME"
+61:             git push origin "$BRANCH_NAME"
+62:             echo "Changes pushed successfully."
+63:           fi
 ````
 
 ## File: .github/codecov.yml
@@ -8308,119 +8460,6 @@ uninstall.php
 141: }
 ````
 
-## File: tests/Unit/Plugin_File_Test.php
-````php
-  1: <?php
-  2: /**
-  3:  * Tests for the main plugin file, algolia-woo-indexer.php.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algowoo\AlgoliaWooIndexer;
-  9: use Algowoo\AlgoliaPluginLifecycle;
- 10: use ArrayObject;
- 11: use Algowoo\Tests\Support\Test_Case;
- 12: use Brain\Monkey\Functions;
- 13: use PHPUnit\Framework\Attributes\PreserveGlobalState;
- 14: use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
- 15: /**
- 16:  * Covers the bootstrap: loading classes, lifecycle hooks and WooCommerce compatibility.
- 17:  *
- 18:  * There is no CoversClass attribute, because a plain file has no class to
- 19:  * name. Coverage is attributed to whatever the test executes.
- 20:  *
- 21:  * WordPress loads the plugin file once per request, so each test runs in its
- 22:  * own process and loads it once with require_once. That also keeps the
- 23:  * FeaturesUtil alias mock from leaking into other tests.
- 24:  */
- 25: #[RunTestsInSeparateProcesses]
- 26: #[PreserveGlobalState( false )]
- 27: final class Plugin_File_Test extends Test_Case {
- 28: 	/**
- 29: 	 * Load the plugin file as WordPress would, returning the before_woocommerce_init callbacks.
- 30: 	 *
- 31: 	 * @return ArrayObject
- 32: 	 */
- 33: 	private function load_plugin_file() {
- 34: 		Functions\when( 'plugin_dir_path' )->alias(
- 35: 			static function ( $file ) {
- 36: 				return dirname( $file ) . '/';
- 37: 			}
- 38: 		);
- 39: 		Functions\when( 'is_admin' )->justReturn( false );
- 40: 		Functions\when( 'get_option' )->justReturn( false );
- 41: 		$callbacks = $this->capture_hook_callbacks( 'before_woocommerce_init' );
- 42: 		require_once self::plugin_dir() . '/algolia-woo-indexer.php';
- 43: 		return $callbacks;
- 44: 	}
- 45: 	/**
- 46: 	 * The singleton is created, and the lifecycle hooks are registered on one lifecycle object.
- 47: 	 *
- 48: 	 * @return void
- 49: 	 */
- 50: 	public function test_registers_lifecycle_hooks() {
- 51: 		$plugin_file  = self::plugin_dir() . '/algolia-woo-indexer.php';
- 52: 		$registered   = array();
- 53: 		$record_hooks = static function ( $kind ) use ( &$registered ) {
- 54: 			return static function ( $file, $callback ) use ( $kind, &$registered ) {
- 55: 				$registered[ $kind ] = array( $file, $callback );
- 56: 			};
- 57: 		};
- 58: 		Functions\when( 'register_activation_hook' )->alias( $record_hooks( 'activation' ) );
- 59: 		Functions\when( 'register_deactivation_hook' )->alias( $record_hooks( 'deactivation' ) );
- 60: 		$textdomain = $this->capture_hook_callbacks( 'plugins_loaded' );
- 61: 		$this->load_plugin_file();
- 62: 		// The plugin file builds the plugin once.
- 63: 		self::assertCount( 1, $textdomain );
- 64: 		self::assertInstanceOf( AlgoliaWooIndexer::class, $textdomain[0][0] );
- 65: 		$lifecycle = $registered['activation'][1][0];
- 66: 		self::assertInstanceOf( AlgoliaPluginLifecycle::class, $lifecycle );
- 67: 		self::assertSame( array( $plugin_file, array( $lifecycle, 'activate' ) ), $registered['activation'] );
- 68: 		self::assertSame( array( $plugin_file, array( $lifecycle, 'deactivate' ) ), $registered['deactivation'] );
- 69: 	}
- 70: 	/**
- 71: 	 * Without WooCommerce's FeaturesUtil the compatibility callback does nothing.
- 72: 	 *
- 73: 	 * @return void
- 74: 	 */
- 75: 	public function test_compat_skipped_without_woocommerce() {
- 76: 		Functions\when( 'register_activation_hook' )->justReturn( null );
- 77: 		Functions\when( 'register_deactivation_hook' )->justReturn( null );
- 78: 		$callbacks = $this->load_plugin_file();
- 79: 		self::assertCount( 1, $callbacks );
- 80: 		self::assertNull( $callbacks[0]() );
- 81: 	}
- 82: 	/**
- 83: 	 * With WooCommerce loaded, HPOS and Cart/Checkout Blocks compatibility are declared.
- 84: 	 *
- 85: 	 * @return void
- 86: 	 */
- 87: 	public function test_declares_hpos_and_blocks() {
- 88: 		$plugin_file = self::plugin_dir() . '/algolia-woo-indexer.php';
- 89: 		$declared    = new ArrayObject();
- 90: 		mock( 'alias:Automattic\WooCommerce\Utilities\FeaturesUtil' )
- 91: 			->shouldReceive( 'declare_compatibility' )
- 92: 			->andReturnUsing(
- 93: 				static function ( ...$args ) use ( $declared ) {
- 94: 					$declared[] = $args;
- 95: 				}
- 96: 			);
- 97: 		Functions\when( 'register_activation_hook' )->justReturn( null );
- 98: 		Functions\when( 'register_deactivation_hook' )->justReturn( null );
- 99: 		$callbacks = $this->load_plugin_file();
-100: 		$callbacks[0]();
-101: 		self::assertSame(
-102: 			array(
-103: 				array( 'custom_order_tables', $plugin_file, true ),
-104: 				array( 'cart_checkout_blocks', $plugin_file, true ),
-105: 			),
-106: 			$declared->getArrayCopy()
-107: 		);
-108: 	}
-109: }
-````
-
 ## File: tests/Unit/Record_Builder_Test.php
 ````php
   1: <?php
@@ -9091,180 +9130,6 @@ uninstall.php
 62: }
 ````
 
-## File: tests/Unit/Verify_Nonces_Test.php
-````php
-  1: <?php
-  2: /**
-  3:  * Tests for AlgoliaNonces.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algowoo\AlgoliaNonces;
-  9: use Algowoo\Tests\Support\Test_Case;
- 10: use Algowoo\Tests\Support\Wp_Die_Exception;
- 11: use Brain\Monkey\Functions;
- 12: use PHPUnit\Framework\Attributes\CoversClass;
- 13: use PHPUnit\Framework\Attributes\DataProvider;
- 14: /**
- 15:  * Covers the settings and send-products form verification.
- 16:  */
- 17: #[CoversClass( AlgoliaNonces::class )]
- 18: final class Verify_Nonces_Test extends Test_Case {
- 19: 	const SETTINGS_FIELD  = 'algolia_woo_indexer_admin_api_nonce_name';
- 20: 	const SETTINGS_ACTION = 'algolia_woo_indexer_admin_api_nonce_action';
- 21: 	const SEND_FIELD      = 'send_products_to_algolia_nonce_name';
- 22: 	const SEND_ACTION     = 'send_products_to_algolia_nonce_action';
- 23: 	const SEND_FLAG       = 'send_products_to_algolia';
- 24: 	/**
- 25: 	 * Assert that the callback calls wp_die() with a 403 response.
- 26: 	 *
- 27: 	 * @param callable $callback Code expected to die.
- 28: 	 * @return void
- 29: 	 */
- 30: 	private function assert_dies_with_403( callable $callback ) {
- 31: 		try {
- 32: 			$callback();
- 33: 		} catch ( Wp_Die_Exception $exception ) {
- 34: 			self::assertSame( 'Action is not allowed.', $exception->getMessage() );
- 35: 			self::assertSame( 'Error!', $exception->title );
- 36: 			self::assertSame( 403, $exception->response );
- 37: 			return;
- 38: 		}
- 39: 		self::fail( 'Expected wp_die() to be called.' );
- 40: 	}
- 41: 	/**
- 42: 	 * POST data where the settings form was not really submitted.
- 43: 	 *
- 44: 	 * @return array<string, array{array}>
- 45: 	 */
- 46: 	public static function settings_not_submitted() {
- 47: 		return array(
- 48: 			'no POST data'     => array( array() ),
- 49: 			'empty nonce'      => array( array( self::SETTINGS_FIELD => '' ) ),
- 50: 			'array nonce'      => array( array( self::SETTINGS_FIELD => array( 'x' ) ) ),
- 51: 			'only send fields' => array( array( self::SEND_FLAG => 'true' ) ),
- 52: 		);
- 53: 	}
- 54: 	/**
- 55: 	 * Without a settings nonce there is nothing to authorise, so it returns false.
- 56: 	 *
- 57: 	 * @param array $post Simulated POST data.
- 58: 	 * @return void
- 59: 	 */
- 60: 	#[DataProvider( 'settings_not_submitted' )]
- 61: 	public function test_settings_form_not_submitted( array $post ) {
- 62: 		$this->set_post_data( $post );
- 63: 		Functions\expect( 'current_user_can' )->never();
- 64: 		Functions\expect( 'wp_verify_nonce' )->never();
- 65: 		self::assertFalse( ( new AlgoliaNonces() )->verify_settings_nonce() );
- 66: 	}
- 67: 	/**
- 68: 	 * A user without manage_options is stopped before the nonce is checked.
- 69: 	 *
- 70: 	 * @return void
- 71: 	 */
- 72: 	public function test_settings_needs_capability() {
- 73: 		$this->set_post_data( array( self::SETTINGS_FIELD => 'abc' ) );
- 74: 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
- 75: 		Functions\expect( 'wp_verify_nonce' )->never();
- 76: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
- 77: 	}
- 78: 	/**
- 79: 	 * An invalid nonce from an administrator is rejected.
- 80: 	 *
- 81: 	 * @return void
- 82: 	 */
- 83: 	public function test_settings_rejects_bad_nonce() {
- 84: 		$this->set_post_data( array( self::SETTINGS_FIELD => 'forged' ) );
- 85: 		Functions\when( 'current_user_can' )->justReturn( true );
- 86: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SETTINGS_ACTION )->andReturn( false );
- 87: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_settings_nonce' ) );
- 88: 	}
- 89: 	/**
- 90: 	 * A valid nonce from an administrator is accepted after unslashing and sanitizing it.
- 91: 	 *
- 92: 	 * @return void
- 93: 	 */
- 94: 	public function test_settings_accepts_valid_nonce() {
- 95: 		$this->set_post_data( array( self::SETTINGS_FIELD => ' abc\\123 ' ) );
- 96: 		Functions\when( 'current_user_can' )->justReturn( true );
- 97: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc123', self::SETTINGS_ACTION )->andReturn( 1 );
- 98: 		self::assertTrue( ( new AlgoliaNonces() )->verify_settings_nonce() );
- 99: 	}
-100: 	/**
-101: 	 * Without the hidden send flag there is nothing to authorise, even with a nonce.
-102: 	 *
-103: 	 * @return void
-104: 	 */
-105: 	public function test_send_form_not_submitted() {
-106: 		$this->set_post_data( array( self::SEND_FIELD => 'abc' ) );
-107: 		Functions\expect( 'current_user_can' )->never();
-108: 		Functions\expect( 'wp_verify_nonce' )->never();
-109: 		self::assertFalse( ( new AlgoliaNonces() )->verify_send_products_nonce() );
-110: 	}
-111: 	/**
-112: 	 * A user without manage_options cannot send products.
-113: 	 *
-114: 	 * @return void
-115: 	 */
-116: 	public function test_send_needs_capability() {
-117: 		$this->set_post_data(
-118: 			array(
-119: 				self::SEND_FLAG  => 'true',
-120: 				self::SEND_FIELD => 'abc',
-121: 			)
-122: 		);
-123: 		Functions\expect( 'current_user_can' )->once()->with( 'manage_options' )->andReturn( false );
-124: 		Functions\expect( 'wp_verify_nonce' )->never();
-125: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
-126: 	}
-127: 	/**
-128: 	 * A missing nonce is rejected without calling wp_verify_nonce().
-129: 	 *
-130: 	 * @return void
-131: 	 */
-132: 	public function test_send_rejects_missing_nonce() {
-133: 		$this->set_post_data( array( self::SEND_FLAG => 'true' ) );
-134: 		Functions\when( 'current_user_can' )->justReturn( true );
-135: 		Functions\expect( 'wp_verify_nonce' )->never();
-136: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
-137: 	}
-138: 	/**
-139: 	 * An invalid nonce is rejected.
-140: 	 *
-141: 	 * @return void
-142: 	 */
-143: 	public function test_send_rejects_bad_nonce() {
-144: 		$this->set_post_data(
-145: 			array(
-146: 				self::SEND_FLAG  => 'true',
-147: 				self::SEND_FIELD => 'forged',
-148: 			)
-149: 		);
-150: 		Functions\when( 'current_user_can' )->justReturn( true );
-151: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'forged', self::SEND_ACTION )->andReturn( false );
-152: 		$this->assert_dies_with_403( array( new AlgoliaNonces(), 'verify_send_products_nonce' ) );
-153: 	}
-154: 	/**
-155: 	 * A valid nonce and the send flag from an administrator are accepted.
-156: 	 *
-157: 	 * @return void
-158: 	 */
-159: 	public function test_send_accepts_valid_request() {
-160: 		$this->set_post_data(
-161: 			array(
-162: 				self::SEND_FLAG  => 'true',
-163: 				self::SEND_FIELD => 'abc',
-164: 			)
-165: 		);
-166: 		Functions\when( 'current_user_can' )->justReturn( true );
-167: 		Functions\expect( 'wp_verify_nonce' )->once()->with( 'abc', self::SEND_ACTION )->andReturn( 2 );
-168: 		self::assertTrue( ( new AlgoliaNonces() )->verify_send_products_nonce() );
-169: 	}
-170: }
-````
-
 ## File: tests/Unit/Version_Notices_Test.php
 ````php
   1: <?php
@@ -9393,6 +9258,95 @@ uninstall.php
 5: </phpmd-baseline>
 ````
 
+## File: .github/workflows/phpunit.yml
+````yaml
+ 1: name: PHPUnit
+ 2: on:
+ 3:   pull_request:
+ 4:   push:
+ 5:     branches:
+ 6:       - master
+ 7:   workflow_dispatch:
+ 8: permissions:
+ 9:   contents: read
+10: concurrency:
+11:   group: phpunit-${{ github.ref }}
+12:   cancel-in-progress: true
+13: jobs:
+14:   phpunit:
+15:     name: PHPUnit (PHP ${{ matrix.php }})
+16:     runs-on: ubuntu-latest
+17:     # Add a newer PHP here with experimental: true to report failures without blocking.
+18:     continue-on-error: ${{ matrix.experimental }}
+19:     strategy:
+20:       fail-fast: false
+21:       matrix:
+22:         include:
+23:           - php: "8.5"
+24:             experimental: false
+25:             coverage: true
+26:           - php: "8.6"
+27:             experimental: false
+28:             coverage: false
+29:     steps:
+30:       - name: Checkout code
+31:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+32:         with:
+33:           persist-credentials: false
+34:       - name: Set up PHP
+35:         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+36:         with:
+37:           php-version: ${{ matrix.php }}
+38:           extensions: mbstring, curl, xml, dom, json, tokenizer
+39:           coverage: ${{ matrix.coverage && 'pcov' || 'none' }}
+40:           tools: composer
+41:       # composer.lock is not committed, so dependencies resolve fresh on each run.
+42:       # The platform config in composer.json pins resolution to PHP 8.5.
+43:       - name: Install dependencies
+44:         run: composer install --no-interaction --no-progress --prefer-dist
+45:       - name: Run PHPUnit
+46:         if: ${{ !matrix.coverage }}
+47:         run: vendor/bin/phpunit --colors=always
+48:       - name: Run PHPUnit with coverage
+49:         if: ${{ matrix.coverage }}
+50:         run: vendor/bin/phpunit --colors=always --coverage-text --coverage-clover=build/coverage/clover.xml
+51:       # Runs before the coverage gate so Codecov also sees a drop below the minimum.
+52:       # Needs the CODECOV_TOKEN repository secret; pull requests from forks
+53:       # have no secrets and upload tokenless, which Codecov allows for public repos.
+54:       - name: Upload coverage to Codecov
+55:         if: ${{ matrix.coverage }}
+56:         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+57:         with:
+58:           token: ${{ secrets.CODECOV_TOKEN }}
+59:           files: build/coverage/clover.xml
+60:           disable_search: true
+61:           flags: phpunit
+62:           fail_ci_if_error: false
+63:       - name: Enforce minimum line coverage
+64:         if: ${{ matrix.coverage }}
+65:         env:
+66:           MIN_LINE_COVERAGE: "90"
+67:         run: |
+68:           php -r '
+69:             $metrics = simplexml_load_file("build/coverage/clover.xml")->project->metrics;
+70:             $covered = (int) $metrics["coveredstatements"];
+71:             $total   = (int) $metrics["statements"];
+72:             $percent = $total > 0 ? 100 * $covered / $total : 0;
+73:             $minimum = (float) getenv("MIN_LINE_COVERAGE");
+74:             $line    = sprintf("Line coverage: %.2f%% (%d/%d), minimum %.0f%%", $percent, $covered, $total, $minimum);
+75:             file_put_contents(getenv("GITHUB_STEP_SUMMARY"), "### PHPUnit\n\n" . $line . "\n", FILE_APPEND);
+76:             echo $line, PHP_EOL;
+77:             exit($percent >= $minimum ? 0 : 1);
+78:           '
+79:       - name: Upload coverage report
+80:         if: ${{ matrix.coverage && always() }}
+81:         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+82:         with:
+83:           name: coverage-clover
+84:           path: build/coverage/clover.xml
+85:           if-no-files-found: ignore
+````
+
 ## File: .github/workflows/release.yml
 ````yaml
  1: name: Release zip
@@ -9450,6 +9404,52 @@ uninstall.php
 53:         env:
 54:           GH_TOKEN: ${{ github.token }}
 55:         run: gh release upload "$TAG" "build/${PLUGIN_SLUG}.zip" --clobber --repo "$GITHUB_REPOSITORY"
+````
+
+## File: .github/workflows/static-analysis.yml
+````yaml
+ 1: name: Static analysis
+ 2: on:
+ 3:   pull_request:
+ 4:   push:
+ 5:     branches:
+ 6:       - master
+ 7:   workflow_dispatch:
+ 8: permissions:
+ 9:   contents: read
+10: concurrency:
+11:   group: static-analysis-${{ github.ref }}
+12:   cancel-in-progress: true
+13: jobs:
+14:   static-analysis:
+15:     name: ${{ matrix.tool.name }}
+16:     runs-on: ubuntu-latest
+17:     strategy:
+18:       fail-fast: false
+19:       matrix:
+20:         tool:
+21:           - name: PHPStan
+22:             script: phpstan
+23:           - name: PHPMD
+24:             script: phpmd
+25:     steps:
+26:       - name: Checkout code
+27:         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+28:         with:
+29:           persist-credentials: false
+30:       - name: Set up PHP
+31:         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+32:         with:
+33:           php-version: "8.5"
+34:           extensions: mbstring, curl, xml, dom, json, tokenizer
+35:           coverage: none
+36:           tools: composer
+37:       # composer.lock is not committed, so dependencies resolve fresh on each run.
+38:       # The platform config in composer.json pins resolution to PHP 8.5.
+39:       - name: Install dependencies
+40:         run: composer install --no-interaction --no-progress --prefer-dist
+41:       - name: Run ${{ matrix.tool.name }}
+42:         run: composer ${{ matrix.tool.script }}
 ````
 
 ## File: .roo/rules-code/AGENTS.md
@@ -10538,6 +10538,189 @@ uninstall.php
 177: }
 ````
 
+## File: tests/Unit/Indexer_Admin_Page_Test.php
+````php
+  1: <?php
+  2: /**
+  3:  * Tests for the AlgoliaWooIndexer admin menu, styles and translations.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Unit;
+  8: use Algowoo\AlgoliaWooIndexer;
+  9: use Algowoo\AlgoliaAdminScreens;
+ 10: use Algowoo\AlgoliaIndexedFieldsPage;
+ 11: use Algowoo\AlgoliaSettingsPage;
+ 12: use Algowoo\Tests\Support\Indexer_Test_Case;
+ 13: use PHPUnit\Framework\Attributes\CoversClass;
+ 14: use PHPUnit\Framework\Attributes\DataProvider;
+ 15: use ReflectionProperty;
+ 16: /**
+ 17:  * Covers the plugin's menu, the assets of both admin pages and the text domain.
+ 18:  */
+ 19: #[CoversClass( AlgoliaWooIndexer::class )]
+ 20: #[CoversClass( AlgoliaAdminScreens::class )]
+ 21: final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
+ 22: 	/**
+ 23: 	 * A top-level menu with Settings and Indexed Fields sub-pages is added, and the hook suffixes kept.
+ 24: 	 *
+ 25: 	 * @return void
+ 26: 	 */
+ 27: 	public function test_admin_menu_adds_plugin_pages() {
+ 28: 		$menus    = $this->record_calls( 'add_menu_page', 'toplevel_page_algolia-woo-indexer-settings' );
+ 29: 		$submenus = $this->record_calls( 'add_submenu_page', 'translated_page_algolia-woo-indexer-fields' );
+ 30: 		$indexer  = new AlgoliaWooIndexer();
+ 31: 		$indexer->admin_menu();
+ 32: 		$settings = array( $this->get_property( $indexer, 'settings_page' ), 'render' );
+ 33: 		$fields   = array( $this->get_property( $indexer, 'fields_page' ), 'render' );
+ 34: 		self::assertInstanceOf( AlgoliaSettingsPage::class, $settings[0] );
+ 35: 		self::assertInstanceOf( AlgoliaIndexedFieldsPage::class, $fields[0] );
+ 36: 		self::assertSame(
+ 37: 			array( array( 'Algolia Woo Indexer', 'Algolia Woo Indexer', 'manage_options', 'algolia-woo-indexer-settings', $settings, 'dashicons-search', 56 ) ),
+ 38: 			$menus->getArrayCopy()
+ 39: 		);
+ 40: 		self::assertSame(
+ 41: 			array(
+ 42: 				array( 'algolia-woo-indexer-settings', 'Algolia Woo Indexer Settings', 'Settings', 'manage_options', 'algolia-woo-indexer-settings', $settings ),
+ 43: 				array( 'algolia-woo-indexer-settings', 'Indexed Fields', 'Indexed Fields', 'manage_options', 'algolia-woo-indexer-fields', $fields ),
+ 44: 			),
+ 45: 			$submenus->getArrayCopy()
+ 46: 		);
+ 47: 		self::assertSame(
+ 48: 			array(
+ 49: 				'settings' => 'toplevel_page_algolia-woo-indexer-settings',
+ 50: 				'fields'   => 'translated_page_algolia-woo-indexer-fields',
+ 51: 			),
+ 52: 			$this->get_property( $indexer, 'page_hooks' )
+ 53: 		);
+ 54: 	}
+ 55: 	/**
+ 56: 	 * Read a private property of the main class.
+ 57: 	 *
+ 58: 	 * @param AlgoliaWooIndexer $indexer  Main class instance.
+ 59: 	 * @param string            $property Property name.
+ 60: 	 * @return mixed
+ 61: 	 */
+ 62: 	private function get_property( AlgoliaWooIndexer $indexer, $property ) {
+ 63: 		return ( new ReflectionProperty( AlgoliaWooIndexer::class, $property ) )->getValue( $indexer );
+ 64: 	}
+ 65: 	/**
+ 66: 	 * Hook suffixes of pages that are not the plugin's.
+ 67: 	 *
+ 68: 	 * @return array<string, array{string}>
+ 69: 	 */
+ 70: 	public static function other_pages() {
+ 71: 		return array(
+ 72: 			'dashboard'           => array( 'index.php' ),
+ 73: 			'old settings suffix' => array( 'settings_page_algolia-woo-indexer-settings' ),
+ 74: 			'other fields page'   => array( 'toplevel_page_algolia-woo-indexer-fields-extra' ),
+ 75: 		);
+ 76: 	}
+ 77: 	/**
+ 78: 	 * Neither asset is enqueued outside the plugin's pages.
+ 79: 	 *
+ 80: 	 * @param string $hook_suffix Current admin page hook.
+ 81: 	 * @return void
+ 82: 	 */
+ 83: 	#[DataProvider( 'other_pages' )]
+ 84: 	public function test_assets_skip_other_pages( $hook_suffix ) {
+ 85: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
+ 86: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
+ 87: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( $hook_suffix );
+ 88: 		self::assertCount( 0, $styles );
+ 89: 		self::assertCount( 0, $scripts );
+ 90: 	}
+ 91: 	/**
+ 92: 	 * The settings page gets the stylesheet, versioned by its modification time, and no script.
+ 93: 	 *
+ 94: 	 * @return void
+ 95: 	 */
+ 96: 	public function test_settings_page_gets_only_styles() {
+ 97: 		$plugin_dir = self::plugin_dir();
+ 98: 		$urls       = $this->record_calls( 'plugins_url', 'https://shop.test/admin.css' );
+ 99: 		$styles     = $this->record_calls( 'wp_enqueue_style' );
+100: 		$scripts    = $this->record_calls( 'wp_enqueue_script' );
+101: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'toplevel_page_algolia-woo-indexer-settings' );
+102: 		self::assertSame(
+103: 			array( array( '/assets/css/admin.css', $plugin_dir . '/algolia-woo-indexer.php' ) ),
+104: 			$urls->getArrayCopy()
+105: 		);
+106: 		self::assertSame(
+107: 			array(
+108: 				array(
+109: 					'algolia-woo-indexer-settings',
+110: 					'https://shop.test/admin.css',
+111: 					array(),
+112: 					(string) filemtime( $plugin_dir . '/assets/css/admin.css' ),
+113: 				),
+114: 			),
+115: 			$styles->getArrayCopy()
+116: 		);
+117: 		self::assertCount( 0, $scripts );
+118: 	}
+119: 	/**
+120: 	 * The Indexed Fields page gets the stylesheet and the field picker script in the footer.
+121: 	 *
+122: 	 * @return void
+123: 	 */
+124: 	public function test_fields_page_gets_styles_and_script() {
+125: 		$plugin_dir = self::plugin_dir();
+126: 		$this->record_calls( 'plugins_url', 'https://shop.test/asset' );
+127: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
+128: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
+129: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'algolia-woo-indexer_page_algolia-woo-indexer-fields' );
+130: 		self::assertCount( 1, $styles );
+131: 		self::assertSame(
+132: 			array(
+133: 				array(
+134: 					'algolia-woo-indexer-fields',
+135: 					'https://shop.test/asset',
+136: 					array(),
+137: 					(string) filemtime( $plugin_dir . '/assets/js/indexed-fields.js' ),
+138: 					true,
+139: 				),
+140: 			),
+141: 			$scripts->getArrayCopy()
+142: 		);
+143: 	}
+144: 	/**
+145: 	 * Translated hook suffixes stored by admin_menu() are matched too.
+146: 	 *
+147: 	 * @return void
+148: 	 */
+149: 	public function test_assets_match_stored_hook_suffixes() {
+150: 		$indexer = new AlgoliaWooIndexer();
+151: 		( new ReflectionProperty( AlgoliaWooIndexer::class, 'page_hooks' ) )->setValue(
+152: 			$indexer,
+153: 			array(
+154: 				'settings' => 'toplevel_page_custom',
+155: 				'fields'   => 'custom_fields_hook',
+156: 			)
+157: 		);
+158: 		$this->record_calls( 'plugins_url', 'https://shop.test/asset' );
+159: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
+160: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
+161: 		$indexer->enqueue_settings_styles( 'toplevel_page_custom' );
+162: 		$indexer->enqueue_settings_styles( 'custom_fields_hook' );
+163: 		self::assertCount( 2, $styles );
+164: 		self::assertCount( 1, $scripts );
+165: 	}
+166: 	/**
+167: 	 * Translations are loaded from the plugin's languages directory.
+168: 	 *
+169: 	 * @return void
+170: 	 */
+171: 	public function test_load_textdomain_path() {
+172: 		$loads = $this->record_calls( 'load_plugin_textdomain' );
+173: 		( new AlgoliaWooIndexer() )->load_textdomain();
+174: 		self::assertSame(
+175: 			array( array( 'algolia-woo-indexer', false, basename( self::plugin_dir() ) . '/languages/' ) ),
+176: 			$loads->getArrayCopy()
+177: 		);
+178: 	}
+179: }
+````
+
 ## File: tests/Unit/Plugin_Lifecycle_Test.php
 ````php
   1: <?php
@@ -11590,189 +11773,6 @@ uninstall.php
 179: }
 ````
 
-## File: tests/Unit/Indexer_Admin_Page_Test.php
-````php
-  1: <?php
-  2: /**
-  3:  * Tests for the AlgoliaWooIndexer admin menu, styles and translations.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Unit;
-  8: use Algowoo\AlgoliaWooIndexer;
-  9: use Algowoo\AlgoliaAdminScreens;
- 10: use Algowoo\AlgoliaIndexedFieldsPage;
- 11: use Algowoo\AlgoliaSettingsPage;
- 12: use Algowoo\Tests\Support\Indexer_Test_Case;
- 13: use PHPUnit\Framework\Attributes\CoversClass;
- 14: use PHPUnit\Framework\Attributes\DataProvider;
- 15: use ReflectionProperty;
- 16: /**
- 17:  * Covers the plugin's menu, the assets of both admin pages and the text domain.
- 18:  */
- 19: #[CoversClass( AlgoliaWooIndexer::class )]
- 20: #[CoversClass( AlgoliaAdminScreens::class )]
- 21: final class Indexer_Admin_Page_Test extends Indexer_Test_Case {
- 22: 	/**
- 23: 	 * A top-level menu with Settings and Indexed Fields sub-pages is added, and the hook suffixes kept.
- 24: 	 *
- 25: 	 * @return void
- 26: 	 */
- 27: 	public function test_admin_menu_adds_plugin_pages() {
- 28: 		$menus    = $this->record_calls( 'add_menu_page', 'toplevel_page_algolia-woo-indexer-settings' );
- 29: 		$submenus = $this->record_calls( 'add_submenu_page', 'translated_page_algolia-woo-indexer-fields' );
- 30: 		$indexer  = new AlgoliaWooIndexer();
- 31: 		$indexer->admin_menu();
- 32: 		$settings = array( $this->get_property( $indexer, 'settings_page' ), 'render' );
- 33: 		$fields   = array( $this->get_property( $indexer, 'fields_page' ), 'render' );
- 34: 		self::assertInstanceOf( AlgoliaSettingsPage::class, $settings[0] );
- 35: 		self::assertInstanceOf( AlgoliaIndexedFieldsPage::class, $fields[0] );
- 36: 		self::assertSame(
- 37: 			array( array( 'Algolia Woo Indexer', 'Algolia Woo Indexer', 'manage_options', 'algolia-woo-indexer-settings', $settings, 'dashicons-search', 56 ) ),
- 38: 			$menus->getArrayCopy()
- 39: 		);
- 40: 		self::assertSame(
- 41: 			array(
- 42: 				array( 'algolia-woo-indexer-settings', 'Algolia Woo Indexer Settings', 'Settings', 'manage_options', 'algolia-woo-indexer-settings', $settings ),
- 43: 				array( 'algolia-woo-indexer-settings', 'Indexed Fields', 'Indexed Fields', 'manage_options', 'algolia-woo-indexer-fields', $fields ),
- 44: 			),
- 45: 			$submenus->getArrayCopy()
- 46: 		);
- 47: 		self::assertSame(
- 48: 			array(
- 49: 				'settings' => 'toplevel_page_algolia-woo-indexer-settings',
- 50: 				'fields'   => 'translated_page_algolia-woo-indexer-fields',
- 51: 			),
- 52: 			$this->get_property( $indexer, 'page_hooks' )
- 53: 		);
- 54: 	}
- 55: 	/**
- 56: 	 * Read a private property of the main class.
- 57: 	 *
- 58: 	 * @param AlgoliaWooIndexer $indexer  Main class instance.
- 59: 	 * @param string            $property Property name.
- 60: 	 * @return mixed
- 61: 	 */
- 62: 	private function get_property( AlgoliaWooIndexer $indexer, $property ) {
- 63: 		return ( new ReflectionProperty( AlgoliaWooIndexer::class, $property ) )->getValue( $indexer );
- 64: 	}
- 65: 	/**
- 66: 	 * Hook suffixes of pages that are not the plugin's.
- 67: 	 *
- 68: 	 * @return array<string, array{string}>
- 69: 	 */
- 70: 	public static function other_pages() {
- 71: 		return array(
- 72: 			'dashboard'           => array( 'index.php' ),
- 73: 			'old settings suffix' => array( 'settings_page_algolia-woo-indexer-settings' ),
- 74: 			'other fields page'   => array( 'toplevel_page_algolia-woo-indexer-fields-extra' ),
- 75: 		);
- 76: 	}
- 77: 	/**
- 78: 	 * Neither asset is enqueued outside the plugin's pages.
- 79: 	 *
- 80: 	 * @param string $hook_suffix Current admin page hook.
- 81: 	 * @return void
- 82: 	 */
- 83: 	#[DataProvider( 'other_pages' )]
- 84: 	public function test_assets_skip_other_pages( $hook_suffix ) {
- 85: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
- 86: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
- 87: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( $hook_suffix );
- 88: 		self::assertCount( 0, $styles );
- 89: 		self::assertCount( 0, $scripts );
- 90: 	}
- 91: 	/**
- 92: 	 * The settings page gets the stylesheet, versioned by its modification time, and no script.
- 93: 	 *
- 94: 	 * @return void
- 95: 	 */
- 96: 	public function test_settings_page_gets_only_styles() {
- 97: 		$plugin_dir = self::plugin_dir();
- 98: 		$urls       = $this->record_calls( 'plugins_url', 'https://shop.test/admin.css' );
- 99: 		$styles     = $this->record_calls( 'wp_enqueue_style' );
-100: 		$scripts    = $this->record_calls( 'wp_enqueue_script' );
-101: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'toplevel_page_algolia-woo-indexer-settings' );
-102: 		self::assertSame(
-103: 			array( array( '/assets/css/admin.css', $plugin_dir . '/algolia-woo-indexer.php' ) ),
-104: 			$urls->getArrayCopy()
-105: 		);
-106: 		self::assertSame(
-107: 			array(
-108: 				array(
-109: 					'algolia-woo-indexer-settings',
-110: 					'https://shop.test/admin.css',
-111: 					array(),
-112: 					(string) filemtime( $plugin_dir . '/assets/css/admin.css' ),
-113: 				),
-114: 			),
-115: 			$styles->getArrayCopy()
-116: 		);
-117: 		self::assertCount( 0, $scripts );
-118: 	}
-119: 	/**
-120: 	 * The Indexed Fields page gets the stylesheet and the field picker script in the footer.
-121: 	 *
-122: 	 * @return void
-123: 	 */
-124: 	public function test_fields_page_gets_styles_and_script() {
-125: 		$plugin_dir = self::plugin_dir();
-126: 		$this->record_calls( 'plugins_url', 'https://shop.test/asset' );
-127: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
-128: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
-129: 		( new AlgoliaWooIndexer() )->enqueue_settings_styles( 'algolia-woo-indexer_page_algolia-woo-indexer-fields' );
-130: 		self::assertCount( 1, $styles );
-131: 		self::assertSame(
-132: 			array(
-133: 				array(
-134: 					'algolia-woo-indexer-fields',
-135: 					'https://shop.test/asset',
-136: 					array(),
-137: 					(string) filemtime( $plugin_dir . '/assets/js/indexed-fields.js' ),
-138: 					true,
-139: 				),
-140: 			),
-141: 			$scripts->getArrayCopy()
-142: 		);
-143: 	}
-144: 	/**
-145: 	 * Translated hook suffixes stored by admin_menu() are matched too.
-146: 	 *
-147: 	 * @return void
-148: 	 */
-149: 	public function test_assets_match_stored_hook_suffixes() {
-150: 		$indexer = new AlgoliaWooIndexer();
-151: 		( new ReflectionProperty( AlgoliaWooIndexer::class, 'page_hooks' ) )->setValue(
-152: 			$indexer,
-153: 			array(
-154: 				'settings' => 'toplevel_page_custom',
-155: 				'fields'   => 'custom_fields_hook',
-156: 			)
-157: 		);
-158: 		$this->record_calls( 'plugins_url', 'https://shop.test/asset' );
-159: 		$styles  = $this->record_calls( 'wp_enqueue_style' );
-160: 		$scripts = $this->record_calls( 'wp_enqueue_script' );
-161: 		$indexer->enqueue_settings_styles( 'toplevel_page_custom' );
-162: 		$indexer->enqueue_settings_styles( 'custom_fields_hook' );
-163: 		self::assertCount( 2, $styles );
-164: 		self::assertCount( 1, $scripts );
-165: 	}
-166: 	/**
-167: 	 * Translations are loaded from the plugin's languages directory.
-168: 	 *
-169: 	 * @return void
-170: 	 */
-171: 	public function test_load_textdomain_path() {
-172: 		$loads = $this->record_calls( 'load_plugin_textdomain' );
-173: 		( new AlgoliaWooIndexer() )->load_textdomain();
-174: 		self::assertSame(
-175: 			array( array( 'algolia-woo-indexer', false, basename( self::plugin_dir() ) . '/languages/' ) ),
-176: 			$loads->getArrayCopy()
-177: 		);
-178: 	}
-179: }
-````
-
 ## File: tests/Unit/Version_Requirements_Test.php
 ````php
  1: <?php
@@ -12102,6 +12102,236 @@ uninstall.php
 231: 		}
 232: 	}
 233: }
+````
+
+## File: tests/Support/Test_Case.php
+````php
+  1: <?php
+  2: /**
+  3:  * Base class for the plugin's unit tests.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Support;
+  8: use ArrayObject;
+  9: use Brain\Monkey;
+ 10: use Brain\Monkey\Actions;
+ 11: use Brain\Monkey\Functions;
+ 12: use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
+ 13: use PHPUnit\Framework\TestCase;
+ 14: /**
+ 15:  * Sets up Brain Monkey, common WordPress stubs and isolation between tests.
+ 16:  */
+ 17: abstract class Test_Case extends TestCase {
+ 18: 	/**
+ 19: 	 * Every core field key, in the order the Indexed Fields page lists them.
+ 20: 	 */
+ 21: 	const CORE_FIELD_KEYS = array(
+ 22: 		'product_name',
+ 23: 		'product_image',
+ 24: 		'short_description',
+ 25: 		'permalink',
+ 26: 		'sku',
+ 27: 		'regular_price',
+ 28: 		'sale_price',
+ 29: 		'on_sale',
+ 30: 		'price',
+ 31: 		'categories',
+ 32: 		'tags',
+ 33: 		'stock_status',
+ 34: 	);
+ 35: 	use MockeryPHPUnitIntegration;
+ 36: 	use Overrides_Built_Ins;
+ 37: 	/**
+ 38: 	 * Plugin class files, in the order algolia-woo-indexer.php loads them.
+ 39: 	 */
+ 40: 	const PLUGIN_CLASS_FILES = array(
+ 41: 		'class-algolia-woo-indexer.php',
+ 42: 		'class-check-requirements.php',
+ 43: 		'class-verify-nonces.php',
+ 44: 		'class-send-products.php',
+ 45: 		'class-algolia-batch-writer.php',
+ 46: 		'class-algolia-connection-status.php',
+ 47: 		'class-algolia-settings-fields.php',
+ 48: 		'class-algolia-setup-checklist.php',
+ 49: 		'class-algolia-field-catalog.php',
+ 50: 		'class-algolia-field-selection.php',
+ 51: 		'class-algolia-record-filter.php',
+ 52: 		'class-algolia-category-check.php',
+ 53: 		'class-algolia-record-builder.php',
+ 54: 		'class-algolia-indexed-fields-page.php',
+ 55: 		'class-algolia-admin-screens.php',
+ 56: 		'class-algolia-settings-page.php',
+ 57: 		'class-algolia-auto-send-queue.php',
+ 58: 		'class-algolia-full-send.php',
+ 59: 		'class-algolia-plugin-lifecycle.php',
+ 60: 	);
+ 61: 	/**
+ 62: 	 * Whether setUpBeforeClass() loads the plugin class files.
+ 63: 	 *
+ 64: 	 * @var bool
+ 65: 	 */
+ 66: 	protected static $load_plugin_classes = true;
+ 67: 	/**
+ 68: 	 * WordPress version restored after each test.
+ 69: 	 *
+ 70: 	 * @var string|null
+ 71: 	 */
+ 72: 	private $original_wp_version;
+ 73: 	/**
+ 74: 	 * Absolute path of the plugin root directory.
+ 75: 	 *
+ 76: 	 * @return string
+ 77: 	 */
+ 78: 	protected static function plugin_dir() {
+ 79: 		return dirname( __DIR__, 2 );
+ 80: 	}
+ 81: 	/**
+ 82: 	 * Load the plugin class files once per process.
+ 83: 	 *
+ 84: 	 * @return void
+ 85: 	 */
+ 86: 	public static function setUpBeforeClass(): void {
+ 87: 		parent::setUpBeforeClass();
+ 88: 		if ( static::$load_plugin_classes ) {
+ 89: 			foreach ( self::PLUGIN_CLASS_FILES as $class_file ) {
+ 90: 				require_once self::plugin_dir() . '/classes/' . $class_file;
+ 91: 			}
+ 92: 		}
+ 93: 	}
+ 94: 	/**
+ 95: 	 * Start Brain Monkey and stub the WordPress helpers every test relies on.
+ 96: 	 *
+ 97: 	 * @return void
+ 98: 	 */
+ 99: 	protected function setUp(): void {
+100: 		parent::setUp();
+101: 		Monkey\setUp();
+102: 		global $wp_version;
+103: 		$this->original_wp_version = $wp_version ?? null;
+104: 		$wp_version                = '7.1'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test fixture, restored in tearDown().
+105: 		Functions\stubTranslationFunctions();
+106: 		Functions\stubEscapeFunctions();
+107: 		Functions\stubs(
+108: 			array(
+109: 				'sanitize_text_field' => static function ( $value ) {
+110: 					return is_string( $value ) ? trim( preg_replace( '/<[^>]*>/', '', $value ) ) : '';
+111: 				},
+112: 				'sanitize_key'        => static function ( $key ) {
+113: 					return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
+114: 				},
+115: 				'wp_unslash'          => static function ( $value ) {
+116: 					return is_string( $value ) ? stripslashes( $value ) : $value;
+117: 				},
+118: 				'wp_html_excerpt'     => static function ( $text, $length, $more = '' ) {
+119: 					return mb_strlen( $text ) > $length ? mb_substr( $text, 0, $length ) . $more : $text;
+120: 				},
+121: 				'wp_json_encode'      => 'json_encode',
+122: 				'number_format_i18n'  => static function ( $number ) {
+123: 					return number_format( (float) $number );
+124: 				},
+125: 				'is_wp_error'         => static function ( $thing ) {
+126: 					return $thing instanceof \WP_Error;
+127: 				},
+128: 			)
+129: 		);
+130: 		Functions\when( 'wp_die' )->alias(
+131: 			static function ( $message = '', $title = '', $args = array() ) {
+132: 				throw new Wp_Die_Exception( esc_html( (string) $message ), esc_html( (string) $title ), (int) ( $args['response'] ?? 0 ) );
+133: 			}
+134: 		);
+135: 	}
+136: 	/**
+137: 	 * Undo every stub, override and static state change made by the test.
+138: 	 *
+139: 	 * @return void
+140: 	 */
+141: 	protected function tearDown(): void {
+142: 		$this->reset_built_ins();
+143: 		global $wp_version;
+144: 		$wp_version = $this->original_wp_version; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the value saved in setUp().
+145: 		Monkey\tearDown();
+146: 		parent::tearDown();
+147: 	}
+148: 	/**
+149: 	 * Record every callback added to a hook, so the test can run it later.
+150: 	 *
+151: 	 * @param string $hook Hook name.
+152: 	 * @return ArrayObject Callbacks in the order they were added.
+153: 	 */
+154: 	protected function capture_hook_callbacks( $hook ) {
+155: 		$callbacks = new ArrayObject();
+156: 		Actions\expectAdded( $hook )
+157: 			->zeroOrMoreTimes()
+158: 			->whenHappen(
+159: 				static function ( $callback ) use ( $callbacks ) {
+160: 					$callbacks[] = $callback;
+161: 				}
+162: 			);
+163: 		return $callbacks;
+164: 	}
+165: 	/**
+166: 	 * Run a callback and return everything it printed.
+167: 	 *
+168: 	 * @param callable $callback Code that writes output.
+169: 	 * @return string
+170: 	 */
+171: 	protected function capture_output( callable $callback ) {
+172: 		ob_start();
+173: 		try {
+174: 			$callback();
+175: 		} finally {
+176: 			$output = (string) ob_get_clean();
+177: 		}
+178: 		return $output;
+179: 	}
+180: 	/**
+181: 	 * Run each captured notice callback and return what each one printed.
+182: 	 *
+183: 	 * @param ArrayObject $callbacks Callbacks captured from admin_notices.
+184: 	 * @return string[]
+185: 	 */
+186: 	protected function render_notices( ArrayObject $callbacks ) {
+187: 		$output = array();
+188: 		foreach ( $callbacks as $callback ) {
+189: 			$output[] = $this->capture_output( $callback );
+190: 		}
+191: 		return $output;
+192: 	}
+193: 	/**
+194: 	 * Stub get_option() with a map of option name to value. Unknown names return false.
+195: 	 *
+196: 	 * @param array $options Option values keyed by full option name.
+197: 	 * @return void
+198: 	 */
+199: 	protected function stub_options( array $options ) {
+200: 		Functions\when( 'get_option' )->alias(
+201: 			static function ( $name ) use ( $options ) {
+202: 				return array_key_exists( $name, $options ) ? $options[ $name ] : false;
+203: 			}
+204: 		);
+205: 	}
+206: 	/**
+207: 	 * Stub a WordPress function and record the arguments of every call.
+208: 	 *
+209: 	 * Lets a test assert on calls with PHPUnit instead of relying on
+210: 	 * expectations, which static analysis does not count as assertions.
+211: 	 *
+212: 	 * @param string $function_name WordPress function to stub.
+213: 	 * @param mixed  $return_value  Value each call returns.
+214: 	 * @return ArrayObject One array of arguments per call, in call order.
+215: 	 */
+216: 	protected function record_calls( $function_name, $return_value = null ) {
+217: 		$calls = new ArrayObject();
+218: 		Functions\when( $function_name )->alias(
+219: 			static function ( ...$args ) use ( $calls, $return_value ) {
+220: 				$calls[] = $args;
+221: 				return $return_value;
+222: 			}
+223: 		);
+224: 		return $calls;
+225: 	}
+226: }
 ````
 
 ## File: tests/Unit/Send_Products_Test.php
@@ -12659,236 +12889,6 @@ uninstall.php
 279: }
 ````
 
-## File: tests/Support/Test_Case.php
-````php
-  1: <?php
-  2: /**
-  3:  * Base class for the plugin's unit tests.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Support;
-  8: use ArrayObject;
-  9: use Brain\Monkey;
- 10: use Brain\Monkey\Actions;
- 11: use Brain\Monkey\Functions;
- 12: use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
- 13: use PHPUnit\Framework\TestCase;
- 14: /**
- 15:  * Sets up Brain Monkey, common WordPress stubs and isolation between tests.
- 16:  */
- 17: abstract class Test_Case extends TestCase {
- 18: 	/**
- 19: 	 * Every core field key, in the order the Indexed Fields page lists them.
- 20: 	 */
- 21: 	const CORE_FIELD_KEYS = array(
- 22: 		'product_name',
- 23: 		'product_image',
- 24: 		'short_description',
- 25: 		'permalink',
- 26: 		'sku',
- 27: 		'regular_price',
- 28: 		'sale_price',
- 29: 		'on_sale',
- 30: 		'price',
- 31: 		'categories',
- 32: 		'tags',
- 33: 		'stock_status',
- 34: 	);
- 35: 	use MockeryPHPUnitIntegration;
- 36: 	use Overrides_Built_Ins;
- 37: 	/**
- 38: 	 * Plugin class files, in the order algolia-woo-indexer.php loads them.
- 39: 	 */
- 40: 	const PLUGIN_CLASS_FILES = array(
- 41: 		'class-algolia-woo-indexer.php',
- 42: 		'class-check-requirements.php',
- 43: 		'class-verify-nonces.php',
- 44: 		'class-send-products.php',
- 45: 		'class-algolia-batch-writer.php',
- 46: 		'class-algolia-connection-status.php',
- 47: 		'class-algolia-settings-fields.php',
- 48: 		'class-algolia-setup-checklist.php',
- 49: 		'class-algolia-field-catalog.php',
- 50: 		'class-algolia-field-selection.php',
- 51: 		'class-algolia-record-filter.php',
- 52: 		'class-algolia-category-check.php',
- 53: 		'class-algolia-record-builder.php',
- 54: 		'class-algolia-indexed-fields-page.php',
- 55: 		'class-algolia-admin-screens.php',
- 56: 		'class-algolia-settings-page.php',
- 57: 		'class-algolia-auto-send-queue.php',
- 58: 		'class-algolia-full-send.php',
- 59: 		'class-algolia-plugin-lifecycle.php',
- 60: 	);
- 61: 	/**
- 62: 	 * Whether setUpBeforeClass() loads the plugin class files.
- 63: 	 *
- 64: 	 * @var bool
- 65: 	 */
- 66: 	protected static $load_plugin_classes = true;
- 67: 	/**
- 68: 	 * WordPress version restored after each test.
- 69: 	 *
- 70: 	 * @var string|null
- 71: 	 */
- 72: 	private $original_wp_version;
- 73: 	/**
- 74: 	 * Absolute path of the plugin root directory.
- 75: 	 *
- 76: 	 * @return string
- 77: 	 */
- 78: 	protected static function plugin_dir() {
- 79: 		return dirname( __DIR__, 2 );
- 80: 	}
- 81: 	/**
- 82: 	 * Load the plugin class files once per process.
- 83: 	 *
- 84: 	 * @return void
- 85: 	 */
- 86: 	public static function setUpBeforeClass(): void {
- 87: 		parent::setUpBeforeClass();
- 88: 		if ( static::$load_plugin_classes ) {
- 89: 			foreach ( self::PLUGIN_CLASS_FILES as $class_file ) {
- 90: 				require_once self::plugin_dir() . '/classes/' . $class_file;
- 91: 			}
- 92: 		}
- 93: 	}
- 94: 	/**
- 95: 	 * Start Brain Monkey and stub the WordPress helpers every test relies on.
- 96: 	 *
- 97: 	 * @return void
- 98: 	 */
- 99: 	protected function setUp(): void {
-100: 		parent::setUp();
-101: 		Monkey\setUp();
-102: 		global $wp_version;
-103: 		$this->original_wp_version = $wp_version ?? null;
-104: 		$wp_version                = '7.1'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Test fixture, restored in tearDown().
-105: 		Functions\stubTranslationFunctions();
-106: 		Functions\stubEscapeFunctions();
-107: 		Functions\stubs(
-108: 			array(
-109: 				'sanitize_text_field' => static function ( $value ) {
-110: 					return is_string( $value ) ? trim( preg_replace( '/<[^>]*>/', '', $value ) ) : '';
-111: 				},
-112: 				'sanitize_key'        => static function ( $key ) {
-113: 					return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
-114: 				},
-115: 				'wp_unslash'          => static function ( $value ) {
-116: 					return is_string( $value ) ? stripslashes( $value ) : $value;
-117: 				},
-118: 				'wp_html_excerpt'     => static function ( $text, $length, $more = '' ) {
-119: 					return mb_strlen( $text ) > $length ? mb_substr( $text, 0, $length ) . $more : $text;
-120: 				},
-121: 				'wp_json_encode'      => 'json_encode',
-122: 				'number_format_i18n'  => static function ( $number ) {
-123: 					return number_format( (float) $number );
-124: 				},
-125: 				'is_wp_error'         => static function ( $thing ) {
-126: 					return $thing instanceof \WP_Error;
-127: 				},
-128: 			)
-129: 		);
-130: 		Functions\when( 'wp_die' )->alias(
-131: 			static function ( $message = '', $title = '', $args = array() ) {
-132: 				throw new Wp_Die_Exception( esc_html( (string) $message ), esc_html( (string) $title ), (int) ( $args['response'] ?? 0 ) );
-133: 			}
-134: 		);
-135: 	}
-136: 	/**
-137: 	 * Undo every stub, override and static state change made by the test.
-138: 	 *
-139: 	 * @return void
-140: 	 */
-141: 	protected function tearDown(): void {
-142: 		$this->reset_built_ins();
-143: 		global $wp_version;
-144: 		$wp_version = $this->original_wp_version; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores the value saved in setUp().
-145: 		Monkey\tearDown();
-146: 		parent::tearDown();
-147: 	}
-148: 	/**
-149: 	 * Record every callback added to a hook, so the test can run it later.
-150: 	 *
-151: 	 * @param string $hook Hook name.
-152: 	 * @return ArrayObject Callbacks in the order they were added.
-153: 	 */
-154: 	protected function capture_hook_callbacks( $hook ) {
-155: 		$callbacks = new ArrayObject();
-156: 		Actions\expectAdded( $hook )
-157: 			->zeroOrMoreTimes()
-158: 			->whenHappen(
-159: 				static function ( $callback ) use ( $callbacks ) {
-160: 					$callbacks[] = $callback;
-161: 				}
-162: 			);
-163: 		return $callbacks;
-164: 	}
-165: 	/**
-166: 	 * Run a callback and return everything it printed.
-167: 	 *
-168: 	 * @param callable $callback Code that writes output.
-169: 	 * @return string
-170: 	 */
-171: 	protected function capture_output( callable $callback ) {
-172: 		ob_start();
-173: 		try {
-174: 			$callback();
-175: 		} finally {
-176: 			$output = (string) ob_get_clean();
-177: 		}
-178: 		return $output;
-179: 	}
-180: 	/**
-181: 	 * Run each captured notice callback and return what each one printed.
-182: 	 *
-183: 	 * @param ArrayObject $callbacks Callbacks captured from admin_notices.
-184: 	 * @return string[]
-185: 	 */
-186: 	protected function render_notices( ArrayObject $callbacks ) {
-187: 		$output = array();
-188: 		foreach ( $callbacks as $callback ) {
-189: 			$output[] = $this->capture_output( $callback );
-190: 		}
-191: 		return $output;
-192: 	}
-193: 	/**
-194: 	 * Stub get_option() with a map of option name to value. Unknown names return false.
-195: 	 *
-196: 	 * @param array $options Option values keyed by full option name.
-197: 	 * @return void
-198: 	 */
-199: 	protected function stub_options( array $options ) {
-200: 		Functions\when( 'get_option' )->alias(
-201: 			static function ( $name ) use ( $options ) {
-202: 				return array_key_exists( $name, $options ) ? $options[ $name ] : false;
-203: 			}
-204: 		);
-205: 	}
-206: 	/**
-207: 	 * Stub a WordPress function and record the arguments of every call.
-208: 	 *
-209: 	 * Lets a test assert on calls with PHPUnit instead of relying on
-210: 	 * expectations, which static analysis does not count as assertions.
-211: 	 *
-212: 	 * @param string $function_name WordPress function to stub.
-213: 	 * @param mixed  $return_value  Value each call returns.
-214: 	 * @return ArrayObject One array of arguments per call, in call order.
-215: 	 */
-216: 	protected function record_calls( $function_name, $return_value = null ) {
-217: 		$calls = new ArrayObject();
-218: 		Functions\when( $function_name )->alias(
-219: 			static function ( ...$args ) use ( $calls, $return_value ) {
-220: 				$calls[] = $args;
-221: 				return $return_value;
-222: 			}
-223: 		);
-224: 		return $calls;
-225: 	}
-226: }
-````
-
 ## File: classes/class-algolia-woo-indexer.php
 ````php
   1: <?php
@@ -13119,43 +13119,6 @@ uninstall.php
 226: }
 ````
 
-## File: .distignore
-````
- 1: # Files and folders excluded from the release zip built by
- 2: # .github/workflows/release.yml (rsync --exclude-from syntax).
- 3: # The plugin has no runtime Composer dependencies, so vendor/ (dev tools only)
- 4: # never belongs in the zip.
- 5: /vendor
- 6: /.git
- 7: /.github
- 8: /.roo
- 9: /.vscode
-10: /.idea
-11: /.phpunit.cache
-12: /build
-13: /DOCS
-14: /screenshots
-15: /tests
-16: /bin
-17: /.distignore
-18: /.gitignore
-19: /.gitattributes
-20: /AGENTS.md
-21: /composer.json
-22: /composer.lock
-23: /phpcs.xml
-24: /.markdownlint-cli2.jsonc
-25: /phpmd.xml
-26: /phpmd.baseline.xml
-27: /phpstan.neon.dist
-28: /phpunit.xml.dist
-29: /renovate.json
-30: /.scrutinizer.yml
-31: /repomix.config.json
-32: /repomix-output.*
-33: .DS_Store
-````
-
 ## File: tests/Unit/Indexer_Init_Test.php
 ````php
   1: <?php
@@ -13364,6 +13327,251 @@ uninstall.php
 204: 		self::assertStringContainsString( 'WooCommerce plugin must be enabled', $rendered[0] );
 205: 	}
 206: }
+````
+
+## File: .distignore
+````
+ 1: # Files and folders excluded from the release zip built by
+ 2: # .github/workflows/release.yml (rsync --exclude-from syntax).
+ 3: # The plugin has no runtime Composer dependencies, so vendor/ (dev tools only)
+ 4: # never belongs in the zip.
+ 5: /vendor
+ 6: /.git
+ 7: /.github
+ 8: /.roo
+ 9: /.vscode
+10: /.idea
+11: /.phpunit.cache
+12: /build
+13: /DOCS
+14: /screenshots
+15: /tests
+16: /bin
+17: /.distignore
+18: /.gitignore
+19: /.gitattributes
+20: /AGENTS.md
+21: /composer.json
+22: /composer.lock
+23: /phpcs.xml
+24: /.markdownlint-cli2.jsonc
+25: /phpmd.xml
+26: /phpmd.baseline.xml
+27: /phpstan.neon.dist
+28: /phpunit.xml.dist
+29: /renovate.json
+30: /.scrutinizer.yml
+31: /repomix.config.json
+32: /repomix-output.*
+33: .DS_Store
+````
+
+## File: tests/Support/Indexer_Test_Case.php
+````php
+  1: <?php
+  2: /**
+  3:  * Shared set-up for the tests of the main class and the classes it wires.
+  4:  *
+  5:  * @package algolia-woo-indexer
+  6:  */
+  7: namespace Algowoo\Tests\Support;
+  8: use Algowoo\AlgoliaRequirements;
+  9: use Algowoo\AlgoliaWooIndexer;
+ 10: use ArrayObject;
+ 11: use Brain\Monkey\Actions;
+ 12: use Brain\Monkey\Functions;
+ 13: use Mockery\MockInterface;
+ 14: /**
+ 15:  * Stubs a front-end request on a server that meets every requirement.
+ 16:  */
+ 17: abstract class Indexer_Test_Case extends Test_Case {
+ 18: 	const SETTINGS_URL = 'https://shop.test/wp-admin/admin.php?page=algolia-woo-indexer-settings';
+ 19: 	/**
+ 20: 	 * Options written by update_option() during the test.
+ 21: 	 *
+ 22: 	 * @var array<string, mixed>
+ 23: 	 */
+ 24: 	protected $updated_options = array();
+ 25: 	/**
+ 26: 	 * The autoload argument of each update_option() call, keyed by option name.
+ 27: 	 *
+ 28: 	 * @var array<string, bool|null>
+ 29: 	 */
+ 30: 	protected $updated_autoload = array();
+ 31: 	/**
+ 32: 	 * Stub WordPress for a front-end request with every requirement met.
+ 33: 	 *
+ 34: 	 * @return void
+ 35: 	 */
+ 36: 	protected function setUp(): void {
+ 37: 		parent::setUp();
+ 38: 		$this->override_built_in(
+ 39: 			'extension_loaded',
+ 40: 			static function () {
+ 41: 				return true;
+ 42: 			}
+ 43: 		);
+ 44: 		Functions\when( 'is_admin' )->justReturn( false );
+ 45: 		Functions\when( 'is_plugin_active' )->justReturn( true );
+ 46: 		Functions\when( 'admin_url' )->alias(
+ 47: 			static function ( $path ) {
+ 48: 				return 'https://shop.test/wp-admin/' . $path;
+ 49: 			}
+ 50: 		);
+ 51: 		Functions\when( 'update_option' )->alias(
+ 52: 			function ( $name, $value, $autoload = null ) {
+ 53: 				$this->updated_options[ $name ]  = $value;
+ 54: 				$this->updated_autoload[ $name ] = $autoload;
+ 55: 				return true;
+ 56: 			}
+ 57: 		);
+ 58: 		Functions\when( 'plugin_basename' )->alias(
+ 59: 			static function ( $file ) {
+ 60: 				return basename( dirname( $file ) ) . '/' . basename( $file );
+ 61: 			}
+ 62: 		);
+ 63: 		// Every product has a real category unless a test says otherwise.
+ 64: 		Functions\when( 'get_terms' )->justReturn( array() );
+ 65: 		Functions\when( 'get_posts' )->justReturn( array() );
+ 66: 		$this->stub_options( array() );
+ 67: 	}
+ 68: 	/**
+ 69: 	 * Stub an Indexed Fields form submission by an administrator with a valid nonce.
+ 70: 	 *
+ 71: 	 * Only the six core fields exist, because WooCommerce attributes are unavailable.
+ 72: 	 *
+ 73: 	 * @param array $fields Fields to add to the POST data.
+ 74: 	 * @return void
+ 75: 	 */
+ 76: 	protected function submit_fields_form( array $fields ) {
+ 77: 		$this->set_post_data( array( 'algolia_woo_indexer_fields_nonce_name' => 'nonce' ) + $fields );
+ 78: 		$this->override_built_in(
+ 79: 			'function_exists',
+ 80: 			static function ( $name ) {
+ 81: 				return 'wc_get_attribute_taxonomies' !== $name && \function_exists( $name );
+ 82: 			}
+ 83: 		);
+ 84: 		Functions\when( 'current_user_can' )->justReturn( true );
+ 85: 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+ 86: 	}
+ 87: 	/**
+ 88: 	 * Assert that the callback calls wp_die() with a 403 response.
+ 89: 	 *
+ 90: 	 * @param callable $callback Code expected to die.
+ 91: 	 * @return void
+ 92: 	 */
+ 93: 	protected function assert_dies_with_403( callable $callback ) {
+ 94: 		try {
+ 95: 			$callback();
+ 96: 		} catch ( Wp_Die_Exception $exception ) {
+ 97: 			self::assertSame( 'Action is not allowed.', $exception->getMessage() );
+ 98: 			self::assertSame( 'Error!', $exception->title );
+ 99: 			self::assertSame( 403, $exception->response );
+100: 			return;
+101: 		}
+102: 		self::fail( 'Expected wp_die() to be called.' );
+103: 	}
+104: 	/**
+105: 	 * Stub a valid settings form submission by an administrator.
+106: 	 *
+107: 	 * @param array $fields Settings fields to add to the POST data.
+108: 	 * @return void
+109: 	 */
+110: 	protected function submit_settings_form( array $fields ) {
+111: 		$this->set_post_data( array( 'algolia_woo_indexer_admin_api_nonce_name' => 'nonce' ) + $fields );
+112: 		Functions\when( 'current_user_can' )->justReturn( true );
+113: 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+114: 	}
+115: 	/**
+116: 	 * Make the next call to send_products_to_algolia() stop at the settings check.
+117: 	 *
+118: 	 * Every setting is empty, so the check queues its notice, which shows that
+119: 	 * the sender was reached without fetching products or calling Algolia.
+120: 	 *
+121: 	 * @return ArrayObject Notice callbacks.
+122: 	 */
+123: 	protected function stop_sender_at_settings() {
+124: 		Functions\when( 'get_option' )->justReturn( '' );
+125: 		return $this->capture_hook_callbacks( 'admin_notices' );
+126: 	}
+127: 	/**
+128: 	 * Build the plugin's main class and register its hooks, as the plugin file does.
+129: 	 *
+130: 	 * @return AlgoliaWooIndexer
+131: 	 */
+132: 	protected function boot_plugin() {
+133: 		$plugin = new AlgoliaWooIndexer();
+134: 		$plugin->register();
+135: 		return $plugin;
+136: 	}
+137: 	/**
+138: 	 * Build a mock saved product with the given status.
+139: 	 *
+140: 	 * @param string $status Product status.
+141: 	 * @return MockInterface
+142: 	 */
+143: 	protected function saved_product( $status ) {
+144: 		$product = mock();
+145: 		$product->shouldReceive( 'get_status' )->andReturn( $status );
+146: 		return $product;
+147: 	}
+148: 	/**
+149: 	 * Say whether WooCommerce's Action Scheduler and logger functions exist.
+150: 	 *
+151: 	 * Brain Monkey defines stubbed functions for the rest of the process, so
+152: 	 * every test that reaches the checks sets the answer explicitly.
+153: 	 *
+154: 	 * @param bool $available Whether the Action Scheduler functions and wc_get_logger() exist.
+155: 	 * @return void
+156: 	 */
+157: 	protected function simulate_woocommerce_jobs( $available ) {
+158: 		$this->override_built_in(
+159: 			'function_exists',
+160: 			static function ( $name ) use ( $available ) {
+161: 				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_schedule_single_action', 'as_get_scheduled_actions', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
+162: 					return $available;
+163: 				}
+164: 				return \function_exists( $name );
+165: 			}
+166: 		);
+167: 	}
+168: 	/**
+169: 	 * Record every automatic-indexing registration: hook name, callback, priority and accepted arguments.
+170: 	 *
+171: 	 * Covers the product saves, status changes and deletes, and save_post, which
+172: 	 * must no longer be used for automatic indexing.
+173: 	 *
+174: 	 * @return ArrayObject One array( hook, ...add_action() arguments ) per registration.
+175: 	 */
+176: 	protected function record_auto_send_hooks() {
+177: 		$hooks = new ArrayObject();
+178: 		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product', 'transition_post_status', 'before_delete_post' ) as $hook ) {
+179: 			Actions\expectAdded( $hook )
+180: 				->zeroOrMoreTimes()
+181: 				->whenHappen(
+182: 					static function ( ...$args ) use ( $hooks, $hook ) {
+183: 						$hooks[] = array_merge( array( $hook ), $args );
+184: 					}
+185: 				);
+186: 		}
+187: 		return $hooks;
+188: 	}
+189: 	/**
+190: 	 * Run the requirement checks that init() hooked on admin_init.
+191: 	 *
+192: 	 * The other admin_init handlers are skipped, because they need a submitted form.
+193: 	 *
+194: 	 * @param ArrayObject $admin_init Callbacks captured from admin_init.
+195: 	 * @return void
+196: 	 */
+197: 	protected function run_requirement_checks( ArrayObject $admin_init ) {
+198: 		foreach ( $admin_init as $callback ) {
+199: 			if ( is_array( $callback ) && $callback[0] instanceof AlgoliaRequirements ) {
+200: 				$callback();
+201: 			}
+202: 		}
+203: 	}
+204: }
 ````
 
 ## File: tests/Unit/Send_Products_Algolia_Test.php
@@ -13597,214 +13805,6 @@ uninstall.php
 227: 		self::assertSame( 'No response from the server. Please check your settings and try again.', $result->get_error_message() );
 228: 	}
 229: }
-````
-
-## File: tests/Support/Indexer_Test_Case.php
-````php
-  1: <?php
-  2: /**
-  3:  * Shared set-up for the tests of the main class and the classes it wires.
-  4:  *
-  5:  * @package algolia-woo-indexer
-  6:  */
-  7: namespace Algowoo\Tests\Support;
-  8: use Algowoo\AlgoliaRequirements;
-  9: use Algowoo\AlgoliaWooIndexer;
- 10: use ArrayObject;
- 11: use Brain\Monkey\Actions;
- 12: use Brain\Monkey\Functions;
- 13: use Mockery\MockInterface;
- 14: /**
- 15:  * Stubs a front-end request on a server that meets every requirement.
- 16:  */
- 17: abstract class Indexer_Test_Case extends Test_Case {
- 18: 	const SETTINGS_URL = 'https://shop.test/wp-admin/admin.php?page=algolia-woo-indexer-settings';
- 19: 	/**
- 20: 	 * Options written by update_option() during the test.
- 21: 	 *
- 22: 	 * @var array<string, mixed>
- 23: 	 */
- 24: 	protected $updated_options = array();
- 25: 	/**
- 26: 	 * The autoload argument of each update_option() call, keyed by option name.
- 27: 	 *
- 28: 	 * @var array<string, bool|null>
- 29: 	 */
- 30: 	protected $updated_autoload = array();
- 31: 	/**
- 32: 	 * Stub WordPress for a front-end request with every requirement met.
- 33: 	 *
- 34: 	 * @return void
- 35: 	 */
- 36: 	protected function setUp(): void {
- 37: 		parent::setUp();
- 38: 		$this->override_built_in(
- 39: 			'extension_loaded',
- 40: 			static function () {
- 41: 				return true;
- 42: 			}
- 43: 		);
- 44: 		Functions\when( 'is_admin' )->justReturn( false );
- 45: 		Functions\when( 'is_plugin_active' )->justReturn( true );
- 46: 		Functions\when( 'admin_url' )->alias(
- 47: 			static function ( $path ) {
- 48: 				return 'https://shop.test/wp-admin/' . $path;
- 49: 			}
- 50: 		);
- 51: 		Functions\when( 'update_option' )->alias(
- 52: 			function ( $name, $value, $autoload = null ) {
- 53: 				$this->updated_options[ $name ]  = $value;
- 54: 				$this->updated_autoload[ $name ] = $autoload;
- 55: 				return true;
- 56: 			}
- 57: 		);
- 58: 		Functions\when( 'plugin_basename' )->alias(
- 59: 			static function ( $file ) {
- 60: 				return basename( dirname( $file ) ) . '/' . basename( $file );
- 61: 			}
- 62: 		);
- 63: 		// Every product has a real category unless a test says otherwise.
- 64: 		Functions\when( 'get_terms' )->justReturn( array() );
- 65: 		Functions\when( 'get_posts' )->justReturn( array() );
- 66: 		$this->stub_options( array() );
- 67: 	}
- 68: 	/**
- 69: 	 * Stub an Indexed Fields form submission by an administrator with a valid nonce.
- 70: 	 *
- 71: 	 * Only the six core fields exist, because WooCommerce attributes are unavailable.
- 72: 	 *
- 73: 	 * @param array $fields Fields to add to the POST data.
- 74: 	 * @return void
- 75: 	 */
- 76: 	protected function submit_fields_form( array $fields ) {
- 77: 		$this->set_post_data( array( 'algolia_woo_indexer_fields_nonce_name' => 'nonce' ) + $fields );
- 78: 		$this->override_built_in(
- 79: 			'function_exists',
- 80: 			static function ( $name ) {
- 81: 				return 'wc_get_attribute_taxonomies' !== $name && \function_exists( $name );
- 82: 			}
- 83: 		);
- 84: 		Functions\when( 'current_user_can' )->justReturn( true );
- 85: 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
- 86: 	}
- 87: 	/**
- 88: 	 * Assert that the callback calls wp_die() with a 403 response.
- 89: 	 *
- 90: 	 * @param callable $callback Code expected to die.
- 91: 	 * @return void
- 92: 	 */
- 93: 	protected function assert_dies_with_403( callable $callback ) {
- 94: 		try {
- 95: 			$callback();
- 96: 		} catch ( Wp_Die_Exception $exception ) {
- 97: 			self::assertSame( 'Action is not allowed.', $exception->getMessage() );
- 98: 			self::assertSame( 'Error!', $exception->title );
- 99: 			self::assertSame( 403, $exception->response );
-100: 			return;
-101: 		}
-102: 		self::fail( 'Expected wp_die() to be called.' );
-103: 	}
-104: 	/**
-105: 	 * Stub a valid settings form submission by an administrator.
-106: 	 *
-107: 	 * @param array $fields Settings fields to add to the POST data.
-108: 	 * @return void
-109: 	 */
-110: 	protected function submit_settings_form( array $fields ) {
-111: 		$this->set_post_data( array( 'algolia_woo_indexer_admin_api_nonce_name' => 'nonce' ) + $fields );
-112: 		Functions\when( 'current_user_can' )->justReturn( true );
-113: 		Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
-114: 	}
-115: 	/**
-116: 	 * Make the next call to send_products_to_algolia() stop at the settings check.
-117: 	 *
-118: 	 * Every setting is empty, so the check queues its notice, which shows that
-119: 	 * the sender was reached without fetching products or calling Algolia.
-120: 	 *
-121: 	 * @return ArrayObject Notice callbacks.
-122: 	 */
-123: 	protected function stop_sender_at_settings() {
-124: 		Functions\when( 'get_option' )->justReturn( '' );
-125: 		return $this->capture_hook_callbacks( 'admin_notices' );
-126: 	}
-127: 	/**
-128: 	 * Build the plugin's main class and register its hooks, as the plugin file does.
-129: 	 *
-130: 	 * @return AlgoliaWooIndexer
-131: 	 */
-132: 	protected function boot_plugin() {
-133: 		$plugin = new AlgoliaWooIndexer();
-134: 		$plugin->register();
-135: 		return $plugin;
-136: 	}
-137: 	/**
-138: 	 * Build a mock saved product with the given status.
-139: 	 *
-140: 	 * @param string $status Product status.
-141: 	 * @return MockInterface
-142: 	 */
-143: 	protected function saved_product( $status ) {
-144: 		$product = mock();
-145: 		$product->shouldReceive( 'get_status' )->andReturn( $status );
-146: 		return $product;
-147: 	}
-148: 	/**
-149: 	 * Say whether WooCommerce's Action Scheduler and logger functions exist.
-150: 	 *
-151: 	 * Brain Monkey defines stubbed functions for the rest of the process, so
-152: 	 * every test that reaches the checks sets the answer explicitly.
-153: 	 *
-154: 	 * @param bool $available Whether the Action Scheduler functions and wc_get_logger() exist.
-155: 	 * @return void
-156: 	 */
-157: 	protected function simulate_woocommerce_jobs( $available ) {
-158: 		$this->override_built_in(
-159: 			'function_exists',
-160: 			static function ( $name ) use ( $available ) {
-161: 				if ( in_array( $name, array( 'as_enqueue_async_action', 'as_schedule_single_action', 'as_get_scheduled_actions', 'as_has_scheduled_action', 'as_unschedule_all_actions', 'wc_get_logger' ), true ) ) {
-162: 					return $available;
-163: 				}
-164: 				return \function_exists( $name );
-165: 			}
-166: 		);
-167: 	}
-168: 	/**
-169: 	 * Record every automatic-indexing registration: hook name, callback, priority and accepted arguments.
-170: 	 *
-171: 	 * Covers the product saves, status changes and deletes, and save_post, which
-172: 	 * must no longer be used for automatic indexing.
-173: 	 *
-174: 	 * @return ArrayObject One array( hook, ...add_action() arguments ) per registration.
-175: 	 */
-176: 	protected function record_auto_send_hooks() {
-177: 		$hooks = new ArrayObject();
-178: 		foreach ( array( 'save_post', 'woocommerce_new_product', 'woocommerce_update_product', 'transition_post_status', 'before_delete_post' ) as $hook ) {
-179: 			Actions\expectAdded( $hook )
-180: 				->zeroOrMoreTimes()
-181: 				->whenHappen(
-182: 					static function ( ...$args ) use ( $hooks, $hook ) {
-183: 						$hooks[] = array_merge( array( $hook ), $args );
-184: 					}
-185: 				);
-186: 		}
-187: 		return $hooks;
-188: 	}
-189: 	/**
-190: 	 * Run the requirement checks that init() hooked on admin_init.
-191: 	 *
-192: 	 * The other admin_init handlers are skipped, because they need a submitted form.
-193: 	 *
-194: 	 * @param ArrayObject $admin_init Callbacks captured from admin_init.
-195: 	 * @return void
-196: 	 */
-197: 	protected function run_requirement_checks( ArrayObject $admin_init ) {
-198: 		foreach ( $admin_init as $callback ) {
-199: 			if ( is_array( $callback ) && $callback[0] instanceof AlgoliaRequirements ) {
-200: 				$callback();
-201: 			}
-202: 		}
-203: 	}
-204: }
 ````
 
 ## File: algolia-woo-indexer.php
